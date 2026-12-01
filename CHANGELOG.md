@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-01 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md).
+
 ### 바뀜 (앱)
 
 - 화면 미리보기 `/tpreview`는 약 15초 안에 창이 모두 뜨고 1분 뒤 사라집니다(전에는 워커가 4초마다 하나씩 늘고 3분 동안 돌았습니다).
@@ -227,7 +231,8 @@
 - 리뷰어·라우팅이 Jev 한 곳에 달려 있습니다.
 - 하네스를 실제로 돌려 본 것은 Windows뿐입니다.
 
-[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/WooCH16/Terrarium_/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/WooCH16/Terrarium_/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...v0.3.0
