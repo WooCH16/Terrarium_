@@ -177,14 +177,16 @@ class Component extends DCLogic {
       return { ws: ws.concat([{ id: this.wsSeq, name: nameOf(path), path }]), id: this.wsSeq };
     };
     // 실행 폴더로 바꾼다: 메인 프로세스가 코디네이터를 닫고 그 폴더에서 다시 띄운다.
-    this.pickFolder = (f) => {
+    // then: 바꾼 뒤에만 부른다(거절하거나 실패하면 부르지 않음)
+    this.pickFolder = (f, then) => {
       if (!f || !f.path) return;
       const go = () => {
         const t = this.tabFor(f.path);
         this.setState({ folder: f.path, ws: t.ws, activeWs: t.id, pop: null, folderNote: '' }, this.saveTabs);
+        if (then) then();
       };
       if (f.path === this.state.folder) { go(); return; }
-      this.backend.folders.select(f.path).then((r) => { if (r && r.ok) go(); else this.setState({ folderNote: '이 폴더로 바꾸지 못했습니다.' }); });
+      this.backend.folders.select(f.path).then((r) => { if (r && r.ok) go(); else if (!(r && r.cancelled)) this.setState({ folderNote: '이 폴더로 바꾸지 못했습니다.' }); });
     };
     this.browseFolder = () => {
       this.backend.folders.pick().then((r) => {
@@ -202,7 +204,8 @@ class Component extends DCLogic {
       const ws = this.state.ws;
       if (ws.length <= 1) return;
       const rest = ws.filter((w) => w.id !== id);
-      if (this.state.activeWs === id) { this.setState({ ws: rest }, () => { this.saveTabs(); this.pickFolder(rest[0]); }); return; }
+      // 지금 탭은 다른 폴더로 바꾼 뒤에 뺀다(바꾸기를 거절하면 남는다)
+      if (this.state.activeWs === id) { this.pickFolder(rest[0], () => this.setState({ ws: this.state.ws.filter((w) => w.id !== id) }, this.saveTabs)); return; }
       this.setState({ ws: rest }, this.saveTabs);
     };
     const togglePop = (k) => () => this.setState({ pop: this.state.pop === k ? null : k });

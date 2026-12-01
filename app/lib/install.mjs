@@ -50,6 +50,6 @@ export async function install({ harnessDir, runsDir, repo, runName, project, cre
   const args = [`${harnessDir}/setup.mjs`, '--run', run, '--repo', repo, ...(project ? ['--project', project] : []), ...(v.missing ? ['--create-repo'] : []), ...target];
   const r = await exec('node', args, { timeout: 300000 });
   const output = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
-  if (r.status !== 0) return { ok: false, error: `setup.mjs가 실패했습니다(종료 코드 ${r.status}).`, output };
+  if (r.status !== 0) return { ok: false, error: `setup.mjs가 실패했습니다(${r.timedOut ? r.error : `종료 코드 ${r.status}`}).`, output };
   return { ok: true, run, output };
 }

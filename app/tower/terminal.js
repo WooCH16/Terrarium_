@@ -60,7 +60,9 @@
     async function start(opts) {
       if (state === 'running' || state === 'starting') return;
       state = 'starting';
-      const r = await T.start(Object.assign({ cols: term.cols, rows: term.rows }, opts || {}));
+      // 던지면 'starting'에 멈추지 않게 실패 결과로 바꾼다
+      const r = await T.start(Object.assign({ cols: term.cols, rows: term.rows }, opts || {}))
+        .catch((e) => ({ ok: false, error: '코디네이터를 띄우지 못했습니다: ' + e.message }));
       if (r.ok) {
         setState('running');
         if (r.resumed) term.write(GREEN + '[이전 대화를 이어서 엽니다]' + OFF + '\r\n');
