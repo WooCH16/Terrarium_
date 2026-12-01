@@ -389,15 +389,23 @@ class Component extends DCLogic {
     const ops = defs.filter((d) => d.role === 'op');
     const wks = defs.filter((d) => d.role === 'wk');
     // Slots are centred on the coordinator: advisors stack on the right, operators sit in a row
-    // below, each operator's workers sit in a row under it.
-    const ax = R + 380, oy = B + 220, wy = oy + OH / 2 + 145;
+    // below, each operator's workers sit in rows under it.
+    // 어드바이저는 세로 셋, 넷째부터 옆에 새 줄. 오퍼레이터 줄은 어드바이저 세 칸의 맨 아래(dy+335)보다 충분히 아래.
+    const PER_COL = 3, COL = AW + 40, advClear = dy + 360;
+    const ax = R + 380, oy = Math.max(B + 205, dy + 435) + OH / 2, wy = oy + OH / 2 + 145;
     const centred = (i, n, gap) => (i - (n - 1) / 2) * gap;
     const pos = {};
     const opX = {};
-    advs.forEach((d, i) => { const k = d.id; pos[k] = { x: ax + o(k).x, y: dy + centred(i, advs.length, 240) + o(k).y, w: W(k, AW), h: H(k, AH) }; });
+    const slot = {}; // 어드바이저의 줄과 높이(연결선이 쓴다)
+    advs.forEach((d, i) => {
+      const k = d.id, col = Math.floor(i / PER_COL);
+      const y = centred(i % PER_COL, Math.min(PER_COL, advs.length - col * PER_COL), 240);
+      slot[k] = { col, y };
+      pos[k] = { x: ax + col * COL + o(k).x, y: dy + y + o(k).y, w: W(k, AW), h: H(k, AH) };
+    });
     ops.forEach((d, i) => { const k = d.id; opX[k] = dx + centred(i, ops.length, 640); pos[k] = { x: opX[k] + o(k).x, y: oy + o(k).y, w: W(k, OW), h: H(k, OH) }; });
-    // 워커는 한 줄에 둘, 셋째부터 아랫줄. 두 칸 사이(가운데)로 아랫줄 연결선이 내려간다.
-    const PER_ROW = 2, ROW = WH + 50;
+    // 워커는 한 줄에 셋, 넷째부터 아랫줄. 아랫줄 연결선은 윗줄 창 사이(가운데에서 ±102.5)로 내려간다.
+    const PER_ROW = 3, ROW = WH + 50, STEP = 205;
     const lower = new Set(); // 둘째 줄부터의 워커
     ops.forEach((op) => {
       const mine = wks.filter((d) => d.op === op.id);
@@ -405,7 +413,7 @@ class Component extends DCLogic {
       mine.forEach((d, i) => {
         const k = d.id, row = Math.floor(i / PER_ROW);
         if (row) lower.add(k);
-        const x = centred(i % PER_ROW, Math.min(PER_ROW, mine.length - row * PER_ROW), 205);
+        const x = centred(i % PER_ROW, Math.min(PER_ROW, mine.length - row * PER_ROW), STEP);
         pos[k] = { x: opX[op.id] + po.x + x + o(k).x, y: wy + po.y + row * ROW + o(k).y, w: W(k, WW), h: H(k, WH) };
       });
     });
@@ -414,18 +422,31 @@ class Component extends DCLogic {
     const tAdv = 'M' + f(jA.x) + ' ' + f(jA.y) + ' H' + f(R) + ' ';
     const tOps = 'M' + f(jO.x) + ' ' + f(jO.y) + ' V' + f(B) + ' ';
     let pAdv = 'M' + f(R) + ' ' + f(dy) + ' H' + f(jA.x) + ' ';
+    const curve = (x1, y1, x2, y2) => { const mx = (x1 + x2) / 2; return ' C' + f(mx) + ' ' + f(y1) + ' ' + f(mx) + ' ' + f(y2) + ' ' + f(x2) + ' ' + f(y2); };
     advs.forEach((d) => {
-      const p = pos[d.id], ex = p.x - p.w / 2, mx = (jA.x + ex) / 2;
-      pAdv += 'M' + f(jA.x) + ' ' + f(jA.y) + ' C' + f(mx) + ' ' + f(jA.y) + ' ' + f(mx) + ' ' + f(p.y) + ' ' + f(ex) + ' ' + f(p.y) + ' ';
+      const p = pos[d.id], ex = p.x - p.w / 2, { col, y } = slot[d.id];
+      pAdv += 'M' + f(jA.x) + ' ' + f(jA.y);
+      if (!col) pAdv += curve(jA.x, jA.y, ex, p.y) + ' ';
+      else { // 옆 줄: 앞줄 창 사이의 빈 높이로 지나간다
+        const gapY = dy + (y > 0 ? 120 : -120), left = ax - AW / 2, right = ax + (col - 1) * COL + AW / 2;
+        pAdv += curve(jA.x, jA.y, left, gapY) + ' H' + f(right) + curve(right, gapY, ex, p.y) + ' ';
+      }
     });
     let pOps = 'M' + f(dx) + ' ' + f(B) + ' V' + f(jO.y) + ' ';
-    ops.forEach((d) => { const p = pos[d.id]; pOps += elbow(jO.x, jO.y, p.x, p.y - p.h / 2); });
+    ops.forEach((d) => {
+      const p = pos[d.id], top = p.y - p.h / 2, mid = (jO.y + top) / 2;
+      const bus = top > advClear ? Math.max(mid, advClear) : mid; // 가로선은 어드바이저 아래로
+      pOps += 'M' + f(jO.x) + ' ' + f(jO.y) + ' V' + f(bus) + ' H' + f(p.x) + ' V' + f(top) + ' ';
+    });
     let pWork = '';
     wks.forEach((d) => {
       const pp = pos[d.op], p = pos[d.id];
       const top = p.y - p.h / 2;
       if (!lower.has(d.id)) pWork += elbow(pp.x, pp.y + pp.h / 2, p.x, top);
-      else pWork += 'M' + f(pp.x) + ' ' + f(pp.y + pp.h / 2) + ' V' + f(top - 25) + ' H' + f(p.x) + ' V' + f(top) + ' ';
+      else {
+        const from = pp.y + pp.h / 2, gapX = pp.x + (p.x < pp.x ? -STEP / 2 : STEP / 2);
+        pWork += 'M' + f(pp.x) + ' ' + f(from) + ' V' + f(from + 35) + ' H' + f(gapX) + ' V' + f(top - 25) + ' H' + f(p.x) + ' V' + f(top) + ' ';
+      }
     });
     const all = Object.keys(pos).map((k) => pos[k]);
     const minX = Math.min(dx - w / 2, ...all.map((p) => p.x - p.w / 2));

@@ -80,44 +80,81 @@ test('/testgo를 치는 사이에 마우스를 움직여도 /testgo로 알아본
 });
 
 // 관제탑 배치(app/tower/app.js의 layout): 화면 없이 클래스만 불러 좌표를 본다.
-function towerLayout(defs) {
+function towerLayout(defs, h = 460) {
   const src = readFileSync(new URL('../tower/app.js', import.meta.url), 'utf8');
   const Component = new Function('DCLogic', 'DC', 'document', `${src}\nreturn Component;`)(class {}, { mount() {} }, { getElementById: () => null });
-  return Component.prototype.layout.call({ defs }, { dx: 0, dy: 0, w: 720, h: 460 });
+  return Component.prototype.layout.call({ defs }, { dx: 0, dy: 0, w: 720, h });
 }
 const team = (op, n) => [{ id: op, role: 'op' }, ...Array.from({ length: n }, (_, i) => ({ id: `${op}-w${i + 1}`, role: 'wk', op }))];
 const rect = (p) => ({ l: p.x - p.w / 2, r: p.x + p.w / 2, t: p.y - p.h / 2, b: p.y + p.h / 2 });
-// 연결선(M, V, H만)을 선분으로 나눠, 창 안쪽을 지나는 것이 있는지 본다
+// 연결선(M, V, H, C)을 짧은 선분으로 나눠, 창 안쪽을 지나는 것이 있는지 본다
 function crossed(path, boxes) {
   let x = 0, y = 0;
-  const hit = [];
-  for (const [, cmd, a, b] of path.matchAll(/([MVH])\s*(-?\d+)(?:\s+(-?\d+))?/g)) {
-    const nx = cmd === 'V' ? x : Number(a), ny = cmd === 'H' ? y : Number(cmd === 'M' ? b : a);
-    if (cmd !== 'M') for (const [id, r] of boxes) {
-      if (Math.max(x, nx) > r.l && Math.min(x, nx) < r.r && Math.max(y, ny) > r.t && Math.min(y, ny) < r.b) hit.push(id);
+  const hit = new Set();
+  const seg = (nx, ny) => {
+    for (const [id, r] of boxes) {
+      if (Math.max(x, nx) > r.l && Math.min(x, nx) < r.r && Math.max(y, ny) > r.t && Math.min(y, ny) < r.b) hit.add(id);
     }
     x = nx; y = ny;
+  };
+  for (const [, cmd, rest] of path.matchAll(/([MVHC])([^MVHC]*)/g)) {
+    const n = rest.trim().split(/\s+/).map(Number);
+    if (cmd === 'M') [x, y] = n;
+    else if (cmd === 'V') seg(x, n[0]);
+    else if (cmd === 'H') seg(n[0], y);
+    else {
+      const [x0, y0] = [x, y];
+      for (let i = 1; i <= 100; i++) {
+        const s = i / 100, u = 1 - s;
+        const at = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * s * p1 + 3 * u * s * s * p2 + s * s * s * p3;
+        seg(at(x0, n[0], n[2], n[4]), at(y0, n[1], n[3], n[5]));
+      }
+    }
   }
-  return hit;
+  return [...hit];
 }
-
-test('배치: 워커는 한 줄에 둘, 셋째부터 아랫줄. 창끼리 겹치지 않고 연결선이 창을 지나지 않는다', () => {
-  const { pos, pWork } = towerLayout([...team('a', 5), ...team('b', 4)]);
-  const y = (id) => pos[id].y;
-  assert.equal(y('a-w1'), y('a-w2'));
-  assert.ok(y('a-w3') > y('a-w1'), '셋째 워커는 아랫줄');
-  assert.equal(y('a-w3'), y('a-w4'));
-  assert.ok(y('a-w5') > y('a-w3'));
-  assert.equal(pos['a-w5'].x, pos.a.x, '남은 하나는 가운데');
-  const boxes = Object.entries(pos).map(([id, p]) => [id, rect(p)]);
+const noOverlap = (boxes) => {
   for (const [i, [id, r]] of boxes.entries()) for (const [other, q] of boxes.slice(i + 1)) {
     assert.ok(!(r.l < q.r && q.l < r.r && r.t < q.b && q.t < r.b), `${id}와 ${other}가 겹친다`);
   }
-  assert.deepEqual(crossed(pWork, boxes), []);
+};
+const boxesOf = (pos) => Object.entries(pos).map(([id, p]) => [id, rect(p)]);
+const advisors = (n) => Array.from({ length: n }, (_, i) => ({ id: `adv${i + 1}`, role: 'adv' }));
+
+test('배치: 워커는 한 줄에 셋, 넷째부터 아랫줄. 창끼리 겹치지 않고 연결선이 창을 지나지 않는다', () => {
+  const { pos, pWork } = towerLayout([...team('a', 7), ...team('b', 5)]);
+  const y = (id) => pos[id].y;
+  assert.equal(y('a-w1'), y('a-w3'));
+  assert.ok(y('a-w4') > y('a-w1'), '넷째 워커는 아랫줄');
+  assert.equal(y('a-w4'), y('a-w6'));
+  assert.ok(y('a-w7') > y('a-w4'));
+  assert.equal(pos['a-w7'].x, pos.a.x, '남은 하나는 가운데');
+  noOverlap(boxesOf(pos));
+  assert.deepEqual(crossed(pWork, boxesOf(pos)), []);
 });
 
-test('배치: 워커 둘까지는 한 줄', () => {
-  const { pos } = towerLayout(team('a', 2));
-  assert.equal(pos['a-w1'].y, pos['a-w2'].y);
-  assert.ok(pos['a-w1'].x < pos['a-w2'].x);
+test('배치: 워커 셋까지는 한 줄', () => {
+  const { pos } = towerLayout(team('a', 3));
+  assert.equal(pos['a-w1'].y, pos['a-w3'].y);
+  assert.ok(pos['a-w1'].x < pos['a-w2'].x && pos['a-w2'].x < pos['a-w3'].x);
+});
+
+test('배치: 어드바이저는 세로 셋, 넷째부터 옆에 새 줄. 연결선이 창을 지나지 않는다', () => {
+  assert.equal(new Set(Object.values(towerLayout(advisors(3)).pos).map((p) => p.x)).size, 1);
+  for (const n of [4, 5, 6, 7]) {
+    const { pos, pAdv } = towerLayout(advisors(n));
+    assert.ok(pos.adv4.x > pos.adv1.x, '넷째는 옆 줄');
+    if (n === 7) assert.ok(pos.adv7.x > pos.adv4.x);
+    noOverlap(boxesOf(pos));
+    assert.deepEqual(crossed(pAdv, boxesOf(pos)), [], `어드바이저 ${n}명`);
+  }
+});
+
+test('배치: 오퍼레이터 줄과 그 연결선은 어드바이저 아래에 있다(코디네이터 창이 작아도)', () => {
+  const defs = [...advisors(7), ...['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, role: 'op' }))];
+  for (const h of [300, 460, 700]) {
+    const { pos, pOps } = towerLayout(defs, h);
+    noOverlap(boxesOf(pos));
+    assert.deepEqual(crossed(pOps, boxesOf(pos)), [], `창 높이 ${h}`);
+  }
 });
