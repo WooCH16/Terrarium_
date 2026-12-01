@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-01 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.2.md](docs/releases/v0.3.2.md).
+
 ### 바뀜 (앱)
 
 - **화면 미리보기 `/tpreview`:** 일이 돌아갈 때의 화면을 3분 동안 가짜 세션으로 보여 주는 명령을 사용자용으로 내놓습니다. 보는 동안 위쪽에 설명이 뜨고, 화면 아래 안내 줄과 README에 적었습니다. 옛 이름 `/testgo`도 그대로 됩니다.
@@ -219,7 +223,8 @@
 - 리뷰어·라우팅이 Jev 한 곳에 달려 있습니다.
 - 하네스를 실제로 돌려 본 것은 Windows뿐입니다.
 
-[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/WooCH16/Terrarium_/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/WooCH16/Terrarium_/compare/v0.2.0...v0.2.1
