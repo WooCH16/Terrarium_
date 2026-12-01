@@ -165,3 +165,12 @@ test('관제탑: [적용]이 성공하면 백업 위치를 알리고, 거절하�
     assert.equal(c.state.rulesBusy, false);
   }
 });
+
+test('관제탑: 화면 미리보기 동안에만 설명 띠를 켠다', () => {
+  const c = tower({});
+  c.refresh = () => {};
+  c.onEvent({ type: 'run.started', runId: 'testgo-1', text: '/tpreview' });
+  assert.equal(c.preview, true);
+  c.onEvent({ type: 'run.started', runId: 'blank-2', text: '' });
+  assert.equal(c.preview, false);
+});

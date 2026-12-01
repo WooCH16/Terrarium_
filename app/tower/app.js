@@ -332,6 +332,7 @@ class Component extends DCLogic {
       this.timers.forEach(clearTimeout);
       this.timers = [];
       this.runId = ev.runId;
+      this.preview = /^testgo-/.test(ev.runId || ''); // 화면 미리보기(app/lib/testgo.mjs) 동안 설명 띠를 켠다
       this.task = ev.text || '';
       this.defs = [];
       this.ns = {};
@@ -918,6 +919,14 @@ class Component extends DCLogic {
         return { show: Boolean(text), text, canApply: outdated && !s.rulesBusy, later: s.rulesNote ? '닫기' : '나중에', top: updShown ? '64px' : '12px' };
       })(),
       rulesApply: this.rulesApply, rulesClose: this.rulesClose,
+      preview: Boolean(this.preview),
+      // 미리보기 설명은 위쪽에 둔다(아래는 워커 줄을 가린다). 업데이트·규칙 알림이 있으면 그 아래.
+      previewTop: (() => {
+        const u = s.upd || {};
+        const upd = (u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
+        const rules = Boolean(s.rulesNote || s.rulesBusy || ((s.rules || {}).state === 'outdated' && s.rulesHidden !== (s.rules || {}).run));
+        return (upd || rules ? 12 + (upd ? 52 : 0) + (rules ? 98 : 0) : 4) + 'px';
+      })(),
       pop: { folder: s.pop === 'folder', settings: s.pop === 'settings', limits: s.pop === 'limits' },
       toggleLimits: this.toggleLimits,
       limitRows: (this.limitRows || []).map((r) => ({
