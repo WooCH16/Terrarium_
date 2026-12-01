@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 더함 (앱)
+
+- 실행 폴더의 규칙이 앱의 하네스와 다르면 알리고, [적용]을 누르면 옛 파일을 `.harness-backup/`에 남긴 뒤 갱신하고 코디네이터를 다시 띄웁니다. `setup.mjs --refresh`에 `--check`(달라지는 파일만 알림)와 `--backup`(옛 파일 남김)을 더했습니다.
+
 ## [0.3.0] - 2026-12-01 (Windows)
 
 릴리스 노트: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).

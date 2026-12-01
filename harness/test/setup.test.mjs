@@ -489,3 +489,34 @@ test('8-46: --refresh는 --repo가 없으면 실행 폴더의 지정 저장소�
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(readFileSync(join(run, 'harness.json'), 'utf8')).designatedRepo, REPO);
 });
+
+// 앱의 [적용](규칙 갱신): 무엇이 바뀌는지 먼저 보고, 바꿀 때는 옛 파일을 남긴다.
+test('--refresh --check는 다른 파일만 알리고 아무것도 쓰지 않는다. --backup은 옛 파일을 남기고 갱신한다', () => {
+  const run = runSetup();
+  const check = () => {
+    const r = setupRaw(['--run', run, '--refresh', '--check']);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim().split('\n').at(-1)).changed;
+  };
+  assert.deepEqual(check(), [], '방금 만든 실행 폴더는 같다');
+  writeFileSync(join(run, 'CLAUDE.md'), '내가 고친 규칙');
+  const before = hashTree(run);
+  assert.deepEqual(check(), ['CLAUDE.md']);
+  assert.deepEqual(hashTree(run), before, '--check는 쓰지 않는다');
+  const r = setupRaw(['--run', run, '--refresh', '--backup', '--no-workflows']);
+  assert.equal(r.status, 0, r.stderr);
+  const dir = r.stdout.match(/^백업: (.+)$/m)[1].trim();
+  assert.equal(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), '내가 고친 규칙');
+  assert.ok(!existsSync(join(dir, 'harness.json')), '바뀌지 않는 파일은 백업하지 않는다');
+  assert.deepEqual(check(), []);
+  assert.doesNotMatch(setupRaw(['--run', run, '--refresh', '--backup']).stdout, /^백업:/m, '바뀐 것이 없으면 백업도 없다');
+});
+
+test('--check와 --backup은 --refresh와 함께만 쓴다', () => {
+  for (const flag of ['--check', '--backup']) {
+    const run = join(mkdtempSync(join(tmpdir(), 'setup-')), 'run');
+    const r = setupRaw(['--run', run, '--repo', REPO, '--no-clone', flag]);
+    assert.equal(r.status, 1, flag);
+    assert.ok(!existsSync(run), flag);
+  }
+});
