@@ -548,6 +548,10 @@ async function smoke(dir) {
   const errors = [];
   try {
     win = towerWindow({ show: false });
+    // 시험 창은 작업 화면에 뜬다: 진짜 마우스가 지나가거나 누가 최소화하면 넣어 주는 입력(sendInputEvent)이 끊긴다.
+    // 진짜 마우스는 창을 통과시키고 최소화를 막는다. 넣어 주는 입력은 그대로 받는다.
+    win.setIgnoreMouseEvents(true);
+    win.setMinimizable(false);
     const wc = win.webContents;
     wc.on('console-message', (e) => { if (e.level === 'error' || e.level === 3) errors.push(String(e.message).slice(0, 160)); });
     wc.on('render-process-gone', (_e, d) => errors.push(`renderer gone: ${d.reason}`));
@@ -700,8 +704,12 @@ async function smoke(dir) {
     askClose = async (_w, opts) => { asked.push(opts); return { response: 1 }; };
     win.close();
     await wait(300);
+    // 실행 폴더를 바꾸려 해도 같은 경고가 뜨고, 돌아가기면 폴더와 코디네이터가 그대로다.
+    const folderBefore = readPrefs().currentRun;
+    const switchedAway = await selectRun(`${folderBefore}-other`);
+    check('세션이 도는 동안 실행 폴더를 바꾸면 묻고, 돌아가기면 폴더와 코디네이터가 그대로다', switchedAway === false && asked.length === 2 && readPrefs().currentRun === folderBefore && Boolean(term?.pty), { asked: asked.length, switchedAway });
     askClose = realAsk;
-    check('세션이 도는 동안 창을 닫으면 "진행중인 세션이 있습니다." 경고와 [확인]·[돌아가기]가 뜨고, 돌아가기면 창이 남는다', asked.length === 1 && asked[0].message === '진행중인 세션이 있습니다.' && JSON.stringify(asked[0].buttons) === '["확인","돌아가기"]' && !win.isDestroyed() && win.isVisible(), asked.map((o) => o.message));
+    check('세션이 도는 동안 창을 닫으면 "진행중인 세션이 있습니다." 경고와 [확인]·[돌아가기]가 뜨고, 돌아가기면 창이 남는다', asked[0]?.message === '진행중인 세션이 있습니다.' && JSON.stringify(asked[0].buttons) === '["확인","돌아가기"]' && !win.isDestroyed() && win.isVisible(), asked.map((o) => o.message));
     d = await until(async () => { const x = await debug(); return x && x.coordSt === 'DONE' ? x : null; }, 25000);
     d = d ?? await debug();
     const runEvents = flowLog.slice(logFrom);
