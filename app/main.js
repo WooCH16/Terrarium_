@@ -21,6 +21,7 @@ import { exec } from './lib/exec.mjs';
 import { readPrefs as readPrefsFile, writePrefs as writePrefsFile } from './lib/prefs.mjs';
 import { maySwitch } from './lib/switch.mjs';
 import { menuTemplate } from './lib/menu.mjs';
+import { checkRules, applyRules } from './lib/rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fwd = (p) => String(p).replace(/\\/g, '/');
@@ -295,7 +296,7 @@ async function selectRun(run) {
   const busy = term?.pty ? flow?.busyCount() ?? 0 : 0;
   if (!(await maySwitch({ changed, busy, ask: (opts) => askClose(win, opts) }))) return false;
   writePrefs({ currentRun: run });
-  if (changed) { stopTerm(); toTower('term:retry', { stopped: true }); resetFlow(); }
+  if (changed) { stopTerm(); toTower('term:retry', { stopped: true }); resetFlow(); toTower('rules:changed', {}); }
   return true;
 }
 const switched = async (run) => ((await selectRun(run)) ? { ok: true } : { ok: false, cancelled: true });
@@ -471,6 +472,20 @@ ipcMain.handle('account:get', async () => {
 // ---- 코디네이터 터미널 (#39, 결정 8-18) ----
 // 관제탑의 ORCHESTRA 칸이 부른다. 사람이 직접 치는 대화형 claude라 /compact, Esc 끊기, /login이 그대로 된다.
 function stopTerm() { term?.stop(killTree); term = null; }
+
+// ---- 실행 폴더의 규칙 갱신 (lib/rules.mjs): 앱을 업데이트한 뒤 알리고, [적용]을 누르면 갱신하고 코디네이터를 다시 띄운다 ----
+ipcMain.handle('rules:status', async () => { const run = currentRunOrNull(); return run ? checkRules({ run, harnessDir, exec }) : { state: 'unknown', run: null, files: [] }; });
+ipcMain.handle('rules:apply', async () => {
+  const run = currentRunOrNull();
+  if (!run) return { ok: false, error: '실행 폴더가 없습니다.' };
+  const wasRunning = Boolean(term?.pty);
+  const busy = wasRunning ? flow?.busyCount() ?? 0 : 0;
+  if (!(await maySwitch({ changed: true, busy, ask: (opts) => askClose(win, opts), then: '코디네이터를 닫고 규칙을 갱신한 뒤 다시 띄웁니다' }))) return { ok: false, cancelled: true };
+  stopTerm();
+  const result = await applyRules({ run, harnessDir, exec });
+  if (wasRunning) toTower('term:retry', { stopped: true }); // 갱신이 실패해도 다시 띄운다
+  return result;
+});
 ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   if (term?.pty) return { ok: true, running: true };
   const prefs = readPrefs();
@@ -678,6 +693,19 @@ async function smoke(dir) {
     await wait(200);
     const updGone = !(await rectOf('[role="status"][aria-label="업데이트"]'));
     check('업데이트 알림: 받아 둔 새 버전을 [지금 재시작]과 함께 알리고 [나중에]로 숨긴다', /9\.9\.9/.test(updText) && /지금 재시작/.test(updText) && updGone, { updText, updGone });
+
+    // ---- 규칙 갱신 알림: 스모크 실행 폴더에는 규칙 파일이 없어 "다르다"로 뜬다. [적용]하면 쓰고 코디네이터를 다시 띄운다 ----
+    const rulesBar = () => js(`(document.querySelector('[role="status"][aria-label="규칙 갱신"]') || {}).innerText || ''`);
+    const rulesRun = readPrefs().currentRun;
+    const shown = await until(async () => { const x = await rulesBar(); return /지금 앱 버전과 다릅니다/.test(x) ? x : null; }, 15000);
+    await shot('02d-rules');
+    await js(`[...document.querySelectorAll('[role="status"][aria-label="규칙 갱신"] button')].find((b) => b.textContent.trim() === '적용')?.click()`);
+    const applied = await until(async () => { const x = await rulesBar(); return /규칙을 갱신했습니다/.test(x) ? x : null; }, 30000);
+    const back = await until(async () => { const x = await debug(); return x && x.term === 'running' && term?.pty ? x : null; }, 15000);
+    check('규칙이 옛 것이면 알리고, [적용]하면 갱신한 뒤 코디네이터를 다시 띄운다', Boolean(shown) && Boolean(applied) && existsSync(`${rulesRun}/CLAUDE.md`) && Boolean(back), { shown, applied, running: Boolean(back) });
+    await js(`[...document.querySelectorAll('[role="status"][aria-label="규칙 갱신"] button')].find((b) => b.textContent.trim() === '닫기')?.click()`);
+    await wait(1500);
+    check('[닫기]를 누르면 알림이 사라진다', (await rulesBar()) === '');
 
     // ---- 하달: 코디네이터 터미널에 지시 → 필요한 만큼만 세션이 뜬다 ----
     // Jev 불빛은 화면 상태를 짧게 자주 읽어 본다(켜진 적이 있는지).

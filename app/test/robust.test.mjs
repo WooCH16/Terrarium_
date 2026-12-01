@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { checkRules, applyRules } from '../lib/rules.mjs';
 import { maySwitch } from '../lib/switch.mjs';
 import { menuTemplate } from '../lib/menu.mjs';
 import { STATE_LABELS } from '../lib/status.mjs';
@@ -116,4 +119,49 @@ test('설정 저장: 합쳐 쓰고, 쓰다 실패해도 있던 설정은 남는�
   mkdirSync(`${file}.tmp`); // 임시 파일을 못 쓰게 한다
   assert.throws(() => writePrefs(file, { a: 9 }));
   assert.deepEqual(readPrefs(file), { a: 1, b: 2 });
+});
+
+// ---- 실행 폴더의 규칙 갱신 알림 ----
+const harness = fileURLToPath(new URL('../../harness', import.meta.url)).replace(/\\/g, '/');
+function makeRun() {
+  const run = join(temp(), 'run').replace(/\\/g, '/');
+  const r = spawnSync(process.execPath, [`${harness}/setup.mjs`, '--run', run, '--repo', 'owner/issues', '--no-clone'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return run;
+}
+const nodeExec = (bin, args, opts) => exec(bin === 'node' ? process.execPath : bin, args, opts);
+
+test('규칙 확인과 적용: 옛 규칙이면 알리고, 적용하면 백업을 남기고 같아진다', async () => {
+  const run = makeRun();
+  const args = { run, harnessDir: harness, exec: nodeExec };
+  assert.equal((await checkRules(args)).state, 'current');
+  writeFileSync(`${run}/CLAUDE.md`, '옛 규칙');
+  assert.deepEqual(await checkRules(args), { state: 'outdated', run, files: ['CLAUDE.md'] });
+  const r = await applyRules(args);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.files, ['CLAUDE.md']);
+  assert.equal(readFileSync(`${r.backup}/CLAUDE.md`, 'utf8'), '옛 규칙');
+  assert.equal((await checkRules(args)).state, 'current');
+});
+
+test('규칙 확인: 다른 하네스 폴더를 쓰는 실행 폴더는 건드리지 않는다', async () => {
+  const run = makeRun();
+  const config = JSON.parse(readFileSync(`${run}/harness.json`, 'utf8'));
+  writeFileSync(`${run}/harness.json`, JSON.stringify({ ...config, harnessDir: 'C:/elsewhere/harness' }));
+  writeFileSync(`${run}/CLAUDE.md`, '옛 규칙');
+  const args = { run, harnessDir: harness, exec: nodeExec };
+  assert.equal((await checkRules(args)).state, 'other');
+  assert.equal((await applyRules(args)).ok, false);
+  assert.equal(readFileSync(`${run}/CLAUDE.md`, 'utf8'), '옛 규칙');
+});
+
+test('관제탑: [적용]이 성공하면 백업 위치를 알리고, 거절하면 알림이 남는다', async () => {
+  for (const [result, state, note] of [[{ ok: true, backup: 'X/.harness-backup/1' }, 'current', /X\/\.harness-backup\/1/], [{ ok: false, cancelled: true }, 'outdated', /^$/], [{ ok: false, error: '실패 이유' }, 'outdated', /실패 이유/]]) {
+    const c = tower({ rules: { status: async () => ({ state: 'outdated', run: 'r', files: ['CLAUDE.md'] }), apply: async () => result } });
+    await c.checkRules();
+    await c.rulesApply();
+    assert.equal(c.state.rules.state, state);
+    assert.match(c.state.rulesNote ?? '', note);
+    assert.equal(c.state.rulesBusy, false);
+  }
 });

@@ -220,6 +220,17 @@ class Component extends DCLogic {
       if (open && this.backend.usage.limits) this.backend.usage.limits().then((r) => { this.limitRows = r || []; this.refresh(); });
     };
     this.updInstall = () => { if (this.backend.update) this.backend.update.install(); };
+    // 실행 폴더의 규칙이 옛 버전이면 알린다. [적용]을 누를 때만 갱신한다.
+    this.checkRules = () => this.backend.rules.status().then((r) => { if (r) this.setState({ rules: r }); });
+    this.rulesApply = () => {
+      if (this.state.rulesBusy) return Promise.resolve();
+      this.setState({ rulesBusy: true, rulesNote: '' });
+      return this.backend.rules.apply().then((r) => {
+        if (r && r.ok) this.setState({ rulesBusy: false, rules: Object.assign({}, this.state.rules, { state: 'current' }), rulesNote: '규칙을 갱신했습니다.' + (r.backup ? ' 바꾸기 전 파일: ' + r.backup : '') });
+        else this.setState({ rulesBusy: false, rulesNote: r && r.cancelled ? '' : (r && r.error) || '규칙을 갱신하지 못했습니다.' });
+      });
+    };
+    this.rulesClose = () => { const r = this.state.rules || {}; this.setState({ rulesNote: '', rulesHidden: r.run }); };
     this.updLater = () => { const u = this.state.upd || {}; this.setState({ updHidden: u.state + (u.version ? ' ' + u.version : '') }); };
     // 설정 화면(계정 키·사전 점검, 실행 폴더 설치, 진행 기록)은 본창 위에 겹쳐 뜬다.
     const settings = (tab) => () => { this.setState({ pop: null }); this.backend.terminal.openSettings(tab); };
@@ -643,6 +654,10 @@ class Component extends DCLogic {
       be.update.status().then(onUpd);
       be.update.onStatus(onUpd);
     }
+    if (be.rules) {
+      this.checkRules();
+      be.rules.onChanged(() => { this.setState({ rules: null, rulesNote: '' }); this.checkRules(); });
+    }
     be.folders.list().then((r) => {
       if (!r) return;
       this.folderList = r.folders || [];
@@ -894,6 +909,15 @@ class Component extends DCLogic {
         return { show, text, ready: u.state === 'ready', dot: u.state === 'error' ? '#f07a73' : '#5fd0b5' };
       })(),
       updInstall: this.updInstall, updLater: this.updLater,
+      rules: (() => {
+        const r = s.rules || {};
+        const outdated = r.state === 'outdated' && s.rulesHidden !== r.run;
+        const text = s.rulesBusy ? '규칙을 갱신하는 중…' : s.rulesNote || (outdated ? '이 실행 폴더의 규칙이 지금 앱 버전과 다릅니다(파일 ' + (r.files || []).length + '개). 적용하면 옛 파일을 남기고 코디네이터를 다시 띄웁니다.' : '');
+        const u = s.upd || {};
+        const updShown = (u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
+        return { show: Boolean(text), text, canApply: outdated && !s.rulesBusy, later: s.rulesNote ? '닫기' : '나중에', top: updShown ? '64px' : '12px' };
+      })(),
+      rulesApply: this.rulesApply, rulesClose: this.rulesClose,
       pop: { folder: s.pop === 'folder', settings: s.pop === 'settings', limits: s.pop === 'limits' },
       toggleLimits: this.toggleLimits,
       limitRows: (this.limitRows || []).map((r) => ({

@@ -31,6 +31,12 @@ contextBridge.exposeInMainWorld('terrarium', {
   },
   // 관제탑 위쪽 칸: 코디네이터 정보, 사용량, 계정, 실행 폴더(실제로 읽은 값만)
   app: { info: () => ipcRenderer.invoke('app:info') },
+  // 실행 폴더의 규칙 갱신 알림 { state: current|outdated|other|unknown, files }, [적용]
+  rules: {
+    status: () => ipcRenderer.invoke('rules:status'),
+    apply: () => ipcRenderer.invoke('rules:apply'),
+    onChanged: (fn) => listen('rules:changed', fn),
+  },
   // 업데이트 알림: 상태 { state: idle|downloading|ready|error, version, percent }, [지금 재시작]
   update: {
     status: () => ipcRenderer.invoke('update:status'),

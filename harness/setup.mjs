@@ -6,6 +6,8 @@
 //              없으면 시험용 메모 프로그램(fixtures/memo)을 쓴다
 //   --no-clone: 지정 저장소에 접속하지 않고 빈 저장소로 클론 자리를 만든다(시험용)
 //   --refresh: 규칙(CLAUDE.md)·에이전트·설정만 다시 쓴다. 클론, 대상 프로젝트, 로그, 기록은 건드리지 않는다
+//   --check (--refresh와): 다시 쓰면 달라지는 파일만 {"changed":[...]} 한 줄로 알리고 아무것도 쓰지 않는다(앱의 규칙 갱신 알림)
+//   --backup (--refresh와): 달라지는 파일의 옛 내용을 <실행 폴더>/.harness-backup/<시각>/에 남기고 쓴다
 //   --advisor-stub: advisor 자리에 어드바이저 대역(stubs/advisor-stub.md)을 설치한다(시험용)
 //   --target-repo <owner/name>: 대상 프로젝트의 GitHub 저장소(결정 8-32). harness.json의 targetRepo·targetRemote가 된다. 없으면 로컬 흐름(run-reflect)으로 돈다
 //   --target-remote <주소>: push 주소(기본 https://github.com/<owner/name>.git, 시험은 로컬 bare 저장소)
@@ -49,6 +51,8 @@ let repo = arg('--repo');
 const noClone = process.argv.includes('--no-clone');
 const refresh = process.argv.includes('--refresh'); // 역할 파일(CLAUDE.md, agents, settings)만 다시 쓴다
 const advisorStub = process.argv.includes('--advisor-stub');
+const check = process.argv.includes('--check');
+const backup = process.argv.includes('--backup');
 const createRepo = process.argv.includes('--create-repo'); // 지정 저장소가 없으면 만든다(결정 8-28)
 const projectArg = arg('--project');
 const targetRepoArg = arg('--target-repo');
@@ -57,10 +61,15 @@ const addWorkflows = process.argv.includes('--add-workflows');
 const noWorkflows = process.argv.includes('--no-workflows');
 const testCommand = arg('--test-command') ?? 'npm test';
 const ciWorkflow = arg('--ci-workflow');
-const USAGE = 'usage: node setup.mjs --run <dir> [--repo <owner/name> [--create-repo]] [--project <git 폴더>] [--no-clone | --refresh] [--advisor-stub] [--target-repo <owner/name> [--target-remote <주소>] [--add-workflows | --no-workflows] [--test-command <명령>] [--ci-workflow <파일.yml>]]';
+const USAGE = 'usage: node setup.mjs --run <dir> [--repo <owner/name> [--create-repo]] [--project <git 폴더>] [--no-clone | --refresh [--check] [--backup]] [--advisor-stub] [--target-repo <owner/name> [--target-remote <주소>] [--add-workflows | --no-workflows] [--test-command <명령>] [--ci-workflow <파일.yml>]]';
 const VALUE_FLAGS = ['--project', '--target-repo', '--target-remote', '--test-command', '--ci-workflow'];
 if (!runArg || VALUE_FLAGS.some((f) => process.argv.includes(f) && (arg(f) === undefined || arg(f).startsWith('--')))) {
   console.error(USAGE);
+  process.exit(1);
+}
+if ((check || backup) && !refresh) {
+  console.error(USAGE);
+  console.error('--check와 --backup은 --refresh와 함께만 쓴다. 아무것도 쓰지 않고 멈춘다.');
   process.exit(1);
 }
 if (createRepo && (refresh || noClone)) {
@@ -223,6 +232,22 @@ roleFiles.set('.claude/settings.json', JSON.stringify({
 roleFiles.set('harness.json', JSON.stringify(config, null, 2));
 for (const [name, text] of roleFiles) {
   if (PLACEHOLDER.test(text)) stop(`${name}에 채우지 못한 자리표시자가 남아 있어 아무것도 쓰지 않고 멈춘다: ${text.match(PLACEHOLDER)[0]}`);
+}
+
+// 다시 쓰면 내용이 달라지는 파일(줄바꿈 차이는 같은 것으로 본다)
+const same = (name, text) => { try { return readFileSync(`${run}/${name}`, 'utf8').replace(/\r\n/g, '\n') === text.replace(/\r\n/g, '\n'); } catch { return false; } };
+const changed = refresh ? [...roleFiles].filter(([name, text]) => !same(name, text)).map(([name]) => name) : [];
+if (check) {
+  console.log(JSON.stringify({ changed }));
+  process.exit(0);
+}
+if (backup) {
+  const old = changed.filter((name) => existsSync(`${run}/${name}`));
+  if (old.length) {
+    const dir = `${run}/.harness-backup/${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    for (const name of old) { mkdirSync(dirname(`${dir}/${name}`), { recursive: true }); cpSync(`${run}/${name}`, `${dir}/${name}`); }
+    console.log(`백업: ${dir}`);
+  }
 }
 
 mkdirSync(`${run}/.claude/agents`, { recursive: true });
