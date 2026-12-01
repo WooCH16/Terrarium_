@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.1.md](docs/releases/v0.3.1.md).
+
+### 더함 (앱)
+
+- 실행 폴더의 규칙이 앱의 하네스와 다르면 알리고, [적용]을 누르면 옛 파일을 `.harness-backup/`에 남긴 뒤 갱신하고 코디네이터를 다시 띄웁니다. `setup.mjs --refresh`에 `--check`(달라지는 파일만 알림)와 `--backup`(옛 파일 남김)을 더했습니다.
+
 ## [0.3.0] - 2026-12-01 (Windows)
 
 릴리스 노트: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
@@ -207,7 +215,8 @@
 - 리뷰어·라우팅이 Jev 한 곳에 달려 있습니다.
 - 하네스를 실제로 돌려 본 것은 Windows뿐입니다.
 
-[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/WooCH16/Terrarium_/compare/v0.2.0...v0.2.1
 [0.1.0]: https://github.com/WooCH16/Terrarium_/releases/tag/v0.1.0
