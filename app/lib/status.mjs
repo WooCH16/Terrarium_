@@ -2,7 +2,7 @@
 // 지정 저장소의 이슈와 상태 라벨, 실행 폴더의 handoffs/, advice-log.jsonl, guard.log를 읽는다.
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
-export const STATE_LABELS = ['진행중', '리뷰대기', '미완료', '허용됨', '반영됨', '보류', '막힘', '대기', '거부목록', '취소'];
+export const STATE_LABELS = ['진행중', '리뷰대기', '미완료', '허용됨', '반영됨', '보류', '막힘', '대기', '거부목록', '취소', '결정대기', '결정필요'];
 
 const readJsonLines = (file, max) => {
   if (!existsSync(file)) return [];

@@ -144,7 +144,7 @@ async function save() {
   }
   const repo = $('pf-repo').value.trim();
   if (repo !== savedRepo) { const r = await T.saveSettings({ designatedRepo: repo }); if (r.ok) savedRepo = repo; else errors.push(r.error); }
-  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else errors.push('실행 폴더를 고르지 못했습니다.'); }
+  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else if (r.cancelled) { currentRun = savedRun; $('run-select').value = savedRun; } else errors.push('실행 폴더를 고르지 못했습니다.'); }
   if (errors.length) { await loadKeys(); markDirty(); alert(`저장하지 못한 것이 있습니다.\n${errors.join('\n')}`); return; }
   await T.closeSettings();
 }
@@ -172,7 +172,7 @@ $('in-run').addEventListener('click', async () => {
 });
 
 // ---- 진행 ----
-const LABEL_CLASS = { 진행중: 'info', 리뷰대기: 'info', 허용됨: 'ok', 반영됨: 'ok', 미완료: 'warn', 보류: 'warn', 대기: 'warn', 막힘: 'bad', 거부목록: 'bad', 취소: 'muted' };
+const LABEL_CLASS = { 진행중: 'info', 리뷰대기: 'info', 허용됨: 'ok', 반영됨: 'ok', 미완료: 'warn', 보류: 'warn', 대기: 'warn', 막힘: 'bad', 거부목록: 'bad', 취소: 'muted', 결정대기: 'warn', 결정필요: 'warn' };
 async function refreshProgress() {
   if (!currentRun) return;
   $('pg-time').textContent = '읽는 중…';

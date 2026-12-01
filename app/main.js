@@ -17,6 +17,10 @@ import { install, checkInstallInput, originRepo } from './lib/install.mjs';
 import { UpdateNotifier } from './lib/updater.mjs';
 import { buildLimits } from './lib/limits.mjs';
 import { safeLink } from './lib/links.mjs';
+import { exec } from './lib/exec.mjs';
+import { readPrefs as readPrefsFile, writePrefs as writePrefsFile } from './lib/prefs.mjs';
+import { maySwitch } from './lib/switch.mjs';
+import { menuTemplate } from './lib/menu.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fwd = (p) => String(p).replace(/\\/g, '/');
@@ -26,22 +30,10 @@ const dataDir = () => fwd(app.getPath('userData'));
 const runsDir = () => `${dataDir()}/runs`;
 const keys = () => new KeyStore({ file: `${dataDir()}/keys.json`, safe: safeStorage });
 const prefsFile = () => `${dataDir()}/prefs.json`;
-const readPrefs = () => { try { return JSON.parse(readFileSync(prefsFile(), 'utf8')); } catch { return {}; } };
-const writePrefs = (p) => { mkdirSync(dataDir(), { recursive: true }); writeFileSync(prefsFile(), JSON.stringify({ ...readPrefs(), ...p })); };
+const readPrefs = () => readPrefsFile(prefsFile());
+const writePrefs = (p) => writePrefsFile(prefsFile(), p);
 
 // 하네스 스크립트·gh는 사용자 컴퓨터의 실행 파일로 돈다(Electron의 Node가 아니다).
-// 비동기로 부른다: 동기로 부르면 사전 점검·설치 동안 창이 "응답 없음"이 된다(fable 조언 2).
-const exec = (bin, args, opts = {}) => new Promise((done) => {
-  let stdout = '';
-  let stderr = '';
-  let child;
-  try { child = spawn(bin, args, { windowsHide: true, env: { ...process.env, ...(opts.env ?? {}) } }); } catch (e) { done({ status: null, stdout, stderr, error: e.message }); return; }
-  const timer = setTimeout(() => { try { child.kill(); } catch { /* 이미 끝남 */ } }, opts.timeout ?? 60000);
-  child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
-  child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
-  child.on('error', (e) => { clearTimeout(timer); done({ status: null, stdout, stderr, error: e.message }); });
-  child.on('close', (code) => { clearTimeout(timer); done({ status: code, stdout, stderr }); });
-});
 const ghExec = async (args) => { const r = await exec('gh', args, { timeout: 30000 }); if (r.status !== 0) throw new Error(r.stderr || r.error || 'gh 실패'); return r.stdout; };
 // 프로세스 트리 끝내기(Windows): 코디네이터가 띄운 하달 대기 등이 남지 않게.
 const killTree = (pid) => { if (pid) try { spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); } catch { /* 이미 끝남 */ } };
@@ -163,16 +155,7 @@ function createWindow() {
   win.loadFile(towerPage);
   startFlow();
   startUpdates();
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: '설정', submenu: [
-      { label: '계정', click: () => openSettings('accounts') },
-      { label: '실행 폴더 설치', click: () => openSettings('install') },
-      { label: '진행 기록', click: () => openSettings('progress') },
-      { type: 'separator' },
-      { role: 'quit', label: '끝내기' },
-    ] },
-    { label: '보기', submenu: [{ role: 'reload', label: '다시 읽기' }, { role: 'toggleDevTools', label: '개발자 도구' }] },
-  ]));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(openSettings)));
 }
 
 // 설정 화면: 계정·설치·진행(관제탑 배치에 없는 화면은 여기에 둔다).
@@ -209,6 +192,7 @@ ipcMain.handle('preflight', async (_e, { repo } = {}) => {
   if (repo !== undefined && !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)) return { ok: false, error: '지정 저장소는 <소유자>/<이름> 모양이어야 합니다.' };
   const args = [`${harnessDir}/preflight.mjs`, '--json', ...(repo ? ['--repo', repo] : [])];
   const r = await exec('node', args, { timeout: 180000, env: keys().env() });
+  if (r.timedOut) return { ok: false, error: `사전 점검이 끝나지 않았습니다(${r.error}). 네트워크와 CLI 로그인 창을 확인한 뒤 다시 누르세요.` };
   if (r.error && r.status === null) return { ok: false, error: `node를 실행하지 못했습니다(${r.error}). Node 22 이상을 설치하세요.` };
   let report;
   try { report = JSON.parse(r.stdout); } catch { return { ok: false, error: (r.stderr || r.stdout).trim().slice(0, 500) }; }
@@ -300,17 +284,22 @@ async function pickRunFolder() {
     return { ok: false, install: a === 'install' ? run : undefined };
   }
   if (!(await addRunFolder(run))) return { ok: false };
-  selectRun(run);
+  if (!(await selectRun(run))) return { ok: false, cancelled: true };
   return { ok: true, run };
 }
 ipcMain.handle('runs:add', pickRunFolder);
 // 실행 폴더를 바꾸면 지금 터미널을 닫고 관제탑에 다시 띄우라고 알린다. 화면의 세션도 그 폴더의 기록으로 새로 센다.
-function selectRun(run) {
+// 도는 세션이 있으면 먼저 묻고, 거절하면 false(아무것도 바꾸지 않음).
+async function selectRun(run) {
   const changed = readPrefs().currentRun !== run;
+  const busy = term?.pty ? flow?.busyCount() ?? 0 : 0;
+  if (!(await maySwitch({ changed, busy, ask: (opts) => askClose(win, opts) }))) return false;
   writePrefs({ currentRun: run });
   if (changed) { stopTerm(); toTower('term:retry', { stopped: true }); resetFlow(); }
+  return true;
 }
-ipcMain.handle('runs:select', (_e, { run }) => { if (run !== '' && !allowedRun(run)) return { ok: false }; selectRun(run); return { ok: true }; });
+const switched = async (run) => ((await selectRun(run)) ? { ok: true } : { ok: false, cancelled: true });
+ipcMain.handle('runs:select', (_e, { run }) => (run !== '' && !allowedRun(run) ? { ok: false } : switched(run)));
 
 // ---- 관제탑 세션 흐름 (app/lib/flow.mjs) ----
 // 지금 실행 폴더의 하네스 기록을 1초마다 읽어 화면 이벤트로 보낸다. 읽기만 한다. 실제로 호출된 세션만 화면에 뜬다.
@@ -384,7 +373,7 @@ ipcMain.handle('folders:list', () => {
   const cur = readPrefs().currentRun;
   return { folders: runs.map((p) => ({ name: basename(p), path: p })), current: runs.includes(cur) ? cur : null };
 });
-ipcMain.handle('folders:select', (_e, { path } = {}) => { if (!allowedRun(path)) return { ok: false }; selectRun(path); return { ok: true }; });
+ipcMain.handle('folders:select', (_e, { path } = {}) => (allowedRun(path) ? switched(path) : { ok: false }));
 ipcMain.handle('folders:pick', async () => {
   const r = await pickRunFolder();
   return r.ok ? { ok: true, folder: { name: basename(r.run), path: r.run } } : r;
