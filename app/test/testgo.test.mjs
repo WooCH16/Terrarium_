@@ -6,7 +6,7 @@ import { testgoTimeline, scanTestgo, typedLines } from '../lib/testgo.mjs';
 
 const spawnedAt = (tl) => tl.filter((x) => x.ev.type === 'session.spawned').map((x) => ({ at: x.at, ...x.ev.session }));
 
-test('/testgo: 어드바이저 3, 오퍼레이터 다섯 팀, 워커는 한 명씩 늘어 n번째 팀 아래 n명, 3분 뒤 끝', () => {
+test('/testgo: 어드바이저 3, 오퍼레이터 다섯 팀, 워커는 한 명씩 늘어 n번째 팀 아래 n명, 20초 안에 다 뜨고 1분 뒤 끝', () => {
   const tl = testgoTimeline();
   const s = spawnedAt(tl);
   assert.deepEqual(s.filter((x) => x.role === 'advisor').map((x) => x.label), ['Advisor 1', 'Advisor 2', 'Advisor 3']);
@@ -18,18 +18,19 @@ test('/testgo: 어드바이저 3, 오퍼레이터 다섯 팀, 워커는 한 명�
   assert.deepEqual(per, [1, 2, 3, 4, 5]);
   assert.ok(wk.every((w) => /^Worker #\d+$/.test(w.label)), '워커 이름은 진짜 흐름과 같은 모양');
   assert.equal(tl.at(-1).ev.type, 'test.end');
-  assert.equal(tl.at(-1).at, 180000);
-  assert.ok(tl.every((x) => x.at <= 180000));
+  assert.equal(tl.at(-1).at, 60000);
+  assert.ok(wk.at(-1).at <= 20000, `마지막 워커 ${wk.at(-1).at}ms: 화면을 빨리 보여 주는 것이 목적`);
+  assert.ok(tl.every((x) => x.at <= 60000));
   assert.ok(tl.every((x, i) => i === 0 || x.at >= tl[i - 1].at), '시간 순');
 });
 
 test('/testgo: Jev는 일정 간격으로 어드바이저 쪽과 오퍼레이터 쪽이 번갈아 켜진다', () => {
   const jev = testgoTimeline().filter((x) => x.ev.type === 'jev.active');
-  assert.ok(jev.length >= 10, String(jev.length));
+  assert.ok(jev.length >= 8, String(jev.length));
   assert.deepEqual(jev.slice(0, 4).map((x) => x.ev.side), ['adv', 'ops', 'adv', 'ops']);
   const gaps = new Set(jev.slice(1).map((x, i) => x.at - jev[i].at));
-  assert.deepEqual([...gaps], [12000]);
-  assert.ok(jev.every((x) => x.ev.on === true && x.ev.ms === 4000));
+  assert.deepEqual([...gaps], [6000]);
+  assert.ok(jev.every((x) => x.ev.on === true && x.ev.ms === 3000));
 });
 
 test('/testgo 줄은 코디네이터에 보내지 않고(친 글자는 지움), 다른 줄은 그대로 보낸다', () => {

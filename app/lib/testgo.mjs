@@ -2,7 +2,7 @@
 // 가짜 세션 이벤트를 화면에만 보낸다. 하네스·모델·GitHub는 부르지 않고, 실행 폴더에 아무것도 쓰지 않는다.
 //   어드바이저 3명, 오퍼레이터 다섯 팀 전부, 워커는 한 명씩 늘어난다(n번째 팀 오퍼레이터 아래 n명: 1+2+3+4+5 = 15명).
 //   Jev는 일정 간격으로 어드바이저 쪽과 오퍼레이터 쪽이 번갈아 켜진다.
-//   durationMs(기본 3분)가 지나면 test.end를 보내고, 앱은 시험 전 화면(진짜 흐름)으로 돌아간다.
+//   durationMs(기본 1분)가 지나면 test.end를 보내고, 앱은 시험 전 화면(진짜 흐름)으로 돌아간다.
 import { TEAM_NAMES, operatorLabel } from './flow.mjs';
 
 export const PREVIEW_COMMAND = '/tpreview';
@@ -10,7 +10,7 @@ const COMMANDS = [PREVIEW_COMMAND, '/testgo'];
 const MODELS = ['claude', 'gemini', 'muse', 'codex'];
 
 // [{ at(ms), ev }] 시간 순. runId는 이벤트마다 같다.
-export function testgoTimeline({ runId = 'testgo', durationMs = 180000, stepMs = 4000, jevEveryMs = 12000, jevMs = 4000 } = {}) {
+export function testgoTimeline({ runId = 'testgo', durationMs = 60000, stepMs = 800, jevEveryMs = 6000, jevMs = 3000 } = {}) {
   const out = [];
   const at = (t, ev) => { if (t < durationMs) out.push({ at: Math.round(t), ev: { runId, ...ev } }); };
   const log = (t, text, tone = 'info') => at(t, { type: 'coordinator.log', text, tone });
@@ -33,13 +33,13 @@ export function testgoTimeline({ runId = 'testgo', durationMs = 180000, stepMs =
   // 오퍼레이터: 다섯 팀 전부
   const teams = Object.keys(TEAM_NAMES);
   teams.forEach((team, i) => {
-    const t = 2000 + i * 500;
+    const t = 1500 + i * 300;
     spawn(t, { id: `op-${team}`, role: 'operator', parentId: null, label: operatorLabel(team), team, handoff: `t${i + 1}`, model: 'claude', task: `t${i + 1} 시험 하달` }, 'WORKING', '이슈를 살피는 중…');
     log(t, `→ ${operatorLabel(team)} · t${i + 1} 시험 하달`, 'operator');
   });
 
   // 워커: 한 명씩 늘어난다. n번째 팀 오퍼레이터 아래 n명.
-  let t = 2000 + teams.length * 500 + stepMs;
+  let t = 1500 + teams.length * 300 + stepMs;
   let issue = 100;
   let total = 0;
   teams.forEach((team, i) => {
