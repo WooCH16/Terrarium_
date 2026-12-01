@@ -778,7 +778,9 @@ async function smoke(dir) {
     // ---- /testgo: 화면 시험(어드바이저 3, 오퍼레이터 5, 워커 한 명씩 늘어남, Jev 번갈아, 정해진 시간 뒤 원래 화면) ----
     const tgFrom = flowLog.length;
     jevSeen.adv = false; jevSeen.ops = false;
-    await typeInTerminal('/testgo');
+    await typeInTerminal('/tpreview');
+    const previewBar = () => js(`(document.querySelector('[role="status"][aria-label="화면 미리보기"]') || {}).innerText || ''`);
+    const barShown = await until(async () => { const x = await previewBar(); return /실제 작업이 아닙니다/.test(x) ? x : null; }, 5000);
     const counts = [];
     const tgEnd = Date.now() + 25000;
     while (Date.now() < tgEnd && !flowLog.slice(tgFrom).some((e) => e.type === 'test.end')) {
@@ -789,13 +791,14 @@ async function smoke(dir) {
     }
     const maxOf = (k) => Math.max(0, ...counts.map((c) => c[k]));
     const wkSeq = counts.map((c) => c.wk);
-    check('/testgo: 어드바이저 3명과 다섯 팀 오퍼레이터가 모두 뜬다', maxOf('adv') === 3 && maxOf('op') === 5 && JSON.stringify(counts.find((c) => c.op === 5)?.labels) === JSON.stringify(['개발 Operator', '디자인 Operator', '테스터 Operator', '기획 Operator', '보안 Operator']), { adv: maxOf('adv'), op: maxOf('op'), labels: counts.find((c) => c.op === 5)?.labels });
-    check('/testgo: 워커는 한 명씩 늘어 15명이 된다(줄지 않음)', maxOf('wk') === 15 && wkSeq.every((n, i) => i === 0 || n >= wkSeq[i - 1]) && new Set(wkSeq).size >= 8, wkSeq.join(','));
-    check('/testgo: Jev가 번갈아 켜진다', jevSeen.adv && jevSeen.ops, jevSeen);
-    check('/testgo: 코디네이터에는 보내지 않는다', !flowLog.slice(tgFrom).some((e) => e.type === 'coordinator.log' && e.text === '❯ /testgo'));
+    check('/tpreview: 어드바이저 3명과 다섯 팀 오퍼레이터가 모두 뜬다', maxOf('adv') === 3 && maxOf('op') === 5 && JSON.stringify(counts.find((c) => c.op === 5)?.labels) === JSON.stringify(['개발 Operator', '디자인 Operator', '테스터 Operator', '기획 Operator', '보안 Operator']), { adv: maxOf('adv'), op: maxOf('op'), labels: counts.find((c) => c.op === 5)?.labels });
+    check('/tpreview: 워커는 한 명씩 늘어 15명이 된다(줄지 않음)', maxOf('wk') === 15 && wkSeq.every((n, i) => i === 0 || n >= wkSeq[i - 1]) && new Set(wkSeq).size >= 8, wkSeq.join(','));
+    check('/tpreview: 미리보기라는 설명 띠가 뜨고, 끝나면 사라진다', Boolean(barShown) && (await until(async () => ((await previewBar()) === '' ? true : null), 20000)) === true, barShown);
+    check('/tpreview: Jev가 번갈아 켜진다', jevSeen.adv && jevSeen.ops, jevSeen);
+    check('/tpreview: 코디네이터에는 보내지 않는다', !flowLog.slice(tgFrom).some((e) => e.type === 'coordinator.log' && e.text === '❯ /tpreview'));
     await wait(600);
     d = await debug();
-    check('/testgo: 정해진 시간이 지나면 시험 전 화면으로 돌아간다(세션 0, READY)', flowLog.slice(tgFrom).some((e) => e.type === 'test.end') && d.sessions.length === 0 && d.coordSt === 'READY', { sessions: d.sessions.length, coord: d.coordSt });
+    check('/tpreview: 정해진 시간이 지나면 시험 전 화면으로 돌아간다(세션 0, READY)', flowLog.slice(tgFrom).some((e) => e.type === 'test.end') && d.sessions.length === 0 && d.coordSt === 'READY', { sessions: d.sessions.length, coord: d.coordSt });
     clearInterval(jevPoll);
 
     // ---- 설정 화면: 저장 확인 흐름(예전 시험 그대로) ----

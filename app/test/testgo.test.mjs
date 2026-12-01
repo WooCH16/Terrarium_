@@ -158,3 +158,14 @@ test('배치: 오퍼레이터 줄과 그 연결선은 어드바이저 아래에 
     assert.deepEqual(crossed(pOps, boxesOf(pos)), [], `창 높이 ${h}`);
   }
 });
+
+test('/tpreview가 사용자 명령이고 /testgo도 그대로 된다', () => {
+  for (const command of ['/tpreview', '/testgo']) {
+    const r = scanTestgo('', `${command}\r`);
+    assert.equal(r.fire, true, command);
+    assert.equal(r.forward, `${command}${'\x7f'.repeat(command.length)}`);
+  }
+  assert.equal(scanTestgo('', '/tpreviews\r').fire, false);
+  const first = testgoTimeline().find((x) => x.ev.type === 'coordinator.log').ev.text;
+  assert.match(first, /^❯ \/tpreview .*실제 작업이 아닙니다/);
+});
