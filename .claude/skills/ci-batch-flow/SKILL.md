@@ -56,6 +56,12 @@ description: Use when the user wants tests and CI to run less often by batching 
 3. 통과하면 병합한다. 실패하면 큐에서 빼고 원인을 고친 뒤 다시 넣는다. 다음 PR은 새 최신에 다시 맞춘다.
 4. 큐가 비면 [중간 브랜치] → [메인 브랜치] PR로 전체 CI를 돌린다. [메인 브랜치] 병합은 사용자가 시킬 때만 한다.
 
+**올리고 병합하는 명령:** 커밋까지 끝낸 `bundle/*` 브랜치에서 아래 하나를 쓴다. push, PR 만들기, 필수 검사 대기, 병합 커밋 병합, 브랜치 지우기를 한다. 검사가 통과하지 않으면 병합하지 않고 브랜치를 남긴다. 중간 브랜치보다 뒤처졌거나 대상이 `main`이면 아무것도 올리지 않고 멈춘다. 이 명령을 쓰면 2~3번과 위 3단계의 6~7번을 손으로 치지 않는다. PR 본문 파일에는 6번의 내용을 적는다.
+
+```bash
+node .claude/skills/ci-batch-flow/pr-merge.mjs --title "<제목>" --body-file <본문 파일> [--base WooCH16/beta]
+```
+
 로컬에서도 같은 규칙을 쓴다: `node scripts/test.mjs --changed <기준 브랜치>`. 고른 목록과 건너뛴 이유가 출력된다.
 
 ## 통과한 시험은 다시 돌리지 않는다

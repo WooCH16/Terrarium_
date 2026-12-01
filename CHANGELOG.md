@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
+
+### 고침 (앱)
+
+- 진행 중인 세션이 있을 때 실행 폴더를 바꾸면 창 닫기처럼 먼저 묻습니다.
+- 다시 읽기 단축키를 Ctrl+R에서 F5로 바꿨습니다. Ctrl+R은 터미널이 씁니다.
+- 진행 기록이 `결정대기`·`결정필요` 라벨을 보입니다.
+- 키 파일이 깨졌거나 터미널을 띄우지 못하면 이유를 보이고 다시 시도할 수 있습니다. 사전 점검 시간 초과를 알립니다. 설정 파일은 임시 파일에 쓴 뒤 바꿉니다.
+
+### 도구
+
+- `ci-batch-flow` 스킬에 `pr-merge.mjs`: 묶음 브랜치를 올려 PR을 만들고, 필수 검사가 통과한 때만 중간 브랜치에 병합하고 정리합니다. `main`으로는 병합하지 않습니다.
+- `release` 스킬: 릴리스 순서와 올리기 전 파일 확인(`stage-assets.mjs`).
+
+### 바뀜 (앱 화면)
+
+- 관제탑에서 한 오퍼레이터의 워커 창은 한 줄에 셋까지 놓고 넷째부터 아랫줄로 내립니다. 어드바이저는 세로로 셋까지 놓고 넷째부터 옆에 새 줄을 만듭니다. 오퍼레이터 줄을 더 아래로 내려 어드바이저 창이 연결선을 가리지 않게 했습니다. 연결선은 창 사이로 지나갑니다.
+
 ### 문서
 
 - **영어를 기본으로, 한국어 판을 함께(결정 8-47):** README, harness/README, 기여 안내, 행동 강령, 보안 정책, 0.2.1 릴리스 노트는 영어가 기본 파일이고 맨 위에서 한국어 판(`.ko.md`)으로 넘어갑니다. `README.en.md`는 `README.md`가 되고 옛 한국어 `README.md`는 `README.ko.md`가 됐습니다. 이슈·PR 양식은 영어와 한국어를 함께 씁니다.
@@ -187,6 +207,7 @@
 - 리뷰어·라우팅이 Jev 한 곳에 달려 있습니다.
 - 하네스를 실제로 돌려 본 것은 Windows뿐입니다.
 
-[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/WooCH16/Terrarium_/compare/v0.2.0...v0.2.1
 [0.1.0]: https://github.com/WooCH16/Terrarium_/releases/tag/v0.1.0

@@ -11,9 +11,15 @@ export class KeyStore {
   constructor({ file, safe }) { this.file = file; this.safe = safe; }
 
   read() {
+    return this.parse() ?? {};
+  }
+
+  // 파일이 없으면 {}, 깨졌으면 null
+  parse() {
     if (!existsSync(this.file)) return {};
-    const data = JSON.parse(readFileSync(this.file, 'utf8'));
-    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    let data;
+    try { data = JSON.parse(readFileSync(this.file, 'utf8')); } catch { return null; }
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
   }
 
   status() { const d = this.read(); return Object.fromEntries(KEY_NAMES.map((k) => [k, typeof d[k] === 'string' && d[k] !== ''])); }
@@ -23,6 +29,8 @@ export class KeyStore {
     const v = String(value ?? '').trim();
     if (/[\r\n]/.test(v) || v.length > 512) throw new Error('키 값 모양이 올바르지 않습니다.');
     if (!this.safe.isEncryptionAvailable()) throw new Error('이 컴퓨터에서 암호화 저장소를 쓸 수 없어 키를 보관하지 않습니다.');
+    // 깨진 파일은 덮어쓰기 전에 옆에 남긴다
+    if (this.parse() === null) renameSync(this.file, `${this.file}.broken`);
     const d = this.read();
     if (v === '') delete d[name]; else d[name] = this.safe.encryptString(v).toString('base64');
     mkdirSync(dirname(this.file), { recursive: true });
