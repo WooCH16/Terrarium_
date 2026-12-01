@@ -334,14 +334,14 @@ function startFlow() {
   }, POLL_MS);
 }
 // ---- /testgo: 화면 시험 (app/lib/testgo.mjs) ----
-// 코디네이터 터미널에 /testgo를 치면 코디네이터에는 보내지 않고, 가짜 세션 이벤트를 화면에만 보낸다(기본 3분).
+// 코디네이터 터미널에 /testgo를 치면 코디네이터에는 보내지 않고, 가짜 세션 이벤트를 화면에만 보낸다(기본 1분).
 // 하네스·모델을 부르지 않고 실행 폴더에 쓰지 않는다. 끝나면 시험 전 화면(진짜 흐름의 지금 상태)으로 돌아간다.
 let testgo = null;
-const testgoMs = !app.isPackaged && process.env.TERRARIUM_TESTGO_MS ? Number(process.env.TERRARIUM_TESTGO_MS) : 180000;
+const testgoMs = !app.isPackaged && process.env.TERRARIUM_TESTGO_MS ? Number(process.env.TERRARIUM_TESTGO_MS) : 60000;
 function startTestgo() {
   stopTestgo(false);
   const d = testgoMs;
-  const timeline = testgoTimeline({ runId: `testgo-${++blankSeq}`, durationMs: d, stepMs: Math.min(4000, d / 30), jevEveryMs: Math.min(12000, d / 6), jevMs: Math.min(4000, d / 12) });
+  const timeline = testgoTimeline({ runId: `testgo-${++blankSeq}`, durationMs: d, stepMs: Math.min(800, d / 30), jevEveryMs: Math.min(6000, d / 6), jevMs: Math.min(3000, d / 12) });
   const send = (ev) => { if (flowLog) flowLog.push(ev); toTower('orchestrator:event', ev); };
   testgo = { timers: timeline.map(({ at, ev }) => setTimeout(() => (ev.type === 'test.end' ? stopTestgo(true) : send(ev)), at)) };
 }
