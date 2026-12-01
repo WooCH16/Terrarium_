@@ -1,11 +1,12 @@
-// /testgo: 관제탑 화면 시험(모양 보기용). 코디네이터 터미널에 /testgo를 치면 코디네이터에는 보내지 않고 이 시간표대로
+// /tpreview: 관제탑 화면 미리보기(작업 중에 어떤 모습인지 보기). 코디네이터 터미널에 /tpreview를 치면(옛 이름 /testgo도 됨) 코디네이터에는 보내지 않고 이 시간표대로
 // 가짜 세션 이벤트를 화면에만 보낸다. 하네스·모델·GitHub는 부르지 않고, 실행 폴더에 아무것도 쓰지 않는다.
 //   어드바이저 3명, 오퍼레이터 다섯 팀 전부, 워커는 한 명씩 늘어난다(n번째 팀 오퍼레이터 아래 n명: 1+2+3+4+5 = 15명).
 //   Jev는 일정 간격으로 어드바이저 쪽과 오퍼레이터 쪽이 번갈아 켜진다.
 //   durationMs(기본 3분)가 지나면 test.end를 보내고, 앱은 시험 전 화면(진짜 흐름)으로 돌아간다.
 import { TEAM_NAMES, operatorLabel } from './flow.mjs';
 
-export const TESTGO_COMMAND = '/testgo';
+export const PREVIEW_COMMAND = '/tpreview';
+const COMMANDS = [PREVIEW_COMMAND, '/testgo'];
 const MODELS = ['claude', 'gemini', 'muse', 'codex'];
 
 // [{ at(ms), ev }] 시간 순. runId는 이벤트마다 같다.
@@ -19,9 +20,9 @@ export function testgoTimeline({ runId = 'testgo', durationMs = 180000, stepMs =
     if (text) at(t + 350, { type: 'session.output', id: session.id, text });
   };
   const min = Math.round(durationMs / 60000 * 10) / 10;
-  at(0, { type: 'run.started', text: `${TESTGO_COMMAND} 화면 시험` });
+  at(0, { type: 'run.started', text: `${PREVIEW_COMMAND} 화면 미리보기` });
   at(0, { type: 'coordinator.status', status: 'DELEGATING' });
-  log(0, `❯ ${TESTGO_COMMAND} · 화면 시험(${min}분 뒤 원래 화면으로 돌아감, 코디네이터에는 보내지 않음)`, 'user');
+  log(0, `❯ ${PREVIEW_COMMAND} · 화면 미리보기, 실제 작업이 아닙니다(${min}분 뒤 원래 화면, 코디네이터에는 보내지 않음)`, 'user');
 
   // 어드바이저 3명
   for (let k = 1; k <= 3; k++) {
@@ -112,7 +113,7 @@ export function scanTestgo(line, data) {
   for (const t of termTokens(data)) {
     if (t.seq) { forward += t.seq; if (t.edit) line = ''; continue; }
     const ch = t.ch;
-    if (ch === '\r' && line.trim() === TESTGO_COMMAND) {
+    if (ch === '\r' && COMMANDS.includes(line.trim())) {
       forward += '\x7f'.repeat(line.length); // 코디네이터 입력 칸에 친 글자를 지운다(Enter는 보내지 않는다)
       line = '';
       fire = true;
