@@ -1,6 +1,7 @@
 // /testgo 화면 시험(app/lib/testgo.mjs) 시험: 시간표 모양과 터미널 입력 가로채기.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { testgoTimeline, scanTestgo, typedLines } from '../lib/testgo.mjs';
 
 const spawnedAt = (tl) => tl.filter((x) => x.ev.type === 'session.spawned').map((x) => ({ at: x.at, ...x.ev.session }));
@@ -76,4 +77,47 @@ test('/testgo를 치는 사이에 마우스를 움직여도 /testgo로 알아본
   r = scanTestgo(r.line, `${MOUSE}\r`);
   assert.equal(r.fire, true);
   assert.equal(r.forward, `${MOUSE}${'\x7f'.repeat(7)}`);
+});
+
+// 관제탑 배치(app/tower/app.js의 layout): 화면 없이 클래스만 불러 좌표를 본다.
+function towerLayout(defs) {
+  const src = readFileSync(new URL('../tower/app.js', import.meta.url), 'utf8');
+  const Component = new Function('DCLogic', 'DC', 'document', `${src}\nreturn Component;`)(class {}, { mount() {} }, { getElementById: () => null });
+  return Component.prototype.layout.call({ defs }, { dx: 0, dy: 0, w: 720, h: 460 });
+}
+const team = (op, n) => [{ id: op, role: 'op' }, ...Array.from({ length: n }, (_, i) => ({ id: `${op}-w${i + 1}`, role: 'wk', op }))];
+const rect = (p) => ({ l: p.x - p.w / 2, r: p.x + p.w / 2, t: p.y - p.h / 2, b: p.y + p.h / 2 });
+// 연결선(M, V, H만)을 선분으로 나눠, 창 안쪽을 지나는 것이 있는지 본다
+function crossed(path, boxes) {
+  let x = 0, y = 0;
+  const hit = [];
+  for (const [, cmd, a, b] of path.matchAll(/([MVH])\s*(-?\d+)(?:\s+(-?\d+))?/g)) {
+    const nx = cmd === 'V' ? x : Number(a), ny = cmd === 'H' ? y : Number(cmd === 'M' ? b : a);
+    if (cmd !== 'M') for (const [id, r] of boxes) {
+      if (Math.max(x, nx) > r.l && Math.min(x, nx) < r.r && Math.max(y, ny) > r.t && Math.min(y, ny) < r.b) hit.push(id);
+    }
+    x = nx; y = ny;
+  }
+  return hit;
+}
+
+test('배치: 워커는 한 줄에 둘, 셋째부터 아랫줄. 창끼리 겹치지 않고 연결선이 창을 지나지 않는다', () => {
+  const { pos, pWork } = towerLayout([...team('a', 5), ...team('b', 4)]);
+  const y = (id) => pos[id].y;
+  assert.equal(y('a-w1'), y('a-w2'));
+  assert.ok(y('a-w3') > y('a-w1'), '셋째 워커는 아랫줄');
+  assert.equal(y('a-w3'), y('a-w4'));
+  assert.ok(y('a-w5') > y('a-w3'));
+  assert.equal(pos['a-w5'].x, pos.a.x, '남은 하나는 가운데');
+  const boxes = Object.entries(pos).map(([id, p]) => [id, rect(p)]);
+  for (const [i, [id, r]] of boxes.entries()) for (const [other, q] of boxes.slice(i + 1)) {
+    assert.ok(!(r.l < q.r && q.l < r.r && r.t < q.b && q.t < r.b), `${id}와 ${other}가 겹친다`);
+  }
+  assert.deepEqual(crossed(pWork, boxes), []);
+});
+
+test('배치: 워커 둘까지는 한 줄', () => {
+  const { pos } = towerLayout(team('a', 2));
+  assert.equal(pos['a-w1'].y, pos['a-w2'].y);
+  assert.ok(pos['a-w1'].x < pos['a-w2'].x);
 });

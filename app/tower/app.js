@@ -395,16 +395,18 @@ class Component extends DCLogic {
     const pos = {};
     const opX = {};
     advs.forEach((d, i) => { const k = d.id; pos[k] = { x: ax + o(k).x, y: dy + centred(i, advs.length, 240) + o(k).y, w: W(k, AW), h: H(k, AH) }; });
-    // 오퍼레이터 칸 너비는 그 아래 워커 줄이 들어갈 만큼(워커가 많은 팀끼리 겹치지 않게).
-    const opSpan = ops.map((d) => Math.max(640, wks.filter((x) => x.op === d.id).length * 205 + 60));
-    let opCur = dx - opSpan.reduce((a, b) => a + b, 0) / 2;
-    ops.forEach((d, i) => { const k = d.id; opX[k] = opCur + opSpan[i] / 2; opCur += opSpan[i]; pos[k] = { x: opX[k] + o(k).x, y: oy + o(k).y, w: W(k, OW), h: H(k, OH) }; });
+    ops.forEach((d, i) => { const k = d.id; opX[k] = dx + centred(i, ops.length, 640); pos[k] = { x: opX[k] + o(k).x, y: oy + o(k).y, w: W(k, OW), h: H(k, OH) }; });
+    // 워커는 한 줄에 둘, 셋째부터 아랫줄. 두 칸 사이(가운데)로 아랫줄 연결선이 내려간다.
+    const PER_ROW = 2, ROW = WH + 50;
+    const lower = new Set(); // 둘째 줄부터의 워커
     ops.forEach((op) => {
       const mine = wks.filter((d) => d.op === op.id);
       const po = o(op.id);
       mine.forEach((d, i) => {
-        const k = d.id;
-        pos[k] = { x: opX[op.id] + po.x + centred(i, mine.length, 205) + o(k).x, y: wy + po.y + o(k).y, w: W(k, WW), h: H(k, WH) };
+        const k = d.id, row = Math.floor(i / PER_ROW);
+        if (row) lower.add(k);
+        const x = centred(i % PER_ROW, Math.min(PER_ROW, mine.length - row * PER_ROW), 205);
+        pos[k] = { x: opX[op.id] + po.x + x + o(k).x, y: wy + po.y + row * ROW + o(k).y, w: W(k, WW), h: H(k, WH) };
       });
     });
     const elbow = (x1, y1, x2, y2) => { const my = (y1 + y2) / 2; return 'M' + f(x1) + ' ' + f(y1) + ' V' + f(my) + ' H' + f(x2) + ' V' + f(y2) + ' '; };
@@ -421,7 +423,9 @@ class Component extends DCLogic {
     let pWork = '';
     wks.forEach((d) => {
       const pp = pos[d.op], p = pos[d.id];
-      pWork += elbow(pp.x, pp.y + pp.h / 2, p.x, p.y - p.h / 2);
+      const top = p.y - p.h / 2;
+      if (!lower.has(d.id)) pWork += elbow(pp.x, pp.y + pp.h / 2, p.x, top);
+      else pWork += 'M' + f(pp.x) + ' ' + f(pp.y + pp.h / 2) + ' V' + f(top - 25) + ' H' + f(p.x) + ' V' + f(top) + ' ';
     });
     const all = Object.keys(pos).map((k) => pos[k]);
     const minX = Math.min(dx - w / 2, ...all.map((p) => p.x - p.w / 2));
