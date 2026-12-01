@@ -1,71 +1,73 @@
-# 하네스 첫 버전
+# Harness, first version
 
-`docs/01-overview.md`, ADR 0001(결정 3·4·5), ADR 0002(결정 A·B, 결정 B의 리뷰어 실행 방식은 ADR 0004로 대체됨), ADR 0003(본문은 이 저장소에 없음, `docs/operator.md`를 따름), ADR 0004(결정 A·B·C)를 따르는 코디네이터 하네스입니다. 이 폴더의 문서가 기준입니다.
+[한국어](README.ko.md)
 
-## 구성
+The coordinator harness that follows `docs/01-overview.md`, ADR 0001 (decisions 3, 4, 5), ADR 0002 (decisions A and B; how decision B runs the reviewer was replaced by ADR 0004), ADR 0003 (its text is not in this repository; follow `docs/operator.md`), and ADR 0004 (decisions A, B, C). The documents in this folder are the reference. The role documents and the linked design documents are in Korean.
 
-| 파일 | 하는 일 |
+## Layout
+
+| File | What it does |
 |---|---|
-| `coordinator/AGENT.md` | 코디네이터 규칙. 실행 폴더의 `CLAUDE.md`가 됩니다(설계: `docs/coordinator.md`) |
-| `advisor/AGENT.md` | 어드바이저 정의. 실행 폴더의 `.claude/agents/advisor.md`가 됩니다(설계: `docs/advisor.md`) |
-| `worker/AGENT.md` | 워커 규칙. `run-worker.mjs`가 워커 입력 맨 앞에 붙입니다(설계: `docs/worker.md`) |
-| `reviewer/AGENT.md` | 리뷰어(Jev) 규칙과 판정 질문. `jev-review.mjs`가 질문 절을 읽습니다(설계: `docs/reviewer.md`) |
-| `agents/*.md` | 하위 에이전트: advisor 하나. ADR 0004 결정 B에 따라 리뷰어는 하위 에이전트가 아니라 별도 실행(`run-reviewer`)이고, 코디네이터는 리뷰어를 하위 에이전트로 부르지 못합니다(훅이 막음). 쓰이지 않던 v1 리뷰어 정의(`reviewer.md`)는 지웠습니다(소유자 결정 5-1). 워커는 하위 에이전트가 아니라 `run-worker`가 띄우는 별도 실행입니다 |
-| `operator/AGENT.md`, `operator/skills/operator-{work,research,reflect}/SKILL.md` | 오퍼레이터 세션의 규칙과 모드별 절차(스킬). 오퍼레이터는 하위 에이전트가 아니라 `run-operator`·`run-research`로 시작하는 독립 세션입니다. `launch.mjs`가 AGENT.md 뒤에 그 모드의 스킬 본문을 붙입니다. `operator-reflect`는 `run-reflect`가 코드로 하는 일을 적은 것입니다 |
-| `<역할>/skills/<역할>-<일>/SKILL.md` | 역할마다 하는 일의 순서(스킬). AGENT.md는 규칙 원문으로 그대로 두고, 스킬은 순서와 확인할 점을 적으며 AGENT.md 절을 `규칙: "<제목>"`으로 가리킵니다(`test/skills.test.mjs`가 그 제목이 있는지 봅니다). 받는 방법은 역할마다 다릅니다: 코디네이터 스킬은 `setup`이 실행 폴더 `.claude/skills/`에 설치해 Skill 도구로 부르고, 어드바이저 스킬은 같은 곳에 설치해 하위 에이전트 정의의 `skills:` 칸으로 시작할 때 미리 주입합니다(어드바이저에게 Skill 도구는 없음). 오퍼레이터·워커 스킬은 지침 글에 붙습니다(워커는 Claude Code가 아닐 수 있음). 리뷰어 스킬은 코드가 도는 순서를 적은 문서이고 주입되지 않습니다. 훅은 코디네이터가 다른 역할의 스킬을 부르지 못하게 막습니다 |
-| `operator/*.mjs` | 오퍼레이터 스크립트(시작, 워커, 리뷰어, 합치기, 반영, 중단). 설정은 `operator/operator.config.json` |
-| `operator/push-branch.mjs`, `operator/run-train.mjs`, `operator/github-flow.mjs`, `github/workflows/*.yml`, `github-workflows.mjs` | PR·CI·머지 트레인(결정 8-32). 코디네이터가 허용 뒤 `push-branch --branch <h<N>/issue-<번호>\|integration/h<N>>`로 대상 저장소에 올리고 Actions의 PR·CI 결과를 읽으며, 사용자 승인 뒤 `run-train --handoffs h<N>,...`로 트레인 워크플로를 시작한다. 워크플로 틀은 `setup --target-repo <owner/name> --add-workflows`가 대상 저장소에 PR 하나로 넣는다(`main`에는 쓰지 않음). 대상 원격이 없으면 로컬 흐름(`run-reflect`) |
-| `operator/run-reviewer.mjs` | 리뷰어 판정. 리뷰어는 Jev(TypeSafe System One, HTTP API)다(ADR 0008). 코디네이터가 `--issue <번호>`로 결과 보고서를, 어드바이저가 `--advice <실행 폴더>/reviewer-inbox/<파일> --advice-id <id>`로 제안문을 판정받는다. 스크립트가 양식·해시·근거 파일을 먼저 보고, 완료 기준마다 Jev에 묻고(Noul), 모두 0.7 이상일 때만 허용한다(애매하면 거부). 판정 댓글(`## 리뷰어 판정: 허용`, `허용된 커밋:`)과 조언 실행 기록(`advice-log.jsonl`, `handoffs/advice-<해시 8자리>.md`, 같은 id 2번 거부면 종료 코드 7)은 예전 형식 그대로다. 종료 코드는 스크립트 머리말(0 판정, 2 입력 오류·키 없음, 4 제안문 바뀜, 5 게시·기록 실패, 6 Jev 호출 실패, 7 조언 2회 거부) |
-| `operator/route-issue.mjs`, `operator/jev.mjs`, `operator/jev-review.mjs` | 라우팅과 Jev 호출(ADR 0008). `route-issue.mjs --draft <이름>`은 `.drafts/`의 이슈 초안을 보고 Jev가 워커 모델과 유형을 고른다(보기 설명은 `operator.config.json`의 `jev.routing`). 키는 `TYPESAFE_API_KEY`(환경 변수 또는 실행 폴더·하네스 저장소의 `.env`) |
-| `operator/run-worker.mjs` | 워커 실행(ADR 0004 결정 A). 모델 값(`claude`, `gemini`, `muse`)별 실행 경로는 `operator.config.json`의 `runners`가 정합니다. 기본 설정은 세 모델 모두 Pi로 띄웁니다(ADR 0009): claude는 Pi의 Anthropic 계정 로그인, gemini는 `GEMINI_API_KEY`(환경 변수 또는 `.env`, `runners.gemini.secretEnv`), muse는 Pi 그대로. 이 경우 하네스 훅이 걸리는 워커가 없고 사후 검사·합치기 시험·Jev 리뷰어가 막습니다. Pi에 저장된 예전 키는 `.env`보다 먼저 쓰이므로 키를 바꿀 때는 `pi auth logout <제공사>`로 지웁니다 |
-| `policy.mjs`, `guard.mjs` | PreToolUse 훅. 코디네이터(`agent_type` 없음)에 허용 목록을 적용하고, 모든 역할에 비밀값·하네스 파일 보호를 적용합니다. advisor는 읽기, `reviewer-inbox/` 안 쓰기, 조언 판정 명령 하나만 됩니다(ADR 0006). 오류가 나면 막습니다 |
-| `preflight.mjs` | 사전 점검. 설치·실행에 필요한 도구, 워커 모델(1곳 이상), Jev 키를 확인합니다. `--target-repo`면 대상 저장소의 워크플로와 Actions의 PR 만들기 설정을 읽어 경고로 안내합니다(결정 8-32) |
-| `setup.mjs` | 실행 폴더를 만듭니다. 지정 저장소가 `PRIVATE`가 아니면 아무것도 쓰지 않고 종료 코드 2로 끝납니다. `--repo`가 없으면 `<로그인 계정>/harness-issues-<대상 프로젝트 이름>`을 비공개로 만듭니다(같은 폴더면 다시 쓰고 이름만 같으면 `-2`, 결정 8-46). `--repo`로 이름을 준 저장소는 `--create-repo`가 있을 때만 만듭니다(결정 8-28). 공개 저장소는 바꾸지 않습니다. `--advisor-stub`은 advisor 자리에 어드바이저 대역을 설치합니다. 리뷰어 전용 폴더 `reviewer-inbox/`도 만듭니다(`--refresh`로도 생깁니다) |
-| `coordinator.config.json`, `config.mjs` | 코디네이터가 쓰는 수치(overview 8절의 시작값)와 워커 모델 허용 값(`claude`, `gemini`, `muse`). 오퍼레이터가 쓰는 값은 `operator/operator.config.json`에 있습니다 |
-| `stubs/` | 시험용 대역: 오퍼레이터 대역(`operator-stub.mjs`), 어드바이저 대역(`advisor-stub.md`, `proposals/`), 어드바이저 목록 예시 |
-| `fixtures/memo/` | 시험용 메모 프로그램(정렬 기능 없음) |
-| `e2e/verify.mjs` | 종단 시험 결과를 GitHub 이슈·git·테스트로 직접 확인합니다 |
+| `coordinator/AGENT.md` | Coordinator rules. Becomes the run folder's `CLAUDE.md` (design: `docs/coordinator.md`) |
+| `advisor/AGENT.md` | Advisor definition. Becomes the run folder's `.claude/agents/advisor.md` (design: `docs/advisor.md`) |
+| `worker/AGENT.md` | Worker rules. `run-worker.mjs` puts them at the very start of the worker's input (design: `docs/worker.md`) |
+| `reviewer/AGENT.md` | Reviewer (Jev) rules and verdict questions. `jev-review.mjs` reads the question sections (design: `docs/reviewer.md`) |
+| `agents/*.md` | Subagents: one, the advisor. Under ADR 0004 decision B the reviewer is not a subagent but a separate run (`run-reviewer`), and the coordinator cannot call the reviewer as a subagent (a hook blocks it). The unused v1 reviewer definition (`reviewer.md`) was removed (owner decision 5-1). A worker is not a subagent either but a separate run started by `run-worker` |
+| `operator/AGENT.md`, `operator/skills/operator-{work,research,reflect}/SKILL.md` | Rules of the operator session and the procedure for each mode (skills). The operator is not a subagent but an independent session started by `run-operator` or `run-research`. `launch.mjs` appends the skill body for the mode after AGENT.md. `operator-reflect` writes down what `run-reflect` does in code |
+| `<role>/skills/<role>-<task>/SKILL.md` | The order of work for each role (skills). AGENT.md stays as the rule text; a skill lists the order and what to check, and points to AGENT.md sections as `규칙: "<title>"` (`test/skills.test.mjs` checks that the title exists). How a skill is delivered differs by role: `setup` installs coordinator skills into the run folder's `.claude/skills/` to be called with the Skill tool; advisor skills are installed in the same place and preloaded at start through the `skills:` field of the subagent definition (the advisor has no Skill tool). Operator and worker skills are appended to the instruction text (a worker may not be Claude Code). Reviewer skills document the order the code runs in and are not injected. A hook stops the coordinator from calling another role's skill |
+| `operator/*.mjs` | Operator scripts (start, worker, reviewer, merge, apply, stop). Settings are in `operator/operator.config.json` |
+| `operator/push-branch.mjs`, `operator/run-train.mjs`, `operator/github-flow.mjs`, `github/workflows/*.yml`, `github-workflows.mjs` | PRs, CI, and the merge train (decision 8-32). After approval the coordinator uses `push-branch --branch <h<N>/issue-<number>\|integration/h<N>>` to push to the target repository and reads the PR and CI results from Actions; after the user approves, `run-train --handoffs h<N>,...` starts the train workflow. `setup --target-repo <owner/name> --add-workflows` adds the workflow templates to the target repository in one PR (it does not write to `main`). Without a target remote, the local flow (`run-reflect`) is used |
+| `operator/run-reviewer.mjs` | Reviewer verdicts. The reviewer is Jev (TypeSafe System One, HTTP API) (ADR 0008). The coordinator uses `--issue <number>` for result reports; the advisor uses `--advice <run folder>/reviewer-inbox/<file> --advice-id <id>` for proposals. The script checks the format, hashes, and evidence files first, asks Jev about each completion criterion (Noul), and allows only when all are 0.7 or higher (rejects when unclear). Verdict comments (`## 리뷰어 판정: 허용`, `허용된 커밋:`) and advice run records (`advice-log.jsonl`, `handoffs/advice-<first 8 of the hash>.md`; exit code 7 after two rejections of the same id) keep the earlier format. Exit codes are listed at the top of the script (0 verdict, 2 input error or no key, 4 proposal changed, 5 posting or recording failed, 6 Jev call failed, 7 advice rejected twice) |
+| `operator/route-issue.mjs`, `operator/jev.mjs`, `operator/jev-review.mjs` | Routing and Jev calls (ADR 0008). `route-issue.mjs --draft <name>` reads an issue draft in `.drafts/` and Jev picks the worker model and type (the descriptions of the options are in `jev.routing` in `operator.config.json`). The key is `TYPESAFE_API_KEY` (environment variable, or `.env` in the run folder or harness repository) |
+| `operator/run-worker.mjs` | Runs a worker (ADR 0004 decision A). `runners` in `operator.config.json` sets the run path for each model value (`claude`, `gemini`, `muse`). By default all three run through Pi (ADR 0009): claude with Pi's Anthropic account login, gemini with `GEMINI_API_KEY` (environment variable or `.env`, `runners.gemini.secretEnv`), muse as plain Pi. In this setup no worker has the harness hooks; post-run checks, merge tests, and the Jev reviewer stop problems. An old key saved in Pi is used before `.env`, so to change a key, remove it with `pi auth logout <provider>` |
+| `policy.mjs`, `guard.mjs` | PreToolUse hooks. They apply an allow list to the coordinator (no `agent_type`) and protect secrets and harness files for every role. The advisor can only read, write inside `reviewer-inbox/`, and run one advice verdict command (ADR 0006). On error, they block |
+| `preflight.mjs` | Preflight check. Checks the tools needed to install and run, worker models (at least one), and the Jev key. With `--target-repo` it reads the target repository's workflows and the Actions setting for creating PRs and warns about them (decision 8-32) |
+| `setup.mjs` | Creates the run folder. If the designated repository is not `PRIVATE`, it writes nothing and ends with exit code 2. Without `--repo` it creates `<your login>/harness-issues-<target project name>` as private (the same folder reuses it; a different folder with the same name gets `-2`, decision 8-46). A repository named with `--repo` is created only with `--create-repo` (decision 8-28). Public repositories are not changed. `--advisor-stub` installs the advisor stand-in in place of the advisor. It also creates the reviewer-only folder `reviewer-inbox/` (also with `--refresh`) |
+| `coordinator.config.json`, `config.mjs` | Numbers the coordinator uses (the starting values in section 8 of the overview) and the allowed worker model values (`claude`, `gemini`, `muse`). Values the operator uses are in `operator/operator.config.json` |
+| `stubs/` | Test stand-ins: operator stand-in (`operator-stub.mjs`), advisor stand-in (`advisor-stub.md`, `proposals/`), example advisor list |
+| `fixtures/memo/` | A small memo program for tests (it has no sort feature) |
+| `e2e/verify.mjs` | Checks end-to-end results directly from GitHub issues, git, and tests |
 
-## 준비
+## Preparation
 
 ```bash
-node harness/preflight.mjs   # 사전 점검
-# 지정 저장소는 설치할 때 <로그인 계정>/harness-issues-<대상 프로젝트 이름>으로 알아서 비공개로 만든다
-node harness/setup.mjs --run C:/Users/<you>/terrarium-run [--project <대상 프로젝트 git 폴더>]
-# 이름을 직접 정하려면: --repo <owner/name> [--create-repo]
+node harness/preflight.mjs   # preflight check
+# setup creates the designated repository as private: <your login>/harness-issues-<target project name>
+node harness/setup.mjs --run C:/Users/<you>/terrarium-run [--project <target project git folder>]
+# to choose the name yourself: --repo <owner/name> [--create-repo]
 ```
 
-사전 점검(`preflight.mjs`)은 node 22 이상, git, `gh` 설치와 로그인, 지정 저장소 비공개 여부, Claude Code, Pi와 워커 모델마다의 계정 준비(`pi auth check --model`), Jev 키(`TYPESAFE_API_KEY`)가 있는지를 보고, 쓸 수 있는 워커 모델이 없거나 키가 없으면 실패합니다. 리뷰어는 Jev라 워커 모델은 1곳이면 됩니다(결정 9-3 바뀜, ADR 0008). 다른 모델로 대체하려면 2곳 이상이 낫습니다. 실패한 항목마다 할 일을 알려 줍니다. `--json`은 같은 결과를 JSON으로 냅니다. CLI의 계정 로그인 여부까지는 보지 않습니다.
+The preflight check (`preflight.mjs`) looks at Node 22 or later, git, `gh` installed and logged in, whether the designated repository is private, Claude Code, Pi and the account for each worker model (`pi auth check --model`), and the Jev key (`TYPESAFE_API_KEY`). It fails when no worker model is usable or the key is missing. The reviewer is Jev, so one worker model is enough (changes decision 9-3, ADR 0008). Two or more are better if you want another model as a fallback. For each failed item it says what to do. `--json` prints the same result as JSON. It does not check whether the CLI accounts are logged in.
 
-대상 프로젝트를 지정하려면 `--project <git 폴더>`를 붙입니다(main 브랜치 필요). 그 저장소를 실행 폴더 안 `<폴더 이름>/`으로 복제하고 원래 저장소와의 연결(origin)은 끊어, 하네스가 원래 저장소에 쓰지 않습니다. 결과는 복제본의 main에서 가져갑니다. 지정하지 않으면 시험용 메모 프로그램(`fixtures/memo`)을 씁니다. 기록 문서는 `issues/records/<폴더 이름>.md`입니다.
+To choose a target project, add `--project <git folder>` (it needs a `main` branch). The repository is cloned into `<folder name>/` inside the run folder and the link to the original (origin) is cut, so the harness never writes to the original repository. Take the results from the clone's `main`. Without it, the test memo program (`fixtures/memo`) is used. The record document is `issues/records/<folder name>.md`.
 
-실행 폴더는 Terrarium **바깥**에 둡니다. 상위 폴더의 `CLAUDE.md`는 설정(`claudeMdExcludes`)으로도 빼지만, 하네스 저장소 안에 두면 하네스 문서와 섞이기 쉽습니다. 역할 문서만 바꿨을 때는 `--refresh`를 붙이면 `CLAUDE.md`, 에이전트, 설정만 다시 씁니다.
+Keep the run folder **outside** Terrarium. Settings (`claudeMdExcludes`) also exclude `CLAUDE.md` files from parent folders, but inside the harness repository they easily mix with harness documents. When only the role documents changed, add `--refresh` to rewrite just `CLAUDE.md`, the agents, and the settings.
 
-## 실행
+## Running
 
 ```bash
 cd C:/Users/<you>/terrarium-run
 claude --setting-sources project,local --allowedTools "Bash Write Edit Read Glob Grep Agent TodoWrite Skill CronCreate CronList CronDelete"
 ```
 
-- `--setting-sources project,local`: 사용자 전역 설정의 플러그인과 훅을 끕니다. 전역 `~/.claude/CLAUDE.md`·`~/.claude/rules/`와 실행 폴더 상위 폴더의 `CLAUDE.md`는 `setup`이 실행 폴더 설정에 넣는 `claudeMdExcludes`가 뺍니다(오퍼레이터·워커 세션도 같음). 조직이 배포한 관리 정책 `CLAUDE.md`는 뺄 수 없습니다.
-- 처음 실행하면 Claude Code가 이 폴더를 신뢰할지 묻습니다. **신뢰를 수락해야 합니다.** 권한 훅(`guard.mjs`)을 포함한 설정의 명령 실행은 신뢰한 폴더에서만 돕니다. 신뢰는 폴더마다 한 번만 묻습니다.
-- `--allowedTools`: 신뢰를 수락하기 전에는 설정 파일의 허용 목록이 무시되므로 명령에서 넘깁니다. 실제 금지는 훅이 합니다.
-- 진행 상황은 지정 저장소의 GitHub 이슈 목록에서 봅니다. 훅의 판정은 `<실행 폴더>/guard.log`에 남습니다.
-- Muse(Contributor 등급, 입력이 학습에 쓰일 수 있음)에는 기본적으로 `공개 가능: 예`인 내용만 넘깁니다. 비공개 내용도 넘겨도 된다면 실행 폴더에 `operator.local.json`을 직접 만듭니다: `{ "runners": { "muse": { "publicOnly": false } } }`. 이 파일은 git에 없고 하네스의 어떤 역할도 쓸 수 없습니다(ADR 0007).
+- `--setting-sources project,local`: turns off plugins and hooks from your user-wide settings. The global `~/.claude/CLAUDE.md`, `~/.claude/rules/`, and `CLAUDE.md` files in parents of the run folder are excluded by the `claudeMdExcludes` that `setup` writes into the run folder settings (operator and worker sessions too). A managed policy `CLAUDE.md` deployed by an organisation cannot be excluded.
+- On the first run Claude Code asks whether you trust this folder. **You must accept.** Commands in the settings, including the permission hook (`guard.mjs`), run only in a trusted folder. It asks once per folder.
+- `--allowedTools`: the allow list in the settings file is ignored until you accept trust, so it is passed on the command line. The hooks enforce what is forbidden.
+- Follow progress in the issue list of the designated repository on GitHub. Hook decisions are logged in `<run folder>/guard.log`.
+- By default only content marked `공개 가능: 예` (publishable: yes) is passed to Muse (Contributor tier, inputs may be used for training). If private content may be passed too, create `operator.local.json` in the run folder yourself: `{ "runners": { "muse": { "publicOnly": false } } }`. This file is not in git, and no harness role can write it (ADR 0007).
 
-## 시험
+## Tests
 
 ```bash
-node scripts/test.mjs --fast                             # 빠른 시험(1분 안쪽)
-node scripts/test.mjs --slow                             # 오래 걸리는 통합 시험(git 저장소·하위 프로세스를 많이 만듦, 수 분)
-node scripts/test.mjs                                    # 전체
-node harness/e2e/jev-probe.mjs                           # Jev 실제 API 시험(키 필요, 비용 듦)
-node harness/e2e/verify.mjs --run <실행 폴더> --since <시작 시각 ISO> [--test-cmd "<대상 프로젝트 시험 명령>"] [--example memo]   # 종단 시험 확인(일반 검사, --example memo는 메모 정렬 검사 추가)
+node scripts/test.mjs --fast                             # fast tests (under a minute)
+node scripts/test.mjs --slow                             # slow integration tests (many git repositories and child processes, several minutes)
+node scripts/test.mjs                                    # everything
+node harness/e2e/jev-probe.mjs                           # real Jev API test (needs a key, costs money)
+node harness/e2e/verify.mjs --run <run folder> --since <start time ISO> [--test-cmd "<target project test command>"] [--example memo]   # check an end-to-end run (general checks; --example memo adds the memo sorting checks)
 ```
 
-`scripts/test.mjs`는 동시 실행을 2개로 두고(더 많으면 Windows에서 `uv_spawn` 오류), 진짜 모델 CLI가 불리지 않게 `HARNESS_PI_BIN`·`HARNESS_AGY_BIN`·`HARNESS_CLAUDE_BIN`의 기본값을 덫으로 둡니다. 시험이 가짜 CLI를 주지 않고 진짜를 부르려 하면 실패로 끝납니다. 10초 넘게 걸리는 시험 파일을 새로 만들면 스크립트의 `SLOW` 목록에 더합니다.
+`scripts/test.mjs` limits concurrency to 2 (more causes `uv_spawn` errors on Windows) and sets the defaults of `HARNESS_PI_BIN`, `HARNESS_AGY_BIN`, and `HARNESS_CLAUDE_BIN` to traps so real model CLIs are never called. A test that tries to call a real one without providing a fake fails. Add a new test file that takes more than 10 seconds to the `SLOW` list in the script.
 
-## 플랫폼
+## Platforms
 
-프로세스 정리(`taskkill`, 합치기 시험 뒤의 PowerShell 정리)와 일부 sink(`NUL`, `\.\NUL`)는 Windows 우선으로 만들었습니다. 다른 플랫폼은 시험하지 않았습니다.
+Process cleanup (`taskkill`, the PowerShell cleanup after merge tests) and some sinks (`NUL`, `\.\NUL`) were built for Windows first. Other platforms are untested.

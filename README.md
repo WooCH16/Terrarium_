@@ -1,142 +1,144 @@
 # Terrarium
 
-[English](README.en.md)
+[한국어](README.ko.md)
 
-Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 개인용 하네스입니다. 사용자는 코디네이터 한 명과만 대화합니다.
+Terrarium is a personal harness that splits work across layered Claude Code agents. You talk to one agent only: the coordinator.
 
-| 역할 | 하는 일 | 실행 |
+| Role | What it does | Runs as |
 |---|---|---|
-| 코디네이터 | 사용자와 대화하고, 요구를 정리하고, 작업을 이슈로 쪼개 하달하고, 결과를 대조해 보고합니다 | Claude Code 세션(실행 폴더의 `CLAUDE.md`) |
-| 어드바이저 | 대상 프로젝트를 읽고 작업 분해 제안문을 씁니다. 조언만 합니다 | 코디네이터의 하위 에이전트 |
-| 오퍼레이터 | 이슈를 받아 워커에게 맡기고, 결과를 합치고, 보고서를 씁니다 | 별도 Claude Code 세션 |
-| 워커 | 실제 작업을 합니다. 작업마다 워크트리 하나를 씁니다 | Pi(claude·gemini·muse) |
-| 리뷰어 | 제안문과 보고서를 허용/거부합니다. 이슈마다 워커 모델·유형·난이도도 고릅니다(라우팅) | Jev(TypeSafe System One API). 판단은 Jev, 결정은 스크립트 |
+| Coordinator | Talks with you, clarifies the request, splits work into GitHub issues, hands them off, checks results against the completion criteria, and reports back | A Claude Code session (the run folder's `CLAUDE.md`) |
+| Advisor | Reads the target project and writes a proposal for how to split the work. Advises only | A subagent of the coordinator |
+| Operator | Takes issues, hands them to workers, merges results, writes the result report | A separate Claude Code session |
+| Worker | Does the actual change, one git worktree per task | Pi (claude, gemini, or muse models) |
+| Reviewer | Allows or rejects proposals and result reports. Also routes each issue to a worker model, type, and difficulty | Jev (TypeSafe System One API). Jev judges; the scripts decide |
 
-결과는 오퍼레이터 보고서 → 리뷰어 허용/거부 → 코디네이터 완료 기준 대조 → 사용자 보고 순서로 올라옵니다. 사용자가 반영을 결정해야만 대상 프로젝트의 `main`이 바뀝니다. 대상 프로젝트에 GitHub 원격과 하네스 워크플로가 있으면 이슈 PR·하달 PR·CI·머지 트레인은 그 저장소의 GitHub Actions가 하고(하네스는 브랜치를 올리고 결과를 읽기만, 트레인은 승인 뒤에만), 원격이 없으면 지금처럼 로컬 흐름(`run-reflect`)으로 돕니다(결정 8-32, [docs/adr/workflow.md](docs/adr/workflow.md)). 자세한 정의는 [docs/00-definition.md](docs/00-definition.md)를 봅니다.
+Results flow upward: operator report → reviewer verdict → coordinator check against the criteria → report to you. The target project's `main` changes only after you decide to apply the results. If the target project has a GitHub remote and the harness workflows, its GitHub Actions run the issue PRs, handoff PRs, CI, and the merge train (the harness only pushes branches and reads the results, and starts the train only after you approve); without a remote the harness keeps the local flow (`run-reflect`) (decision 8-32, [docs/adr/workflow.md](docs/adr/workflow.md), Korean). See [docs/00-definition.md](docs/00-definition.md) (Korean) for the full definition.
 
-## 범위 (v0)
+## Scope (v0)
 
-- **프로토콜이 한국어입니다.** 역할 문서, 이슈 양식, 판정 댓글이 한국어이고 스크립트가 그 글자를 읽습니다(`harness/operator/protocol.mjs`).
-- **Windows에서 시험했습니다.** 다른 운영체제는 시험하지 않았습니다.
-- **필요한 계정:** GitHub(`gh` 로그인, 비공개 지정 저장소), Claude Code 로그인, 워커 모델 1곳 이상(Pi의 Anthropic 로그인이나 Gemini API 키 등), TypeSafe Jev 키(`TYPESAFE_API_KEY`).
-- 받기 전에 [알려진 한계](docs/known-limitations.md)를 읽으세요. 워커에는 OS 샌드박스가 없고, 같은 `gh` 계정으로 판정을 꾸밀 수 있습니다.
+- **The protocol is Korean.** Role documents, issue templates, and verdict comments are in Korean, and the scripts parse that text (`harness/operator/protocol.mjs`). The coordinator answers in Korean.
+- **Tested on Windows only.** Other operating systems are untested.
+- **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (for example Pi's Anthropic login or a Gemini API key), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
+- Read the [known limitations](docs/known-limitations.md) (Korean) first. Workers have no OS sandbox, and anyone using the same `gh` account can forge a verdict.
 
-## 먼저 필요한 것: 비공개 지정 저장소
+## What you need first: a private designated repository
 
-이 하네스를 쓰려면 **사용자마다 자기 비공개 GitHub 저장소(지정 저장소)가 하나 필요합니다.** 하네스는 이 저장소 없이 돌지 않습니다.
+To use this harness, **each user needs their own private GitHub repository (the designated repository).** The harness does not run without it.
 
-- **담는 것:** 작업 이슈, 어드바이저 제안문, 리뷰어 판정, 오퍼레이터 결과 보고서, 기록 문서(`records/`).
-- **비공개여야 하는 이유:** 지시 원문과 대상 프로젝트의 내용이 그대로 쌓입니다. 공개 저장소면 `setup`, `preflight`, 코디네이터가 멈추고 아무것도 쓰지 않습니다.
-- **혼자 씁니다:** 여러 사람이 한 저장소를 같이 쓰지 않습니다.
-- **직접 만들 필요가 없습니다:** 설치할 때 `--repo`를 주지 않으면 `<로그인 계정>/harness-issues-<대상 프로젝트 폴더 이름>`을 비공개로 알아서 만들고 이름을 알려 줍니다. 두 번째 프로젝트도 같습니다. 같은 폴더를 다시 설치하면 그 저장소를 다시 쓰고, 이미 공개인 저장소는 바꾸지 않고 멈춥니다.
-- **이름을 직접 정하려면:** `--repo <owner/name>`을 줍니다(없는 저장소면 `--create-repo`도 붙입니다). 앱의 설치 화면은 지금은 저장소 이름을 받고, 없으면 만들지 묻습니다.
+- **What it holds:** work issues, advisor proposals, reviewer verdicts, operator result reports, and record documents (`records/`).
+- **Why it must be private:** your instructions and the target project's content pile up there as written. If the repository is public, `setup`, `preflight`, and the coordinator stop and write nothing.
+- **One user only:** several people do not share one repository.
+- **You do not need to create it:** when setup runs without `--repo`, it creates `<your login>/harness-issues-<target project folder name>` as a private repository and prints the name. The second project works the same way. Reinstalling the same folder reuses its repository; an existing public repository is left unchanged and setup stops.
+- **To choose the name yourself:** pass `--repo <owner/name>` (add `--create-repo` if it does not exist). The app's install screen currently asks for a repository name and asks before creating a missing one.
 
-## 쓰는 방법: 앱 버전과 Claude CLI 버전
+## Two ways to use it: the app and the Claude CLI
 
-하네스를 쓰는 방법은 두 가지입니다. 어느 쪽이든 코디네이터는 실행 폴더에서 도는 같은 대화형 Claude Code 세션입니다. 같은 규칙(`CLAUDE.md`)과 같은 훅을 쓰므로 하는 일은 같습니다. 다른 것은 창과 준비 과정뿐입니다.
+There are two ways to use the harness. Either way, the coordinator is the same interactive Claude Code session running in a run folder. It uses the same rules (`CLAUDE.md`) and the same hooks, so it does the same work. Only the window and the setup steps differ.
 
-| | 앱 버전 | Claude CLI 버전 |
+| | App | Claude CLI |
 |---|---|---|
-| 코디네이터와 대화하는 곳 | 앱 관제탑 화면 가운데의 코디네이터 창 | 터미널에 직접 띄운 `claude` |
-| 사전 점검, 실행 폴더 설치 | 관제탑 오른쪽 위 톱니 → [설정 열기]의 화면에서 누름 | `preflight.mjs`, `setup.mjs`를 직접 실행 |
-| API 키(`TYPESAFE_API_KEY`, `GEMINI_API_KEY`) | 앱이 이 컴퓨터의 암호화 저장소에 두고 코디네이터에 환경 변수로 넘김 | 저장소 루트의 `.env` |
-| 진행 확인 | [설정]의 진행 탭(이슈·하달·판정, 읽기 전용) | GitHub 이슈와 실행 폴더의 기록 파일 |
-| 맞는 경우 | 터미널 없이 설치해서 쓸 때 | 하네스를 고치거나 시험할 때, 앱을 설치하지 않을 때 |
+| Where you talk to the coordinator | The coordinator window in the middle of the app's control-tower screen | `claude` started in your own terminal |
+| Preflight check, run folder setup | The gear at the tower's top right → [설정 열기] (Open settings) | Run `preflight.mjs` and `setup.mjs` yourself |
+| API keys (`TYPESAFE_API_KEY`, `GEMINI_API_KEY`) | Kept in this computer's encrypted storage and passed to the coordinator as environment variables | `.env` at the repository root |
+| Checking progress | The Progress tab in [설정] (issues, handoffs, verdicts; read-only) | GitHub issues and the record files in the run folder |
+| Good for | Installing and using it without a terminal | Changing or testing the harness, or not installing the app |
 
-두 버전 모두 Node 22 이상, git, [GitHub CLI](https://cli.github.com/)(`gh auth login`), [Claude Code](https://claude.com/claude-code)(로그인), Pi(`npm install -g @earendil-works/pi-coding-agent`, `pi auth login anthropic`, muse 워커는 `pi auth login meta`)가 있어야 합니다. 지정 저장소는 비공개여야 합니다.
+Both need Node 22 or later, git, [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code) (logged in), and Pi (`npm install -g @earendil-works/pi-coding-agent`, then `pi auth login anthropic`, and `pi auth login meta` for the muse worker). The designated repository must be private.
 
-같은 실행 폴더를 두 버전에서 번갈아 열 수 있습니다. 터미널에서 만든 실행 폴더는 관제탑 왼쪽 위 실행 폴더 단추의 **다른 폴더 열기…**(또는 설정 창 위쪽의 **열기…**)로 고르면 됩니다. 다만 한 실행 폴더에 코디네이터를 둘 띄우지는 마세요. 앱과 터미널에서 동시에 열면 하달이 겹칩니다.
+You can open the same run folder from either one. To open a run folder made in the terminal, use **다른 폴더 열기…** (Open another folder) in the run folder button at the tower's top left (or **열기…** at the top of the settings window). Do not run two coordinators on one run folder at once: opening it in the app and the terminal together makes handoffs collide.
 
-### 1. 앱 버전
+### 1. App
 
-`app/`에 Windows 데스크톱 앱이 있습니다(ADR 0010, 0011, 0013). 본창은 관제탑 화면(`app/tower/`)입니다. 가운데 코디네이터 창 안에 진짜 Claude Code 코디네이터 터미널이 뜨고, 코디네이터가 실제로 부른 세션만 그 둘레에 창으로 뜹니다: 어드바이저는 오른쪽, 하달 한 번이 오퍼레이터 창 하나(그 팀 이름), 그 하달에서 워커를 부른 이슈가 그 아래 워커 창입니다. 하달하지 않은 팀이나 하달에 없는 이슈는 뜨지 않습니다. 화면은 실행 폴더의 기록(`guard.log`, `advice-log.jsonl`, `handoffs/`)을 읽기만 합니다(`app/lib/flow.mjs`, 이벤트 모양은 [docs/app-screen.md](docs/app-screen.md)). 배경을 끌면 화면이 움직이고, 휠로 확대·축소, 오퍼레이터 창을 두 번 누르면 그 하달의 워커와 모델이 보입니다. 위쪽 칸의 사용량은 코디네이터의 statusline에서 읽은 값입니다(Claude Pro·Max 구독에서, 첫 응답 뒤에 보임). 사용량 단추를 누르면 계정별 한도 창이 열립니다: Claude(5시간·주간·컨텍스트)와 GitHub(API 남은 횟수)는 막대로, Pi·Gemini·Jev는 연결 상태만 보입니다(제공사가 남은 한도를 알려 주지 않음). 왼쪽 위·오른쪽 위 칸은 끌어 옮길 수 있고, 창 크기나 해상도가 바뀌어도 화면 안에 남습니다. 오퍼레이터 창 이름은 맡은 팀입니다(`개발 Operator`, `디자인 Operator`, `테스터 Operator`, `기획 Operator`, `보안 Operator`). 일이 끝난 세션(조언이 통과한 어드바이저, 끝난 워커, 하달이 끝난 오퍼레이터)은 ✓를 잠깐 보인 뒤 사라지고, 다시 부르면 새로 뜹니다. 오류로 끝난 세션은 남습니다. 새 지시를 보내도 화면을 처음부터 다시 그리지 않고 남은 창에 새 세션만 더합니다. JEV 표시는 Jev가 판정하는 동안 켜집니다(어드바이저 쪽은 조언 판정, 오퍼레이터 쪽은 리뷰어 판정과 워커 모델 고르기). 세션이 도는 중에 창을 닫으면 "진행중인 세션이 있습니다." 경고와 [확인]·[돌아가기]가 뜹니다(이미 하달된 오퍼레이터·워커는 앱을 닫아도 따로 돌며 끝까지 갑니다).
+`app/` holds a Windows desktop app (ADR 0010, 0011, 0013). The main window is the control-tower screen (`app/tower/`). The real Claude Code coordinator terminal runs inside the coordinator window in the middle, and only the sessions the coordinator actually calls appear around it: advisors on the right, one operator window per handoff (named by its team), and below it one worker window per issue that handoff started a worker for. Teams that were not handed work and issues not in a handoff do not appear. The screen only reads the run folder's records (`guard.log`, `advice-log.jsonl`, `handoffs/`; `app/lib/flow.mjs`, event shapes in [docs/app-screen.md](docs/app-screen.md)). Drag the background to pan, use the wheel to zoom, and double-click an operator window to see that handoff's workers and models. Usage in the top bar comes from the coordinator's statusline (Claude Pro or Max subscriptions, after the first response). Clicking it opens per-account limits: Claude (5-hour, weekly, context) and GitHub (API calls left) as bars, and Pi, Gemini, and Jev as connection status only, because those providers do not report remaining limits. The top-left and top-right panels can be dragged, and they stay on screen when the window size or resolution changes. Operator windows are named by their team (`개발 Operator` dev, `디자인 Operator` design, `테스터 Operator` tester, `기획 Operator` plan, `보안 Operator` security). A session that finished its work (an advisor whose advice passed, a finished worker, an operator whose handoff ended) shows ✓ briefly and then disappears; calling it again brings up a new window. Sessions that ended in an error stay. A new instruction does not redraw the screen from scratch: the remaining windows stay and new sessions are added. The JEV marks light up while Jev is judging (the advisor side for advice verdicts, the operator side for reviewer verdicts and worker model routing). Closing the window while sessions are running shows a "진행중인 세션이 있습니다." (sessions are running) warning with [확인] (OK) and [돌아가기] (Back); operators and workers already handed off keep running to the end even if the app closes.
 
 ```bash
 cd app
 npm install
-npm start            # 개발 실행
-npm test             # 앱 논리 시험(Electron 없이)
-npm run smoke        # 스모크 시험: 진짜 앱 창 + 가짜 코디네이터(모델·네트워크 안 씀), 그림은 app/out/smoke/
-npm run dist         # Windows 설치 파일: app/dist/Terrarium Setup <버전>.exe
+npm start            # run in development
+npm test             # app logic tests (no Electron)
+npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
+npm run dist         # Windows installer: app/dist/Terrarium Setup <version>.exe
 ```
 
-화면 시험 `/testgo`: 코디네이터 터미널에 `/testgo`를 치고 Enter를 누르면 3분 동안 화면 모양을 시험합니다. 어드바이저 3명과 다섯 팀 오퍼레이터가 모두 뜨고, 워커는 4초마다 한 명씩 늘어(n번째 팀 아래 n명, 모두 15명), JEV 표시가 12초마다 어드바이저 쪽과 오퍼레이터 쪽을 번갈아 켭니다. 3분이 지나면 시험 전 화면으로 돌아갑니다. 그 줄은 코디네이터에 보내지 않고, 모델·GitHub를 부르지 않으며, 실행 폴더에 아무것도 쓰지 않습니다. 코디네이터가 떠 있지 않을 때도 됩니다. 자세한 것은 [docs/app-screen.md](docs/app-screen.md)의 "화면 시험 `/testgo`"를 보세요.
+Screen test `/testgo`: type `/testgo` in the coordinator terminal and press Enter to run a 3-minute test of the screen layout. Three advisors and operators for all five teams appear, workers are added one every 4 seconds (n workers under the n-th team, 15 in all), and the JEV marks light up every 12 seconds, alternating between the advisor and operator sides. After 3 minutes the screen returns to what it showed before. The line is not sent to the coordinator, no model or GitHub call is made, and nothing is written to the run folder. It also works while the coordinator is not running. See "화면 시험 `/testgo`" in [docs/app-screen.md](docs/app-screen.md).
 
-처음 쓸 때 순서:
+Press the gear at the tower's top right, then **[설정 열기]** (Open settings), to switch the main window to the settings screen. The run folder choice, API keys, and designated repository take effect only after **[저장]** (Save) → **저장하기** (Save), which also returns you to the tower. **[돌아가기]** (Back) or Esc returns without saving.
 
-관제탑 오른쪽 위 톱니를 누르고 **[설정 열기]**를 누르면 본창이 설정 화면으로 바뀝니다. 실행 폴더 선택, API 키, 지정 저장소는 오른쪽 위 **[저장]**을 누르고 "저장하기"를 골라야 적용되고, 저장하면 관제탑으로 돌아옵니다. **[돌아가기]**나 Esc는 저장하지 않고 돌아옵니다.
+First use:
 
-1. **[설정]의 계정 탭**: 로그인 창 단추로 Claude Code, GitHub, Pi에 로그인합니다. API 키를 넣고, 지정 저장소(`<소유자>/<이름>`)를 적어 **사전 점검**을 누릅니다. 점검을 통과해야 코디네이터 터미널이 뜹니다.
-2. **[설정]의 설치 탭**: 지정 저장소, 실행 폴더 이름, 대상 프로젝트(main 브랜치가 있는 git 폴더, 비우면 시험용 메모 프로그램)를 넣고 **설치**를 누릅니다. 지정 저장소가 없으면 비공개로 만들지 묻습니다(1번 점검이 저장소가 없어 실패했다면, 만든 뒤 사전 점검을 다시 누릅니다).
-3. 본창 가운데 **코디네이터 창**: 터미널이 뜨면 코디네이터에게 바로 말합니다. 처음에는 폴더 신뢰 질문이 나옵니다. **기본 선택이 "No"라서 Enter만 누르면 No가 됩니다. 아래 화살표로 "Yes, I trust this folder"를 고른 뒤 Enter를 누르세요.** No면 허용 목록이 적용되지 않고, 하네스 훅도 돌지 않을 수 있습니다.
-   - Esc로 턴을 끊고, `/compact` 같은 Claude Code 명령을 그대로 씁니다. 하달이 도는 중에 Esc를 눌러도 하달은 계속 돌고, 다음 턴에 코디네이터가 이어서 기다립니다. 하달을 멈추려면 Esc가 아니라 코디네이터에게 멈춰 달라고 말합니다(`stop-operator`).
-   - 코디네이터가 끝나면 터미널에서 Enter를 누르면 이어서 다시 열리고, N을 누르면 새 대화가 열립니다.
-   - 앱을 다시 켜면 그 실행 폴더의 앞 대화가 이어서 열립니다.
+1. **[설정] → 계정** (Accounts tab): log in to Claude Code, GitHub, and Pi with the login buttons. Enter API keys, type the designated repository (`<owner>/<name>`), and press **사전 점검** (preflight check). The coordinator terminal opens only after this check passes.
+2. **[설정] → 설치** (Run folder setup tab): enter the designated repository, a run folder name, and the target project (a git folder with a `main` branch; leave empty for the sample memo program), then press **설치** (Install). If the designated repository does not exist, the app asks whether to create it as private (if the step 1 check failed because the repository was missing, press the preflight check again after it is created).
+3. **Coordinator window** in the middle of the main window: when the terminal appears, talk to the coordinator. The first time, Claude Code asks whether you trust the folder. **The default selection is "No", so pressing Enter alone chooses No. Move down to "Yes, I trust this folder" and press Enter.** With No, the allow list does not apply and the harness hooks may not run.
+   - Esc interrupts a turn, and Claude Code commands such as `/compact` work as usual. Pressing Esc while a handoff is running does not stop the handoff; on the next turn the coordinator picks it up again. To stop a handoff, ask the coordinator to stop it (`stop-operator`), not Esc.
+   - When the coordinator exits, press Enter in the terminal to reopen the same conversation, or N for a new one.
+   - When you restart the app, it reopens the previous conversation for that run folder.
 
-설치 파일은 [GitHub 릴리스](https://github.com/WooCH16/Terrarium_/releases)에서 최신 `Terrarium-Setup-<버전>.exe`를 받습니다. 설치 파일은 코드 서명이 없습니다(소유자 결정 8-13). 처음 실행할 때 Windows가 "Windows의 PC 보호" 경고를 띄우면 **추가 정보 → 실행**을 누릅니다.
+Download the latest `Terrarium-Setup-<version>.exe` from [GitHub releases](https://github.com/WooCH16/Terrarium_/releases). The installer is not code-signed. If Windows shows "Windows protected your PC" on first launch, choose **More info → Run anyway**.
 
-업데이트(0.2.0-beta.4부터 설치판): 앱을 켜고 10초 뒤, 그리고 6시간마다 GitHub 릴리스에서 새 버전을 확인합니다. 새 버전이 있으면 뒤에서 받으면서 관제탑 위쪽에 알림을 띄웁니다. 다 받으면 **[지금 재시작]**으로 바로 깔고 다시 켜고, **[나중에]**를 누르면 다음에 앱을 닫을 때 깔립니다. 다시 설치할 필요가 없고, 설정(`%APPDATA%\Terrarium`)은 그대로 남습니다. 세션이 도는 중에 [지금 재시작]을 누르면 창 닫기와 같은 "진행중인 세션이 있습니다." 경고가 뜹니다. 하네스 스크립트(훅·실행 스크립트)는 실행 폴더가 앱 설치 폴더의 것(`resources/harness`)을 가리키므로 앱과 함께 바뀝니다. 실행 폴더에 복사된 규칙·에이전트·설정(`CLAUDE.md`, `.claude/`)은 바뀌지 않으니, 새 버전의 규칙을 쓰려면 `node <앱 설치 폴더>/resources/harness/setup.mjs --run <실행 폴더> --repo <지정 저장소> --refresh`로 다시 씁니다. 0.2.0-beta.3 이하에는 이 기능이 없어서 beta.4는 한 번 직접 설치해야 합니다.
+Updates (installed app, from 0.2.0-beta.4): 10 seconds after launch and every 6 hours, the app checks GitHub releases for a new version. If one exists, it downloads it in the background and shows a notice at the top of the tower. Once downloaded, **[지금 재시작]** (Restart now) installs it and reopens the app; **[나중에]** (Later) installs it the next time you close the app. You don't reinstall, and your settings (`%APPDATA%\Terrarium`) stay. Pressing Restart now while sessions are running shows the same "진행중인 세션이 있습니다." (sessions in progress) warning as closing the window. Harness scripts (hooks and run scripts) update with the app, because a run folder points to the harness inside the app's install folder (`resources/harness`). The rules, agents, and settings copied into a run folder (`CLAUDE.md`, `.claude/`) do not change; to use the new version's rules, rewrite them with `node <app install folder>/resources/harness/setup.mjs --run <run folder> --repo <designated repo> --refresh`. 0.2.0-beta.3 and earlier lack this feature, so install beta.4 by hand once.
 
-### 2. Claude CLI 버전
+### 2. Claude CLI
 
-터미널에서 스크립트를 직접 실행하고, 실행 폴더에서 `claude`를 띄워 코디네이터와 대화합니다.
+Run the scripts in a terminal yourself, then start `claude` in the run folder and talk to the coordinator.
 
 ```bash
-# 1. 키: 저장소 루트의 .env에 넣습니다(git에 올라가지 않음)
-#    TYPESAFE_API_KEY=...      (필수, 리뷰어·라우팅)
-#    GEMINI_API_KEY=...        (gemini 워커를 쓸 때)
+# 1. Keys: put them in .env at the repository root (not committed)
+#    TYPESAFE_API_KEY=...      (required, reviewer and routing)
+#    GEMINI_API_KEY=...        (when using the gemini worker)
 
-# 2. 사전 점검 (지정 저장소는 3번에서 알아서 만듭니다)
+# 2. Preflight check (the designated repository is created in step 3)
 node harness/preflight.mjs
 
-# 3. 실행 폴더 설치 (대상 프로젝트를 주지 않으면 시험용 메모 프로그램)
+# 3. Set up a run folder (without a target project, the sample memo program is used)
 node harness/setup.mjs --run C:/Users/<you>/my-run --project C:/path/to/your/git/project
-#    지정 저장소 이름을 직접 정하려면 --repo <owner/name> [--create-repo]
+#    To choose the repository name yourself: --repo <owner/name> [--create-repo]
 
-# 4. 실행: 실행 폴더에서 코디네이터를 띄웁니다(앱이 띄우는 것과 같은 설정)
+# 4. Run: start the coordinator in the run folder (same settings the app uses)
 cd C:/Users/<you>/my-run
-claude --setting-sources project,local --allowedTools "Bash Write Edit Read Glob Grep Agent TodoWrite Skill"
-#    이어서 하려면 같은 명령에 --continue 또는 --resume <세션 id>를 붙입니다
+claude --setting-sources project,local --allowedTools "Bash Write Edit Read Glob Grep Agent TodoWrite Skill CronCreate CronList CronDelete"
+#    To pick up where you left off, add --continue or --resume <session id> to the same command
 
-# 5. 확인 (실행이 끝난 뒤)
-node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 ISO>
+# 5. Check (after the run finishes)
+node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <start time ISO>
 ```
 
-`--project`는 대상 저장소를 실행 폴더 안으로 복제하고 `origin`을 끊어, 하네스가 원래 저장소에 쓰지 않게 합니다. 대상 프로젝트마다 지정 저장소를 따로 만드세요. 자세한 설명(신뢰 질문, Muse 공개 제한, 시험)은 [harness/README.md](harness/README.md)에 있습니다.
+`--project` clones your repository into the run folder and cuts its `origin`, so the harness never writes to your original repository. Use a separate designated repository for each target project. Details (folder trust prompt, the Muse public-content gate, tests) are in [harness/README.md](harness/README.md).
 
-## 폴더
+## Folders
 
-| 경로 | 내용 |
+| Path | Contents |
 |---|---|
-| `harness/` | 하네스 코드와 역할 문서(기준). 역할마다 `harness/<역할>/AGENT.md`(코디네이터, 어드바이저, 오퍼레이터, 워커, 리뷰어)가 있고 설계는 `docs/<역할>.md`입니다. 코디네이터 문서는 실행 폴더의 `CLAUDE.md`가 됩니다 |
-| `app/` | 데스크톱 앱(Electron). 관제탑 화면은 `app/tower/`, 설정 화면은 `app/renderer/` |
-| `docs/` | 정의, 설계, ADR, 확인과 실행 기록(`docs/checks/`) |
-| `scripts/` | 시험 실행(`test.mjs`), CI 검사(`check.js`) |
+| `harness/` | Harness code and role documents. Each role (coordinator, advisor, operator, worker, reviewer) has `harness/<role>/AGENT.md` and a design document `docs/<role>.md` (Korean). The coordinator document becomes the run folder's `CLAUDE.md` |
+| `app/` | Desktop app (Electron). The control-tower screen is `app/tower/`, the settings screen `app/renderer/` |
+| `docs/` | Definition, designs, ADRs, checks and run records (`docs/checks/`) |
+| `scripts/` | Test runner (`test.mjs`) and CI checks (`check.js`) |
 
-## 시험
+## Tests
 
 ```bash
-node scripts/test.mjs --fast   # 빠른 시험
-node scripts/test.mjs          # 전체(수 분)
-node scripts/check.js          # CI 검사
+node scripts/test.mjs --fast   # fast tests
+node scripts/test.mjs          # everything (a few minutes)
+node scripts/check.js          # CI checks
 ```
 
-## 기여와 보안
+## Contributing and security
 
-- 이슈·PR 보내는 방법: [CONTRIBUTING.md](CONTRIBUTING.md)
-- 보안 문제는 공개 이슈 대신 비공개로: [SECURITY.md](SECURITY.md)
-- 행동 강령: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- 변경 기록: [CHANGELOG.md](CHANGELOG.md)
+- How to send issues and PRs: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Report security problems privately, not in public issues: [SECURITY.md](SECURITY.md)
+- Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md) (Korean)
 
-## 라이선스
+## License
 
 [MIT](LICENSE).
 
-## 문서
+## Documentation
 
-- [docs/00-definition.md](docs/00-definition.md): 정의
-- [docs/01-overview.md](docs/01-overview.md): 코디네이터 설계
-- [docs/operator.md](docs/operator.md): 오퍼레이터 설계
-- [docs/adr/README.md](docs/adr/README.md): 결정 기록(ADR) 색인
-- [docs/known-limitations.md](docs/known-limitations.md): 알려진 한계
-- [docs/checks/runs.md](docs/checks/runs.md): 실제 실행 기록
+These documents are in Korean.
+
+- [docs/00-definition.md](docs/00-definition.md): definition
+- [docs/01-overview.md](docs/01-overview.md): coordinator design
+- [docs/operator.md](docs/operator.md): operator design
+- [docs/adr/README.md](docs/adr/README.md): index of decision records (ADRs)
+- [docs/known-limitations.md](docs/known-limitations.md): known limitations
+- [docs/checks/runs.md](docs/checks/runs.md): records of real runs
