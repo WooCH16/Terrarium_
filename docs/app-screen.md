@@ -11,7 +11,7 @@
 | 가운데 코디네이터 창 | 진짜 Claude Code 코디네이터 터미널(대화형, 실행 폴더에서 뜸). 창 아래 한 줄은 최근 흐름 기록 | `node-pty` + xterm(`app/tower/terminal.js`), 흐름 기록은 아래 이벤트 |
 | 오른쪽 ADVISORS | 코디네이터가 부른 어드바이저 하나당 창 하나 | `guard.log` |
 | 아래 OPERATORS | 하달 한 번(`handoffs/h<N>`)당 창 하나. 이름은 맡은 팀(개발·디자인·테스터·기획·보안 Operator), 팀이 없는 하달은 `Operator`(조사 하달은 `조사 Operator`). 하달 번호는 창의 `from Coordinator · h<N>` 줄에 | `handoffs/h<N>/dispatch.json`, `session.json` |
-| 그 아래 WORKERS | 그 하달에서 워커를 부른 이슈 하나당 창 하나, 모델은 하네스가 고른 값 | `handoffs/h<N>/workers.jsonl`의 `start` |
+| 그 아래 WORKERS | 그 하달에서 워커를 부른 이슈 하나당 창 하나(한 줄에 둘, 셋째부터 아랫줄), 모델은 하네스가 고른 값 | `handoffs/h<N>/workers.jsonl`의 `start` |
 | JEV 표시 | Jev가 판정하는 동안 켜짐. 어드바이저 쪽: 조언 판정(`run-reviewer --advice` → `advice-log.jsonl`). 오퍼레이터 쪽: 리뷰어 판정(코디네이터의 `run-reviewer --issue`, 코디네이터가 다음 도구를 쓸 때까지)과 워커 모델 라우팅(워커가 뜰 때 2.5초) | `jev.active` 이벤트 |
 | 왼쪽 위 | [처음 화면], 실행 폴더 단추(목록, 다른 폴더 열기), 열어 둔 실행 폴더 탭 | 앱 설정(`prefs.json`)의 실행 폴더 목록 |
 | 오른쪽 위 | live 수, 시각, 사용량, 톱니(설정 요약 → [설정 열기]) | statusline 파일, `gh api user`, 실행 폴더의 `harness.json` |
