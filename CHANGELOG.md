@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
+
 ### 고침 (앱)
 
 - 진행 중인 세션이 있을 때 실행 폴더를 바꾸면 창 닫기처럼 먼저 묻습니다.
@@ -203,6 +207,7 @@
 - 리뷰어·라우팅이 Jev 한 곳에 달려 있습니다.
 - 하네스를 실제로 돌려 본 것은 Windows뿐입니다.
 
-[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/WooCH16/Terrarium_/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/WooCH16/Terrarium_/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/WooCH16/Terrarium_/compare/v0.2.0...v0.2.1
 [0.1.0]: https://github.com/WooCH16/Terrarium_/releases/tag/v0.1.0
