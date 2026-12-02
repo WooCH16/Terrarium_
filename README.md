@@ -1,10 +1,10 @@
+<video src="docs/media/terrarium-demo.mp4" controls muted width="100%"></video>
+
 # Terrarium
 
 [한국어](README.ko.md)
-<video src="docs/media/terrarium-demo.mp4" controls muted width="100%"></video>
 
 [Watch the demo video](docs/media/terrarium-demo.mp4) (22 MB).
-
 
 Terrarium is a personal harness that splits work across layered Claude Code agents. You talk to one agent only: the coordinator.
 
