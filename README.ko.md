@@ -1,10 +1,8 @@
-<video src="docs/media/terrarium-demo.mp4" controls muted width="100%"></video>
+https://github.com/user-attachments/assets/efdff350-2dc8-41a7-b948-aa097e509a2a
 
 # Terrarium
 
 [English](README.md)
-
-[시연 영상 보기](docs/media/terrarium-demo.mp4) (22MB)
 
 Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 개인용 하네스입니다. 사용자는 코디네이터 한 명과만 대화합니다.
 
