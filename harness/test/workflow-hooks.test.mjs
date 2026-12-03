@@ -1,5 +1,5 @@
 // 결정 8-32, workflow.md 부록 B S9: 훅이 처음으로 push를 허용하므로(스크립트 안에서만) 허용 밖 push·PR 쓰기·워크플로 실행을 모두 거부하는지 크게 본다.
-// 허용: 코디네이터의 node <하네스>/operator/push-branch.mjs --branch <두 모양>과 run-train.mjs --handoffs <h 목록>뿐.
+// 허용: 코디네이터의 node <하네스>/operator/push-branch.mjs --branch <두 모양>, run-train.mjs --handoffs <h 목록>, run-merge-queue.mjs(결정 8-49, run-merge-queue.test.mjs)뿐.
 // 거부: 모든 역할의 직접 git push, gh pr create|merge|edit|close|comment(읽기 포함 직접 gh pr), gh workflow run, gh run, gh api, 잘못된 브랜치 모양.
 // "사용자 승인 뒤에만 run-train"은 훅이 아니라 코디네이터 규칙이 지킨다(run-reflect와 같다): 훅은 승인 여부를 모른다.
 import { test } from 'node:test';
@@ -70,7 +70,7 @@ test('S9: 다른 역할(작업·조사·반영 오퍼레이터, 워커, 어드�
     { ...base, role: 'operator-research', handoff: 'h1', issue: 4 },
     { ...base, role: 'operator-reflect', handoff: 'h1' },
   ];
-  const scripts = [`${PB} --branch h1/issue-1`, `${PB} --branch integration/h1`, `${RT} --handoffs h1`];
+  const scripts = [`${PB} --branch h1/issue-1`, `${PB} --branch integration/h1`, `${RT} --handoffs h1`, `node ${hd}/operator/run-merge-queue.mjs --base dev --prs 3`];
   for (const config of roles) {
     for (const c of [...scripts, ...DIRECT]) refuse(c, config);
   }

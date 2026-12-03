@@ -37,7 +37,7 @@ description: Use when the user wants tests and CI to run less often by batching 
 2. 끝나는 조건의 명령을 먼저 돌려 지금 상태를 본다. 이미 충족된 조건은 고치지 말고 기록만 한다.
 3. 고칠 것은 **시험 먼저**(실패 확인 → 고침 → 통과). 작업 중에는 **바꾼 것과 관련된 시험 파일만** 돌린다.
 4. **커밋은 이슈 단위로** 나누고 메시지를 `#<번호> …`로 시작한다. 코드 변경이 없는 확인형 이슈는 끝나는 조건별 결과를 적은 확인 기록 문서가 그 이슈의 커밋이 된다.
-5. PR을 올리기 직전에 **전체 단위 시험을 한 번** 돌린다(무거우면 백그라운드로, 메모리가 부족하면 다른 무거운 작업을 멈춘다). 앱 스모크처럼 무거운 시험은 아래 "통과한 시험은 다시 돌리지 않는다"를 따른다.
+5. PR을 올리기 직전에 **로컬 시험은 `node scripts/test.mjs --changed <중간 브랜치>`까지만** 돌린다. 출력에 "전체를 돌립니다"가 나오면(공용 모듈을 바꾼 때) 대신 `--fast`를 돌린다. **느린 시험(`--slow`)은 로컬에서 돌리지 않는다.** PR의 CI가 돌려 준다(결정 8-49). 앱 스모크처럼 무거운 시험은 아래 "통과한 시험은 다시 돌리지 않는다"를 따른다.
 6. 묶음 브랜치를 push하고 PR 하나를 연다. 대상은 [중간 브랜치]. 본문에는 바꾼 것, `Closes #N`(이슈마다 한 줄), 실행한 시험과 결과 표, 반복 횟수를 넣는다.
    - **주의:** 닫기 키워드는 기본 브랜치로 병합할 때만 작동한다. 중간 브랜치 대상 PR이면 본문에 "메인 병합 뒤 닫는다"고 적고, 메인 병합 뒤 이슈를 닫는다.
 7. PR의 CI가 통과하면 **병합 커밋 방식**(`gh pr merge <N> --merge`)으로 중간 브랜치에 넣는다. 스쿼시하면 이슈별 커밋 구분이 사라진다. 그 뒤 묶음 브랜치(로컬·원격)를 지운다.
@@ -49,7 +49,9 @@ description: Use when the user wants tests and CI to run less often by batching 
 
 ## 머지 큐 (메인 세션이 병합한다)
 
-여러 PR이 [중간 브랜치]를 향해 열려 있으면 메인 세션이 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plan-ci-merge-queue.md).
+여러 PR이 [중간 브랜치]를 향해 열려 있으면 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 조직 소유 저장소에서만 되고 이 저장소는 개인 계정 소유이기 때문이다(결정 8-49). 대신 `merge-queue.mjs`를 쓴다(코어는 앱에 들어가는 `harness/operator/merge-queue.mjs`이고, 이 폴더의 파일은 이 저장소의 기본값만 준다). 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plan-ci-merge-queue.md).
+
+열린 PR은 가능한 한 적게 둔다. 하나가 병합될 때마다 나머지가 최신에 맞춰져 다시 검사받는다. 관련 이슈는 묶음 PR 하나로 올리고, 열린 PR이 5개를 넘으면 스크립트가 경고한다.
 
 1. 의존 순서, 올린 순서로 줄 세운다.
 2. 맨 앞 PR을 [중간 브랜치] 최신에 맞추고 CI를 기다린다. [중간 브랜치]로 가는 PR의 CI는 바뀐 부분에 닿는 시험만 돈다(`node scripts/test.mjs --changed`).
@@ -62,7 +64,13 @@ description: Use when the user wants tests and CI to run less often by batching 
 node .claude/skills/ci-batch-flow/pr-merge.mjs --title "<제목>" --body-file <본문 파일> [--base WooCH16/beta]
 ```
 
-로컬에서도 같은 규칙을 쓴다: `node scripts/test.mjs --changed <기준 브랜치>`. 고른 목록과 건너뛴 이유가 출력된다.
+**줄 선 PR을 한꺼번에 병합하는 명령:** 이미 올라간 PR이 여럿일 때 쓴다. PR마다 [중간 브랜치] 최신에 맞추고(`gh pr update-branch`), 필수 검사를 기다리고, 그 커밋만 병합 커밋으로 병합하고, `bundle/*` 원격 브랜치를 지운다. 검사 실패·충돌·시간 초과·병합 실패한 PR만 줄에서 빼고 다음으로 간다. 로컬 작업 폴더는 건드리지 않고 `main`은 병합하지 않는다. `--prs`로 의존 순서를 정해 주고, 안 주면 열린 PR(초안 제외)을 번호 순으로 줄 세운다.
+
+```bash
+node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/beta] [--wait-seconds 900] [--max-open 5]
+```
+
+로컬에서도 같은 규칙을 쓴다: `node scripts/test.mjs --changed <기준 브랜치>`. 고른 목록과 건너뛴 이유가 출력된다. 느린 시험은 로컬에서 돌리지 않는다(위 3단계 5번).
 
 ## 통과한 시험은 다시 돌리지 않는다
 

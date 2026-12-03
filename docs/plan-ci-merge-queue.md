@@ -104,6 +104,19 @@ Actions에서 줄어드는 시간은 PR 하나에 1분 남짓이 최대다. 효�
 3. 머지 큐 절차를 `ci-batch-flow` 스킬에 넣는다.
 4. 시험 PR 하나로 beta 대상(변경분)과 `main` 대상(전체)을 확인한다.
 
+## 머지 큐 스크립트와 승인을 기다리는 CI 변경 (결정 8-49)
+
+- GitHub의 머지 큐는 조직 소유 저장소에서만 제공된다고 안내돼 있고(공식 문서의 제공 범위에 개인 계정이 없다), 이 저장소는 개인 계정 소유다. 직접 켜 보지는 않았다. 그래서 스크립트로 줄 세워 병합한다. 코어는 앱에 들어가는 `harness/operator/merge-queue.mjs`(`--base`, `--repo`, `--delete-prefix` 옵션)이고, 이 저장소는 `.claude/skills/ci-batch-flow/merge-queue.mjs`가 기본값만 주고 부른다. 시험은 `harness/test/merge-queue.test.mjs`(가짜 `gh` 사용).
+- 앱의 머지 트레인(결정 8-32)은 하달 PR을 main에 쌓는 것이라 이 큐와 다른 일이다. 앱에서는 코디네이터가 사용자 승인 뒤 `harness/operator/run-merge-queue.mjs`로 부른다(시험 `harness/test/run-merge-queue.test.mjs`).
+- 로컬에서는 느린 시험을 돌리지 않는다(바뀐 것에 닿는 시험, 공용 모듈이면 빠른 시험까지). 느린 시험은 CI가 돌린다.
+
+**승인을 기다리는 `ci.yml` 변경 후보(아직 하지 않았다)**
+
+| 후보 | 얻는 것 | 위험 |
+|---|---|---|
+| `main` push에서는 빠른 시험만 돌린다(느린 시험은 main PR에서 이미 통과) | 병합 뒤 같은 전체 시험을 한 번 더 도는 중복이 줄어든다 | 병합 순간 main이 PR을 만든 때와 달라졌으면 느린 시험이 그 차이를 못 잡는다 |
+| `harness-unit`이 `check`를 기다린다(`needs: check`) | `check`가 실패하면 시험을 시작하지 않는다 | `check`가 7초라 아끼는 시간이 거의 없다 |
+
 ## 이 계획에 넣지 않은 것
 
 하네스가 대상 저장소에 설치하는 워크플로와 머지 트레인(결정 8-32)은 바꾸지 않는다.
