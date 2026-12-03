@@ -1,9 +1,9 @@
-// 머지 큐(harness/operator/merge-queue.mjs, 결정 8-49). 가짜 gh를 쓴다.
+// 이 저장소 개발용 머지 큐(.claude/skills/ci-batch-flow/merge-queue.mjs, 결정 8-49). 가짜 gh를 쓴다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeQueue as core } from '../../harness/operator/merge-queue.mjs';
+import { mergeQueue as core } from '../../.claude/skills/ci-batch-flow/merge-queue.mjs';
 
-// 이 저장소의 기본값(스킬 폴더의 얇은 실행 파일과 같다). 옵션을 따로 시험할 때는 o로 덮어쓴다.
+// 이 저장소의 기본값(직접 돌릴 때와 같다). 옵션을 따로 시험할 때는 o로 덮어쓴다.
 const mergeQueue = (o, f) => core({ base: 'WooCH16/beta', deletePrefix: 'bundle/', ...o }, f);
 
 const PASS = [{ name: 'check', bucket: 'pass' }, { name: 'harness-unit', bucket: 'pass' }];
