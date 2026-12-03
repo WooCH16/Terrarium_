@@ -49,7 +49,7 @@ description: Use when the user wants tests and CI to run less often by batching 
 
 ## 머지 큐 (메인 세션이 병합한다)
 
-여러 PR이 [중간 브랜치]를 향해 열려 있으면 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 조직 소유 저장소에서만 되고 이 저장소는 개인 계정 소유이기 때문이다(결정 8-49). 대신 `merge-queue.mjs`를 쓴다(코어는 앱에 들어가는 `harness/operator/merge-queue.mjs`이고, 이 폴더의 파일은 이 저장소의 기본값만 준다). 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plan-ci-merge-queue.md).
+여러 PR이 [중간 브랜치]를 향해 열려 있으면 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 조직 소유 저장소에서만 되고 이 저장소는 개인 계정 소유이기 때문이다(결정 8-49). 대신 이 폴더의 `merge-queue.mjs`를 쓴다(이 저장소 개발용이며 앱에는 넣지 않는다). 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plan-ci-merge-queue.md).
 
 열린 PR은 가능한 한 적게 둔다. 하나가 병합될 때마다 나머지가 최신에 맞춰져 다시 검사받는다. 관련 이슈는 묶음 PR 하나로 올리고, 열린 PR이 5개를 넘으면 스크립트가 경고한다.
 

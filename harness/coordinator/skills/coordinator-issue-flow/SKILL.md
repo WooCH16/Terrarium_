@@ -59,6 +59,6 @@ description: 작업 지시 하나를 시작부터 끝 보고·머지 트레인�
 
 ## 확인할 점
 
-- `git push`, `gh pr`, `gh workflow`를 직접 쓰지 않는다(훅이 막는다). 하달 흐름에서는 `push-branch`와 `run-train`만 쓴다(`run-merge-queue`는 사용자가 따로 시킬 때만, 결정 8-49). 강제 push는 `push-branch`가 다시 만든 `integration/h<N>`에만 스스로 한다(결정 8-35). 옛 PR 닫기·브랜치 지우기는 Actions가 한다.
+- `git push`, `gh pr`, `gh workflow`를 직접 쓰지 않는다(훅이 막는다). 두 스크립트만 쓴다. 강제 push는 `push-branch`가 다시 만든 `integration/h<N>`에만 스스로 한다(결정 8-35). 옛 PR 닫기·브랜치 지우기는 Actions가 한다.
 - `main`에 쓰는 것은 Actions뿐이다. 트레인 실패 때 통과한 앞부분만 머지할지는 스스로 정하지 않고 끝 보고에서 묻는다.
 - 원격·워크플로가 없는 대상은 지금의 로컬 흐름 그대로다(결정 4).

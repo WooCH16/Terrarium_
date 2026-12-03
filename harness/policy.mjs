@@ -124,10 +124,6 @@ export const PUSH_BRANCH = /^(h[1-9]\d{0,8}\/issue-[1-9]\d{0,8}|integration\/h[1
 // 트레인에 넣는 하달 목록: 쉼표로 이은 h<N>, 10개까지.
 export const TRAIN_HANDOFFS = /^h[1-9]\d{0,8}(,h[1-9]\d{0,8}){0,9}$/;
 
-// 머지 큐(결정 8-49): 중간 브랜치만(main·master·하네스 브랜치 제외), PR 번호는 10개까지 적는다. run-merge-queue.mjs도 같은 정규식으로 다시 본다.
-export const QUEUE_BASE = /^(?!(?:.*\/)?(?:main|master)$)(?!(?:integration|train|h\d+)\/)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/;
-export const QUEUE_PRS = /^[1-9]\d{0,8}(,[1-9]\d{0,8}){0,9}$/;
-
 // 오퍼레이터 시작·중지 스크립트: 스크립트별로 허용 플래그와 값 모양을 고정한다(플래그는 한 번씩만).
 const OPERATOR_SCRIPTS = {
   // --base h<N>: 반영 전인 하달 h<N>의 결과 위에서 시작한다(결정 8-31). 스크립트가 --handoff와 함께 쓰는 것을 거부한다.
@@ -146,8 +142,6 @@ const OPERATOR_SCRIPTS = {
   'push-branch.mjs': { '--branch': PUSH_BRANCH, required: ['--branch'] },
   // 결정 8-32: 머지 트레인 시작. run-reflect와 같은 자리다: "사용자가 승인한 뒤에만"은 훅이 아니라 코디네이터 규칙이 지킨다.
   'run-train.mjs': { '--handoffs': TRAIN_HANDOFFS, required: ['--handoffs'] },
-  // 결정 8-49: 머지 큐. "사용자가 PR을 승인한 뒤에만"은 run-train처럼 코디네이터 규칙이 지킨다.
-  'run-merge-queue.mjs': { '--base': QUEUE_BASE, '--prs': QUEUE_PRS, required: ['--base', '--prs'] },
 };
 
 function operatorScriptArgsOk(script, rest) {
@@ -323,7 +317,7 @@ function coordinatorBash(command, config, deps) {
   if (bin === 'git' && tokens.includes('push')) {
     return deny('대상 저장소에 직접 git push 하지 않는다. 이슈 브랜치·통합 브랜치는 node <하네스>/operator/push-branch.mjs --branch <이름>으로만 올린다(결정 8-32). main은 GitHub Actions만 쓴다');
   }
-  return deny('코디네이터는 지정 저장소의 gh issue·gh repo view·git -C <지정 저장소 클론> 명령과 오퍼레이터 시작·중지 스크립트(node <하네스>/operator/run-operator·run-research·run-reflect·run-train·run-merge-queue·push-branch·stop-operator.mjs, 정해진 플래그 모양만)만 실행한다. 대상 프로젝트 실행은 오퍼레이터에게 맡겨라');
+  return deny('코디네이터는 지정 저장소의 gh issue·gh repo view·git -C <지정 저장소 클론> 명령과 오퍼레이터 시작·중지 스크립트(node <하네스>/operator/run-operator·run-research·run-reflect·run-train·push-branch·stop-operator.mjs, 정해진 플래그 모양만)만 실행한다. 대상 프로젝트 실행은 오퍼레이터에게 맡겨라');
 }
 
 // 코디네이터가 읽거나 검색하면 안 되는 비밀값 파일 이름 (예시·견본 파일은 허용)
