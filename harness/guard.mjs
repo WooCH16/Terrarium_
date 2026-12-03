@@ -50,7 +50,7 @@ function fail(reason) {
   process.exit(2);
 }
 
-const ROLES = new Set(['operator-work', 'operator-research', 'operator-reflect', 'worker']);
+const ROLES = new Set(['operator-work', 'operator-research', 'operator-reflect', 'worker', 'advisor-escalation']);
 const ROLE_ARGS = ['--role', '--handoff', '--issue', '--worktree', '--base-handoff'];
 
 // --role/--handoff/--issue/--worktree/--base-handoff를 검사해 config에 합칠 값을 만든다. 잘못되면 { error }.
@@ -74,6 +74,7 @@ function roleOverrides() {
   if (handoff === undefined || !/^h[1-9]\d*$/.test(handoff)) return { error: '--handoff가 없거나 h<번호> 모양이 아니다' };
   if (process.argv.includes('--issue') && !(issue !== undefined && /^[1-9]\d{0,8}$/.test(issue))) return { error: '--issue는 양의 정수여야 한다' };
   if (role === 'operator-research' && issue === undefined) return { error: 'operator-research에는 --issue(조사 이슈 번호)가 필요하다' };
+  if (role === 'advisor-escalation' && issue === undefined) return { error: 'advisor-escalation에는 --issue(질문이 걸린 이슈 번호)가 필요하다' };
   if (process.argv.includes('--worktree') && !(worktree !== undefined && /^([a-zA-Z]:[\\/]|\/)/.test(worktree) && !/^[\\/]{2}/.test(worktree))) return { error: '--worktree는 절대 경로여야 한다' };
   if (role === 'worker' && worktree === undefined) return { error: 'worker에는 --worktree(절대 경로)가 필요하다' };
   if (process.argv.includes('--base-handoff') && !(role === 'operator-work' && baseHandoff !== undefined && /^h[1-9]\d*$/.test(baseHandoff) && baseHandoff !== handoff)) {
