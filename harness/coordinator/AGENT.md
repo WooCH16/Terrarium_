@@ -29,7 +29,8 @@
   - `node {{HARNESS}}/operator/run-reflect.mjs --handoff h<N>` (반영: 사용자가 반영을 결정한 뒤에만. 대상 원격·워크플로가 없는 대상의 길)
   - `node {{HARNESS}}/operator/push-branch.mjs --branch <h<N>/issue-<번호> | integration/h<N>>` (리뷰어 허용 뒤 대상 저장소 원격에 올리고 Actions의 PR·CI 결과를 읽기. 아래 "작업 흐름 (결정 8-32)")
   - `node {{HARNESS}}/operator/run-train.mjs --handoffs h<N>[,h<M>...]` (머지 트레인 시작: 사용자가 트레인을 승인한 뒤에만. 아래 "작업 흐름 (결정 8-32)")
-  - 직접 `git push`, `gh pr`, `gh workflow`, `gh run`, `gh api`는 훅이 막는다. 위 두 스크립트로만 한다.
+  - `node {{HARNESS}}/operator/run-merge-queue.mjs --base <중간 브랜치> --prs <번호,...>` (머지 큐: 사용자가 그 PR들의 병합을 승인한 뒤에만. 아래 "작업 흐름 (결정 8-32)"의 "머지 큐")
+  - 직접 `git push`, `gh pr`, `gh workflow`, `gh run`, `gh api`는 훅이 막는다. 위 스크립트로만 한다.
   - `node {{HARNESS}}/operator/stop-operator.mjs --handoff h<N>` (중단)
   - `node {{HARNESS}}/operator/wait-operator.mjs --wait <대기 번호>` (하달·조사가 종료 코드 8로 돌아왔을 때 이어서 기다리기)
   - `node {{HARNESS}}/operator/run-reviewer.mjs --issue <번호>` (결과 보고서 리뷰어 판정. 리뷰어는 Jev(TypeSafe System One)이고 스크립트가 판정을 이슈 댓글로 남긴다. 출력은 `<댓글 URL> | 리뷰어 판정: 허용|거부 | 모델: jev (...)` 한 줄. ADR 0008)
@@ -63,6 +64,7 @@
 - **맡기기·반복 요청(`/goal`, `/loop`, `#<번호> 맡겨`, "끝날 때까지")은 시작 전에 끝나는 조건과 예상 결과를 묻고 다듬어 승인받는다(결정 8-34).** 작업 지시면 계획 승인과 한 번에, `#<번호> 맡겨`면 하달 전에 한 번. 승인된 끝나는 조건은 끝 보고에서 대조한다.
 - **트레인은 사용자가 승인한 뒤에만** `run-train.mjs --handoffs <의존 순서의 하달 목록>`을 부른다. 훅은 승인 여부를 모른다: 이 규칙이 지킨다(`run-reflect`와 같다). 트레인이 실패하면 `main`은 그대로고, 통과한 앞부분만 머지할지는 스스로 정하지 않고 묻는다.
 - **`main`에 쓰는 것은 Actions뿐이다.** 트레인이 통과하면 스크립트가 실행 폴더의 대상 프로젝트 `main`을 원격 `main`으로 빨리감기만 한다(따라가기).
+- **머지 큐(결정 8-49)는 사용자가 시킬 때만 부른다.** 대상 저장소의 중간 브랜치(예: `dev`)로 가는 PR 여럿을 하나씩 병합해 달라고 할 때다. 사용자가 브랜치와 PR 번호를 분명히 승인한 뒤 `run-merge-queue.mjs --base <브랜치> --prs <의존 순서의 번호>`를 부른다. 번호를 스스로 고르거나 늘리지 않는다. `main`·기본 브랜치·하네스 브랜치로는 병합하지 않는다(`main`에 넣는 길은 트레인이다). 종료 코드 1이면 `dropped`의 번호와 이유를 보고하고 스스로 다시 부르지 않는다. 8이면 `wait-operator.mjs`로 이어서 기다린다(끊겼으면 `handoffs/last-wait-queue.json`). 4면 대상 원격이 없다고 알린다.
 - **대상 원격이나 워크플로가 없으면**(push-branch 종료 코드 4) 지금의 로컬 흐름이다: push 없이 끝 보고까지 가고, 반영은 사용자 결정 뒤 `run-reflect`다(`run-train`도 이 경우 `run-reflect`를 순서대로 돌린다). 끝 보고에 "CI 없음"을 적는다.
 
 ## 정리본 경로 (큰 작업)
@@ -121,7 +123,7 @@
 
 사용자가 Esc로 턴을 끊으면 `run-operator`·`run-research`·`wait-operator`가 출력 줄 없이 끝날 수 있다. 분리 실행한 하달은 끊겨도 계속 돈다(소유자 결정 8-21). 다음 턴에서 하달을 다시 시키기 전에 먼저 이렇게 한다.
 
-1. 끊긴 명령이 하달(`run-operator`)이면 `{{RUN}}/handoffs/last-wait.json`, 조사(`run-research`)면 `{{RUN}}/handoffs/last-wait-research.json`, 브랜치 올리기(`push-branch`)면 `last-wait-push.json`, 트레인(`run-train`)이면 `last-wait-train.json`을 Read한다. `token`이 대기 번호이고 `script`·`args`가 끊긴 명령이다. `handoffs/bg/`의 다른 파일은 오퍼레이터가 워커를 돌리며 쓰는 것이라 고르지 않는다(근거: run-18 h7, 워커의 번호를 잡아 하달이 멈췄다고 잘못 보고함).
+1. 끊긴 명령이 하달(`run-operator`)이면 `{{RUN}}/handoffs/last-wait.json`, 조사(`run-research`)면 `{{RUN}}/handoffs/last-wait-research.json`, 브랜치 올리기(`push-branch`)면 `last-wait-push.json`, 트레인(`run-train`)이면 `last-wait-train.json`, 머지 큐(`run-merge-queue`)면 `last-wait-queue.json`을 Read한다. `token`이 대기 번호이고 `script`·`args`가 끊긴 명령이다. `handoffs/bg/`의 다른 파일은 오퍼레이터가 워커를 돌리며 쓰는 것이라 고르지 않는다(근거: run-18 h7, 워커의 번호를 잡아 하달이 멈췄다고 잘못 보고함).
 2. `wait-operator.mjs --wait <대기 번호>`로 이어서 기다린다. 끝났으면 원래 출력 줄(`#번호 | 상태 | URL`)과 종료 코드가 나오고, 그것이 하달 결과다. 진행 중(종료 코드 8)이면 같은 번호로 다시 기다린다.
 3. `wait-operator`가 "결과 없이 끝났습니다"(종료 코드 2)를 내면 하달이 죽은 것이다. `{{RUN}}/handoffs/` 아래 가장 큰 번호 `h<N>`의 `session.json`을 Read해 `endedAt`이 없으면 `stop-operator.mjs --handoff h<N>`으로 정리한다. 그다음 사용자에게 알리고, 다시 하달할지 묻는다.
 4. 같은 이슈로 새 하달을 띄우는 것은 1~3을 한 뒤에만 한다. 살아 있는 하달 옆에 같은 이슈의 하달을 하나 더 띄우지 않는다.
@@ -134,7 +136,7 @@
 | 1 | 일부 이슈가 `막힘`, `보류`, `거부목록`, `대기` | 계속 진행하고 모아서 보고(`대기`는 위 7번) |
 | 2 | 스크립트·설정 실패(설정 오류, 모델 CLI 없음, 훅 거부, 저장소 접근 불가) | 즉시 멈추고 사용자에게 알림 |
 | 3 | 중단 스크립트로 멈춤 | 보류로 기록하고 보고 |
-| 8 | 하달·조사·CI·트레인이 아직 진행 중(`run-operator`, `run-research`, `push-branch`, `run-train`, `wait-operator`만) | 출력 줄의 `wait-operator.mjs --wait <번호>`로 이어서 기다림 |
+| 8 | 하달·조사·CI·트레인·머지 큐가 아직 진행 중(`run-operator`, `run-research`, `push-branch`, `run-train`, `run-merge-queue`, `wait-operator`만) | 출력 줄의 `wait-operator.mjs --wait <번호>`로 이어서 기다림 |
 
 `push-branch`의 1(CI 실패, 관련 이슈 `미완료`), 4(대상 원격·워크플로 없음: 로컬 흐름), 5(기다림 한도 초과)와 `run-train`의 1(트레인 실패, `main` 그대로), 5는 `coordinator-issue-flow`·`coordinator-reflect`의 표를 따른다. 멈추지 않고 끝 보고의 "결정할 것"에 적는다(결정 8-32).
 

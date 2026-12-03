@@ -15,9 +15,11 @@ const TOOLS = {
   work: 'Bash Write Edit Read Glob Grep',
   research: 'Bash Write Read Glob Grep WebFetch WebSearch Agent',
   reflect: 'Bash Write Read Glob Grep',
+  advise: 'Read Glob Grep',
 };
 
-const SESSION_MODES = [...MODES, 'worker'];
+// advise: 어드바이저 에스컬레이션(ask-advisor.mjs). 읽기 전용이고 하달의 session.json·세션 폴더를 건드리지 않는다.
+const SESSION_MODES = [...MODES, 'worker', 'advise'];
 function checkMode(mode) {
   if (!SESSION_MODES.includes(mode)) throw new Error(`알 수 없는 모드입니다: ${JSON.stringify(String(mode)).slice(0, 40)}`);
 }
@@ -89,7 +91,8 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
   for (const p of worker ? [run, harnessDir, worktree] : [run, harnessDir]) {
     if (/["`$%]|[\p{Cc}\p{Zl}\p{Zp}]/u.test(fwd(p))) throw new ConfigError(`훅 명령에 쓸 수 없는 문자가 경로에 있습니다: ${JSON.stringify(String(p)).slice(0, 80)}`);
   }
-  let command = `node "${fwd(harnessDir)}/guard.mjs" --config "${fwd(run)}/harness.json" --role ${worker ? 'worker' : `operator-${mode}`} --handoff ${handoff}`;
+  const role = worker ? 'worker' : mode === 'advise' ? 'advisor-escalation' : `operator-${mode}`;
+  let command = `node "${fwd(harnessDir)}/guard.mjs" --config "${fwd(run)}/harness.json" --role ${role} --handoff ${handoff}`;
   if (issue != null) {
     if (!Number.isSafeInteger(issue) || !/^[1-9]\d{0,8}$/.test(String(issue))) throw new Error('이슈 번호는 9자리 이하의 양의 정수여야 합니다');
     command += ` --issue ${issue}`;
@@ -99,7 +102,7 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
   const who = worker ? 'worker' : 'operator';
   return {
     hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] },
-    claudeMdExcludes: claudeMdExcludes(worker ? worktree : sessionCwd(run, handoff)),
+    claudeMdExcludes: claudeMdExcludes(worker ? worktree : mode === 'advise' ? adviseCwd(run, handoff) : sessionCwd(run, handoff)),
     env: {
       HARNESS_REQUIRE_ROLE: '1',
       // 세션 cwd는 실행 폴더 밖이라 스크립트(run-worker, merge-adapter-* 등)가 실행 폴더를 이 값으로만 찾는다.
@@ -120,6 +123,9 @@ export function sessionCwd(run, handoff) {
   return `${fwd(tmpdir())}/terrarium-sessions/${id}-${handoff}`;
 }
 
+// 어드바이저 세션 폴더: 같은 하달의 오퍼레이터 세션 폴더와 달라야 한다(성공하면 지워지므로 오퍼레이터의 것을 지우면 안 된다).
+export const adviseCwd = (run, handoff) => `${sessionCwd(run, handoff)}-advise`;
+
 export function killTree(pid) {
   execFileSync(win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore', timeout: 5000 });
 }
@@ -136,9 +142,11 @@ export function launchSession(opts, deps = {}) {
   const { mode, handoff, run, harnessDir, issue, issues, prompt, timeoutMs, baseHandoff } = opts;
   const spawn = deps.spawn ?? nodeSpawn;
   const settings = sessionSettings({ mode, handoff, run, harnessDir, issue, baseHandoff });
+  const advise = mode === 'advise';
   const dir = `${fwd(run)}/handoffs/${handoff}`;
   const settingsFile = `${dir}/settings-${mode}.json`;
-  const cwd = sessionCwd(run, handoff);
+  const cwd = advise ? adviseCwd(run, handoff) : sessionCwd(run, handoff);
+  let stdout = '';
   mkdirSync(dir, { recursive: true });
   mkdirSync(cwd, { recursive: true });
   writeFileSync(settingsFile, JSON.stringify(settings, null, 2));
@@ -165,7 +173,8 @@ export function launchSession(opts, deps = {}) {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      if (started) {
+      // 어드바이저 세션은 하달(오퍼레이터)의 session.json을 쓰지도 고치지도 않는다.
+      if (started && !advise) {
         try {
           const cur = JSON.parse(readFileSync(sessionJson, 'utf8'));
           // 쓰기 직전에 다시 읽은 값(cur)에 endedAt과 걸러낸 pids만 얹는다(그사이 워커가 적은 산 pid는 남는다).
@@ -176,7 +185,7 @@ export function launchSession(opts, deps = {}) {
       }
       // 성공한 세션의 세션 폴더는 지우고, 실패·시간 초과·시작 실패는 진단용으로 남긴다(다음 시작이 같은 폴더를 다시 쓴다).
       if (spawnError === undefined && code === 0 && !timedOut) { try { rmSync(cwd, { recursive: true, force: true }); } catch { /* 지우지 못해도 결과를 바꾸지 않는다 */ } }
-      resolve(spawnError === undefined ? { code, timedOut } : { code: -1, timedOut: false, spawnError });
+      resolve(spawnError === undefined ? { code, timedOut, ...(advise ? { stdout } : {}) } : { code: -1, timedOut: false, spawnError });
     };
     let child;
     try {
@@ -185,11 +194,13 @@ export function launchSession(opts, deps = {}) {
       finish(-1, e.message);
       return;
     }
-    const session = { pid: child.pid ?? null, startedAt: new Date().toISOString(), mode, driverPid: process.pid };
     started = true;
-    if (issues?.length) session.issues = issues;
-    else if (issue != null) session.issues = [issue];
-    writeFileSync(sessionJson, JSON.stringify(session, null, 2));
+    if (!advise) {
+      const session = { pid: child.pid ?? null, startedAt: new Date().toISOString(), mode, driverPid: process.pid };
+      if (issues?.length) session.issues = issues;
+      else if (issue != null) session.issues = [issue];
+      writeFileSync(sessionJson, JSON.stringify(session, null, 2));
+    }
 
     // 윈도우의 child.kill()은 손자 프로세스를 못 죽이므로 프로세스 트리를 먼저 끝낸다.
     const killChild = () => {
@@ -198,7 +209,9 @@ export function launchSession(opts, deps = {}) {
       }
       try { child.kill(); } catch { /* 이미 끝남 */ }
     };
-    child.stdout?.resume();
+    // 어드바이저 세션의 답은 stdout 한 곳으로만 받는다(64KB까지만 담는다).
+    if (advise) child.stdout?.on('data', (b) => { if (stdout.length < 64 * 1024) stdout += b.toString('utf8'); });
+    else child.stdout?.resume();
     child.stderr?.resume();
     // pid가 없으면 띄우지 못한 것(spawnError). pid가 있으면 띄운 뒤의 오류(예: 종료 실패)이므로 close나 시간 초과가 마무리한다.
     child.on('error', (e) => { if (child.pid === undefined) finish(-1, e.message); });
