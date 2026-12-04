@@ -249,6 +249,25 @@ test('M3: 성공한 세션의 세션 폴더는 지우고, 실패한 세션의 �
   assert.equal(existsSync(sessionCwd(ctx.run, 'h1')), true);
 });
 
+test('launchSession: advise 모드는 읽기 도구만 주고, stdout을 돌려주고, 하달의 session.json과 오퍼레이터 세션 폴더를 건드리지 않는다', async () => {
+  const ctx = makeRun();
+  mkdirSync(`${ctx.run}/handoffs/h1`, { recursive: true });
+  writeFileSync(`${ctx.run}/handoffs/h1/session.json`, '{"pid":1,"mode":"work"}');
+  mkdirSync(sessionCwd(ctx.run, 'h1'), { recursive: true });
+  const fake = fakeEnv();
+  const r = await launchSession({ mode: 'advise', handoff: 'h1', run: ctx.run, harnessDir: ctx.harnessDir, issue: 7, prompt: 'Q', timeoutMs: 20000 });
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /CHILD-OUTPUT-NOISE/);
+  const [c] = fake.calls();
+  assert.equal(c.args[c.args.indexOf('--allowedTools') + 1], 'Read Glob Grep');
+  assert.equal(c.args.includes('--model'), false);
+  assert.equal(c.cwd, `${sessionCwd(ctx.run, 'h1')}-advise`);
+  assert.equal(readFileSync(`${ctx.run}/handoffs/h1/session.json`, 'utf8'), '{"pid":1,"mode":"work"}');
+  assert.equal(existsSync(sessionCwd(ctx.run, 'h1')), true, '오퍼레이터 세션 폴더는 그대로');
+  assert.equal(existsSync(`${sessionCwd(ctx.run, 'h1')}-advise`), false, '성공한 어드바이저 세션 폴더는 지운다');
+  rmSync(sessionCwd(ctx.run, 'h1'), { recursive: true, force: true });
+});
+
 test('launchSession: research 모드는 Edit 없이 웹 읽기까지 도구를 준다', async () => {
   const ctx = makeRun();
   mkdirSync(`${ctx.run}/handoffs/h2`, { recursive: true });

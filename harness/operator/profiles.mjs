@@ -39,6 +39,8 @@ function workScripts(config) {
     'wait-operator.mjs': { '--wait': (v) => /^[0-9a-f]{12}$/.test(v), required: ['--wait'] },
     // 결과 보고서 초안(기준을 글자 그대로 옮긴 표, run-8 R8-2).
     'result-draft.mjs': { '--handoff': handoff, '--issue': (v) => NUM.test(v), required: ['--handoff', '--issue'] },
+    // 워커의 질문을 오퍼레이터가 정할 수 없을 때 어드바이저에게 올린다(docs/plan-worker-escalation.md). 질문 파일 경로는 받지 않는다.
+    'ask-advisor.mjs': { '--handoff': handoff, '--issue': (v) => NUM.test(v), required: ['--handoff', '--issue'] },
   };
 }
 
@@ -428,6 +430,16 @@ export function decideOperatorResearch(input, config, deps, h) {
   if ((tool === 'Agent' || tool === 'Task') && input.tool_input?.subagent_type === 'web-fetch') return allow();
   if (tool === 'Agent' || tool === 'Task') return deny('조사 모드는 웹 읽기(web-fetch) 말고는 하위 에이전트를 부르지 않는다');
   return deny(`조사 모드는 ${tool} 도구를 쓸 수 없다`);
+}
+
+// 어드바이저 에스컬레이션 세션(ask-advisor.mjs가 띄운다): 읽기 도구만. 쓰기·명령·하위 에이전트·웹은 모두 거부한다.
+// 답은 stdout 한 곳으로만 나가고, 비밀값 파일은 읽지 못한다(policy.mjs의 secretReadCheck가 먼저 본다).
+export function decideAdvisorEscalation(input, config, deps, h, secretReadCheck) {
+  const bad = gateConfig(config, '어드바이저 에스컬레이션', true);
+  if (bad) return bad;
+  const tool = input.tool_name;
+  if (tool === 'Read' || tool === 'Grep' || tool === 'Glob') return secretReadCheck(input, config, deps) ?? allow();
+  return deny(`어드바이저 에스컬레이션 세션은 ${tool} 도구를 쓸 수 없다(읽기 도구 Read·Grep·Glob만)`);
 }
 
 // 반영 스크립트: node <하네스>/operator/merge-adapter-land.mjs --handoff <자기 하달> 한 모양만.

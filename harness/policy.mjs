@@ -1,7 +1,7 @@
 // 금지·제한 판정 (ADR 0001 결정 3·4, ADR 0002 결정 B). 훅(guard.mjs)이 호출한다.
 // agent_type이 없으면 코디네이터 호출로 보고 허용 목록을 적용한다.
 import { posix } from 'node:path';
-import { roleOf, decideOperatorWork, decideWorker, decideOperatorResearch, decideOperatorReflect, operatorWorkScriptOk, operatorReflectScriptOk } from './operator/profiles.mjs';
+import { roleOf, decideOperatorWork, decideWorker, decideOperatorResearch, decideOperatorReflect, decideAdvisorEscalation, operatorWorkScriptOk, operatorReflectScriptOk } from './operator/profiles.mjs';
 
 const SECRET_PATTERNS = [
   /gh[pousr]_[A-Za-z0-9]{36}/,
@@ -393,7 +393,7 @@ export function decide(input, config, deps) {
       return tool === 'WebFetch' || tool === 'WebSearch' ? allow() : deny(`조사 모드의 web-fetch 에이전트는 ${tool} 도구를 쓸 수 없다`);
     }
     if (input.agent_type && input.agent_type !== 'worker') return deny(`역할이 있는 세션은 알 수 없는 agent_type(${input.agent_type})을 허용하지 않는다`);
-    if ((config.role === 'operator-research' || config.role === 'operator-reflect') && input.agent_type) {
+    if ((config.role === 'operator-research' || config.role === 'operator-reflect' || config.role === 'advisor-escalation') && input.agent_type) {
       return deny(`${config.role} 역할은 하위 에이전트(${input.agent_type})를 허용하지 않는다`);
     }
     const role = roleOf(input, config);
@@ -402,6 +402,7 @@ export function decide(input, config, deps) {
     if (role === 'operator-research' && (tool === 'Read' || tool === 'Grep' || tool === 'Glob')) { const s = secretReadCheck(input, config, deps); if (s) return s; }
     if (role === 'operator-research') return decideOperatorResearch(input, config, deps, PROFILE_HELPERS);
     if (role === 'operator-reflect') return decideOperatorReflect(input, config, deps, PROFILE_HELPERS);
+    if (role === 'advisor-escalation') return decideAdvisorEscalation(input, config, deps, PROFILE_HELPERS, secretReadCheck);
     if (role === 'worker') return decideWorker(input, config, deps, PROFILE_HELPERS);
     return deny(`${role} 역할의 훅 프로필이 아직 없어 모든 도구를 거부한다`);
   }
