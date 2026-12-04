@@ -4,9 +4,14 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-04 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.4.md](docs/releases/v0.3.4.md).
+
 ### 더함 (하네스)
 
 - 워커의 질문을 오퍼레이터가 정하지 못하면 읽기 전용 어드바이저에게 묻고, 어드바이저도 답할 수 없으면 `막힘`으로 코디네이터에게 올립니다.
+
 ## [0.3.3] - 2026-12-01 (Windows)
 
 릴리스 노트: [docs/releases/v0.3.3.md](docs/releases/v0.3.3.md).
