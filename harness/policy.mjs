@@ -101,7 +101,7 @@ function protectedPaths(config) {
   const r = config.runDir;
   const c = config.issuesClone;
   return [`${r}/.claude`, config.harnessDir, `${r}/harness.json`, `${r}/CLAUDE.md`, `${r}/.visibility-cache.json`,
-    `${r}/guard.log`, `${r}/logs`, `${r}/handoffs`, `${r}/advice-log.jsonl`, `${r}/operator.local.json`, `${c}/.git`, `${c}/.gitattributes`, `${c}/.gitmodules`];
+    `${r}/guard.log`, `${r}/logs`, `${r}/handoffs`, `${r}/advice-log.jsonl`, `${r}/operator.local.json`, `${r}/agy-verified.json`, `${c}/.git`, `${c}/.gitattributes`, `${c}/.gitmodules`];
 }
 const isProtected = (p, config) => protectedPaths(config).some((d) => isInside(p, d));
 

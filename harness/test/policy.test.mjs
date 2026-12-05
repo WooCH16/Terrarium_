@@ -181,7 +181,7 @@ test('I5 coordinator may start only advisor (ADR 0004: reviewer is a separate ru
 });
 
 test('I6 run-folder control files are protected for every role', () => {
-  for (const f of ['harness.json', 'CLAUDE.md', '.visibility-cache.json', 'guard.log', 'operator.local.json']) {
+  for (const f of ['harness.json', 'CLAUDE.md', '.visibility-cache.json', 'guard.log', 'operator.local.json', 'agy-verified.json']) {
     no(decide(sub('operator', 'Write', { file_path: `${run}/${f}`, content: '{}' }), config, deps()), f);
   }
 });

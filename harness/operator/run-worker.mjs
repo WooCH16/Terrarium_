@@ -20,6 +20,7 @@ import { sessionSettings, isStopped, assertPlain, killTree, pruneDeadPids } from
 import { defaultExec } from './run-operator.mjs';
 import { launcher, createObserver, modelMatches } from './model-exec.mjs';
 import { buildAgyHome, AGY_DIRS } from './agy-home.mjs';
+import { agyRefusal, VERIFIED_FILE } from './agy-check.mjs';
 import { readSecret } from './env-file.mjs';
 import { OWNER_DECISION_HEAD, RESULT_FIELDS } from './protocol.mjs';
 
@@ -462,11 +463,16 @@ export async function main(argv, env = process.env, deps = {}) {
     const installed = deps.available ?? defaultAvailable(env, cfg, { run, harnessDir });
     // 저장소가 agy 설정 폴더를 갖고 있으면 agy로 띄우지 않는다(계획의 결정 2): 대체 표의 다음 모델로 넘긴다.
     const repoAgyDirs = git(memo, ['ls-tree', '--name-only', baseCommit, '--', ...AGY_DIRS]).split('\n').map((x) => x.trim()).filter(Boolean);
-    const availableFn = (m) => !(repoAgyDirs.length && cliOf(cfg, m) === 'agy') && installed(m);
+    // 진짜 agy(설정의 명령이 agy)는 이 컴퓨터에서 확인한 버전일 때만 띄운다(결정 3). 시험용 가짜 러너는 보지 않는다.
+    const realAgy = (m) => cliOf(cfg, m) === 'agy' && cfg.runners[m]?.command?.[0] === 'agy';
+    let agyNo;
+    const agyBlocked = () => (agyNo === undefined ? (agyNo = agyRefusal(run, { ...process.env, ...env })) : agyNo);
+    const availableFn = (m) => !(repoAgyDirs.length && cliOf(cfg, m) === 'agy') && installed(m) && !(realAgy(m) && agyBlocked() !== null);
     let chosen;
     try {
       chosen = resolveModel(requested, cfg, availableFn, { publicOk: publicOkOf(body) });
       if (chosen.replacedFrom && repoAgyDirs.length && cliOf(cfg, requested) === 'agy') chosen.reason = `대상 저장소에 ${repoAgyDirs.join(', ')} 폴더가 있어 agy로 띄우지 않습니다`;
+      else if (chosen.replacedFrom && realAgy(requested) && agyNo) chosen.reason = agyNo;
     } catch (e) {
       if (!(e instanceof ModelBlockedError)) throw e;
       // 쓸 모델이 공개 가능 표시 때문에 남지 않았다: 설정 오류가 아니라 이 이슈의 막힘이다. 워크트리를 만들지 않는다.
@@ -614,6 +620,9 @@ export async function main(argv, env = process.env, deps = {}) {
         // 앞 시도나 앞 질문 때 심긴 설정 폴더가 있으면 띄우지 않는다: agy는 그 안의 훅을 샌드박스 밖에서 실행할 수 있다.
         const planted = agyDirsIn(worktree);
         if (planted.length) { breach = planted; failures.push(ONE_LINE(`시도 ${attempts} 실패: 워크트리에 ${planted.join(', ')} 폴더가 있어 agy를 띄우지 않았습니다. 다시 시도하지 않습니다.`)); break; }
+        // 시도 사이에 agy가 스스로 올라갈 수 있다: 띄우기 직전에 다시 본다.
+        const stale = realAgy(P.model) ? agyRefusal(run, { ...process.env, ...env }) : null;
+        if (stale) { failures.push(ONE_LINE(`시도 ${attempts} 실패: ${stale}`)); break; }
         launch = agyLaunch();
       }
       const guardHash = launch.guard?.();
@@ -761,7 +770,7 @@ export function workerEnv(base) {
 
 // 워커 실행 전후로 작업 폴더 밖의 보호 대상을 비교한다. 막지는 못하지만, 바뀌면 그 하달을 실패로 끝낸다(다시 시도하지 않는다).
 // 대상: 실행 폴더의 설정·비밀값·역할 문서, 하네스 폴더 전체(훅·스크립트), 대상 프로젝트 본 폴더의 커밋 안 된 변경.
-const RUN_FILES = ['harness.json', 'operator.local.json', '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
+const RUN_FILES = ['harness.json', 'operator.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
 export const TARGET_STATUS = '대상 프로젝트 본 폴더(git status)';
 function hashTree(path, out, label, depth = 0) {
   let st;
