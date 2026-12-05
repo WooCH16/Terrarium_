@@ -1,6 +1,6 @@
 # 계획: Gemini 워커를 `agy`(Antigravity CLI)로
 
-**상태: 승인 대기(2026-12-05).** 준비만 했고 코드는 고치지 않았다. 시험 근거는 [checks/T8](checks/T8-agy-worker-guard.md).
+**상태: 승인(2026-12-05, 소유자 "승인").** 정할 것 세 가지는 모두 권하는 것으로 한다: (가) 설정에서 고르고 기본은 Pi, 대상 저장소에 `.agents/`가 있으면 대체 모델, `agy` 버전이 다르면 대체. 시험 근거는 [checks/T8](checks/T8-agy-worker-guard.md).
 
 ## 요구 (소유자 말 그대로)
 
