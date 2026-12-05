@@ -50,6 +50,14 @@
         <button data-login="pi-anthropic">Pi — Anthropic</button>
         <button data-login="pi-meta">Pi — Meta (muse)</button>
       </div>
+      <h3>Gemini 워커 <span id="gm-scope"></span></h3>
+      <fieldset id="gm-box" class="gm col" disabled>
+        <label><input type="radio" name="gm-cli" value="pi" checked> Pi + API 키 (기본)</label>
+        <label><input type="radio" name="gm-cli" value="agy"> Antigravity CLI (agy) 구독 한도</label>
+        <div id="gm-state" class="muted">—</div>
+        <div class="row"><button id="gm-verify">agy 확인하기</button><span class="muted">agy를 1번 부릅니다. 구독 한도를 쓰고 1분쯤 걸립니다.</span></div>
+        <pre id="gm-result" class="card" hidden></pre>
+      </fieldset>
       <h3>API 키 (CLI 로그인이 없는 것만)</h3>
       <p class="hint">키는 이 컴퓨터의 암호화 저장소에만 두고, 코디네이터 터미널을 띄울 때 환경 변수로만 넘깁니다. 화면에는 값을 다시 보이지 않습니다.</p>
       <div id="keys"></div>

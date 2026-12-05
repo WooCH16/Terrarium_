@@ -39,9 +39,14 @@ export function agyRefusal(runDir, env = process.env, version = agyVersion) {
 }
 
 // 로그인 확인(모델 호출 없음): 워커처럼 빈 가짜 홈에서 `agy usage`가 Gemini 한도를 내는지 본다. 종료 코드는 믿지 않는다.
+export function usageRows(text) {
+  return [...String(text ?? '').matchAll(/^Gemini Models\s+(.+?) Limit Remaining\s+(\d+)%(?:[ \t]+(\S+))?/gm)]
+    .map((m) => ({ window: m[1], remaining: Number(m[2]), resetsAt: m[3] ?? null }));
+}
+
 export function parseUsage(text) {
-  const rows = [...String(text ?? '').matchAll(/^Gemini Models\s+(.+?) Limit Remaining\s+(\d+)%/gm)];
-  return rows.length ? rows.map((m) => `${m[1]} ${m[2]}%`).join(', ') : null;
+  const rows = usageRows(text);
+  return rows.length ? rows.map((r) => `${r.window} ${r.remaining}%`).join(', ') : null;
 }
 
 export function agyUsage(env = process.env) {
