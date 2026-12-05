@@ -7,8 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { classifyCommand, addedDependencies, createAsker, allowed, permissionQuestion, refusal, commandFound, dependencyFound } from './pi-ask.js';
 
 // 편집 도구로 고치면 안 되는 폴더(.harness는 결과 파일을 쓰는 곳이라 둔다).
-// 이것은 보호가 아니다: 셸은 여전히 <워크트리>/.agents/를 쓸 수 있고, agy는 그 안의 훅을 샌드박스 밖에서 실행한다.
-// 그래서 run-worker가 시도마다(이어 하기 포함) .agents/를 검사해야 한다(계획 3단계).
+// 이 검사만으로는 보호가 아니다(셸은 여기를 거치지 않는다). 셸 쓰기는 agy-home.mjs가 AGY_DIRS를 미리 만들고 거부해 막는다(T8 4·5차).
 const GUARDED = new Set(['.git', '.agents', '.claude']);
 
 // 있는 가장 가까운 상위까지 링크를 풀어, 링크를 거친 바깥 쓰기를 잡는다.

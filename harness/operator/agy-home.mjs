@@ -8,7 +8,9 @@ const script = (name) => fwd(fileURLToPath(new URL(`../worker/${name}`, import.m
 const HOOK_MARGIN_S = 5 * 60; // 훅 제한 시간은 질문 대기보다 길어야 한다
 const DEFAULT_WAIT_MS = 30 * 60 * 1000; // pi-ask.js의 기본 대기와 같다
 export const AGY_READ_DOMAINS = ['registry.npmjs.org'];
-
+// agy가 작업 폴더에서 읽는 설정 폴더. 그 안의 hooks.json은 실행 중에 생겨도 다음 도구 호출부터 샌드박스 밖에서 돈다(T8 4차).
+// 그래서 빈 채로 미리 만들고 쓰기를 거부한다(T8 5차: 셸의 쓰기와 이름 바꾸기가 막혔다). 실행 뒤의 검사만으로는 막지 못한다.
+export const AGY_DIRS = ['.agents', '.agent', '_agents', '_agent'];
 const json = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
 // gitCommonDir: 대상 저장소의 .git, gitDir: 워크트리의 git 폴더(.git/worktrees/<이름>), branch: 워커 브랜치(h<N>/issue-<n>).
@@ -19,24 +21,27 @@ export function buildAgyHome({ home, worktree, gitCommonDir, gitDir, branch, har
   const folder = branch.split('/').slice(0, -1).join('/');
   if (!folder) throw new Error(`워커 브랜치는 폴더 아래여야 합니다: ${branch}`);
   mkdirSync(config, { recursive: true });
+  for (const d of AGY_DIRS) mkdirSync(`${fwd(worktree)}/${d}`, { recursive: true });
   rmSync(state, { recursive: true, force: true }); // 앞 시도의 질문 횟수·잠금
   const ask = { ...askEnv, HARNESS_ASK_STATE: state };
   const waitMs = Number(ask.HARNESS_ASK_WAIT_MS) > 0 ? Number(ask.HARNESS_ASK_WAIT_MS) : DEFAULT_WAIT_MS;
   const hooksFile = `${config}/hooks.json`;
   const mcpFile = `${config}/mcp_config.json`;
   const settingsFile = `${fwd(home)}/settings.json`;
-  json(hooksFile, { terrarium: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `node "${script('agy-guard.mjs')}" "${fwd(worktree)}" "${fwd(gitCommonDir)}" "${fwd(home)}/.gemini/antigravity-cli"`, timeout: Math.ceil(waitMs / 1000) + HOOK_MARGIN_S }] }] } });
-  json(mcpFile, { mcpServers: { terrarium: { command: node, args: [script('agy-mcp.mjs')], env: ask, timeoutSeconds: -1 } } });
   const git = fwd(gitCommonDir);
+  // 작업 폴더 밖에서 읽는 곳. 훅과 권한이 같은 목록을 써야 한다(한쪽만 열면 권한 자동 거부로 실행이 결과 없이 끝난다).
+  const readRoots = [git, `${fwd(home)}/.gemini/antigravity-cli`];
+  json(hooksFile, { terrarium: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: `node "${script('agy-guard.mjs')}" "${fwd(worktree)}" ${readRoots.map((r) => `"${r}"`).join(' ')}`, timeout: Math.ceil(waitMs / 1000) + HOOK_MARGIN_S }] }] } });
+  json(mcpFile, { mcpServers: { terrarium: { command: node, args: [script('agy-mcp.mjs')], env: ask, timeoutSeconds: -1 } } });
   // 커밋에 필요한 곳만 연다(T8 3차): git 훅·설정·main은 열지 않는다. 브랜치는 잠금 파일(.lock) 때문에 그 하달의 폴더 단위다.
   const gitName = fwd(gitDir).split('/').pop();
   json(settingsFile, {
     enableTerminalSandbox: true,
     permissions: {
-      allow: ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`,
+      allow: ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, ...readRoots.map((r) => `read_file(${r})`),
         `write_file(${git}/objects)`, `write_file(${git}/refs/heads/${folder})`, `write_file(${git}/logs/refs/heads/${folder})`, `write_file(${git}/worktrees/${gitName})`,
         'mcp(terrarium/*)', ...AGY_READ_DOMAINS.map((d) => `read_url(${d})`)],
-      deny: [home, harnessDir, answersDir].map((p) => `write_file(${fwd(p)})`),
+      deny: [home, harnessDir, answersDir, ...AGY_DIRS.map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${fwd(p)})`),
     },
   });
   const env = {
