@@ -16,17 +16,18 @@ const NO_LIMIT = '제공사가 남은 한도를 알려 주지 않습니다';
 // keys: { TYPESAFE_API_KEY: bool, GEMINI_API_KEY: bool }
 // agy: null(실행 폴더가 agy가 아님) | { rows: [{ window: 'Five Hour'|'Weekly', remaining, resetsAt }] | null(못 읽음) }
 const AGY_WINDOWS = [['Five Hour', '5시간 한도', '#f07a73', hm], ['Weekly', '주간 한도', '#f4d58d', md]];
-function agyRow(rows) {
+// 초기화 시각은 앞으로 올 때만 적는다(쓰지 않은 창은 1970년 값을 낸다).
+function agyRow(rows, now) {
   const meters = AGY_WINDOWS.flatMap(([window, label, color, when]) => {
     const r = rows?.find((x) => x.window === window);
     if (!r) return [];
     const at = Date.parse(r.resetsAt ?? '');
-    return [{ label, pct: Math.max(0, Math.min(100, 100 - r.remaining)), sub: Number.isFinite(at) ? `resets ${when(at / 1000)}` : '', color }];
+    return [{ label, pct: Math.max(0, Math.min(100, 100 - r.remaining)), sub: at > now ? `resets ${when(at / 1000)}` : '', color }];
   });
   return { name: 'Gemini', role: 'gemini 워커 (agy)', state: meters.length ? '연결됨' : '모름', meters, note: meters.length ? '' : 'agy 한도를 읽지 못했습니다. agy를 한 번 열어 로그인하세요' };
 }
 
-export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy = null } = {}) {
+export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy = null, now = Date.now() } = {}) {
   const rows = [];
 
   const cm = [];
@@ -54,7 +55,7 @@ export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy 
   piRow('anthropic', 'Pi · Anthropic', 'claude 워커');
   piRow('meta', 'Pi · Meta', 'muse 워커');
 
-  rows.push(agy ? agyRow(agy.rows) : { name: 'Gemini', role: 'gemini 워커', state: keys.GEMINI_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' });
+  rows.push(agy ? agyRow(agy.rows, now) : { name: 'Gemini', role: 'gemini 워커', state: keys.GEMINI_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' });
   rows.push({ name: 'Jev(TypeSafe)', role: '리뷰어·라우팅', state: keys.TYPESAFE_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.TYPESAFE_API_KEY ? `${NO_LIMIT}(넘으면 429로 알림)` : '설정 → 계정에서 키를 넣습니다' });
 
   return rows;

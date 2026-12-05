@@ -22,7 +22,7 @@ import { readPrefs as readPrefsFile, writePrefs as writePrefsFile } from './lib/
 import { maySwitch } from './lib/switch.mjs';
 import { menuTemplate } from './lib/menu.mjs';
 import { checkRules, applyRules } from './lib/rules.mjs';
-import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier } from './lib/gemini.mjs';
+import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from './lib/gemini.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fwd = (p) => String(p).replace(/\\/g, '/');
@@ -200,6 +200,7 @@ ipcMain.handle('preflight', async (_e, { repo } = {}) => {
   if (r.error && r.status === null) return { ok: false, error: `node를 실행하지 못했습니다(${r.error}). Node 22 이상을 설치하세요.` };
   let report;
   try { report = JSON.parse(r.stdout); } catch { return { ok: false, error: (r.stderr || r.stdout).trim().slice(0, 500) }; }
+  for (const m of report.models ?? []) if (m.cli === 'agy') m.detail = appDetail(m.detail);
   // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 기억한다.
   writePrefs({ preflightOk: report.ok === true, preflightAt: new Date().toISOString() });
   if (report.ok === true) toTower('term:retry', {});

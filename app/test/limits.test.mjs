@@ -37,7 +37,7 @@ test('한도 창: 아무것도 못 읽으면 모름과 할 일을 적는다', ()
 });
 
 test('한도 창: 실행 폴더가 agy면 Gemini 줄에 쓴 양 막대를 5시간, 주간 순으로 보인다', () => {
-  const gemini = (agy) => buildLimits({ agy, keys: { GEMINI_API_KEY: true } }).find((r) => r.name === 'Gemini');
+  const gemini = (agy) => buildLimits({ agy, keys: { GEMINI_API_KEY: true }, now: Date.parse('2026-12-05T00:00:00Z') }).find((r) => r.name === 'Gemini');
   const row = gemini({ rows: [{ window: 'Weekly', remaining: 94, resetsAt: '2026-12-08T13:19:19Z' }, { window: 'Five Hour', remaining: 100, resetsAt: null }] });
   assert.equal(row.role, 'gemini 워커 (agy)');
   assert.equal(row.state, '연결됨');
@@ -51,4 +51,9 @@ test('한도 창: 실행 폴더가 agy면 Gemini 줄에 쓴 양 막대를 5시�
   assert.match(unread.note, /로그인/);
   assert.equal(gemini(null).role, 'gemini 워커');
   assert.equal(gemini(null).state, '키 있음');
+});
+
+test('한도 창: 지난 초기화 시각(쓰지 않은 창의 1970년 값)은 적지 않는다', () => {
+  const row = buildLimits({ agy: { rows: [{ window: 'Weekly', remaining: 100, resetsAt: '1970-01-01T00:00:00Z' }] } }).find((r) => r.name === 'Gemini');
+  assert.equal(row.meters[0].sub, '');
 });

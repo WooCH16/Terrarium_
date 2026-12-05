@@ -64,6 +64,9 @@ export async function agyQuota(deps) {
   }
 }
 
+// 사전 점검의 agy 줄: 터미널 명령 안내는 앱의 단추 안내로 바꾼다.
+export const appDetail = (detail) => String(detail ?? '').replace(/node harness\/agy-verify\.mjs --run <실행 폴더>를 돌려/, '아래 [agy 확인하기]를 눌러');
+
 // [agy 확인하기]: harness/agy-verify.mjs를 돌린다(agy를 한 번 부른다). 확인은 옛 기록을 먼저 지우므로
 // 하달이 도는 중이면 돌리지 않는다(그 워커가 막힘으로 끝난다). 한 번에 하나만.
 export function createVerifier({ harnessDir, exec, node, alive = pidAlive }) {

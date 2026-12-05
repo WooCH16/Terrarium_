@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier } from '../lib/gemini.mjs';
+import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from '../lib/gemini.mjs';
 import { exec } from '../lib/exec.mjs';
+import { agyRefusal } from '../../harness/operator/agy-check.mjs';
 import { loadOperatorConfig } from '../../harness/operator/config.mjs';
 
 const harnessDir = fileURLToPath(new URL('../../harness', import.meta.url)).replace(/\\/g, '/');
@@ -97,4 +98,16 @@ test('한도: agy usage의 Gemini 줄만 읽는다. 못 읽으면 null', async (
     { window: 'Five Hour', remaining: 100, resetsAt: '2026-12-05T10:01:35Z' },
   ]);
   assert.equal(await agyQuota({ ...deps, env: { ...env, HARNESS_AGY_BIN: `${fake}.none` } }), null);
+});
+
+test('앱의 사전 점검 문구는 명령 대신 [agy 확인하기] 단추를 가리킨다', (t) => {
+  const run = box(t);
+  const none = appDetail(agyRefusal(run, env));
+  writeFileSync(`${run}/agy-verified.json`, JSON.stringify({ version: '0.0.1' }));
+  const changed = appDetail(agyRefusal(run, env, () => '1.5.24'));
+  for (const text of [none, changed]) {
+    assert.match(text, /\[agy 확인하기\]/);
+    assert.doesNotMatch(text, /agy-verify\.mjs/);
+  }
+  assert.equal(appDetail('1.5.24, 확인한 버전'), '1.5.24, 확인한 버전');
 });
