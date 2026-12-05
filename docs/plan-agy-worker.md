@@ -109,4 +109,5 @@ run-worker
   - 사전 점검에 `--run`을 넘기고 `agy` 모델 줄을 보인다. 관제탑 한도 창의 `Gemini` 줄은 `agy`를 켠 폴더면 남은 한도를 쓴 양 막대로 보인다.
   - `keys.mjs`는 바꾸지 않았다. API 키는 `agy`를 켠 폴더에서 안 쓸 뿐 그대로 보관한다.
   - 확인: 앱 시험, 스모크(가짜 `agy`, `app/test/fake-agy.mjs`). 앱에서 실제 `agy`로 [agy 확인하기]와 [사전 점검]을 눌러 보지는 않았다.
-- **남은 것:** PowerShell 캐시 자리 수정의 실제 `agy` 확인, 6~7단계.
+- **6단계(문서)** 했다: [ADR 0014](adr/0014-gemini-worker-agy.md), README 두 벌과 harness README, 알려진 한계, 변경 기록.
+- **남은 것:** PowerShell 캐시 자리 수정의 실제 `agy` 확인, 7단계.
