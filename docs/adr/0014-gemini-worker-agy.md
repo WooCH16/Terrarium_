@@ -36,4 +36,5 @@
 
 - `agy` 1.5.24, Windows 11, PC 한 대에서 확인했다(T8 1~6차). 1.5.25에서는 확인 명령과 워커 1번만 봤다(T8 7차, PowerShell 캐시 자리 확인).
 - 시험: `harness/test/agy-guard.test.mjs`, `agy-verify.test.mjs`, `run-worker.test.mjs`, `preflight.test.mjs`, `app/test/gemini.test.mjs`.
-- 아직 확인하지 않은 것: 앱이 설치한 실행 폴더에서의 확인 명령.
+- 개발 실행한 앱의 [agy 확인하기]와 [사전 점검]을 시험용 실행 폴더에서 확인했다(T8 8차).
+- 아직 확인하지 않은 것: 설치판에서 [설치]로 만든 실행 폴더에서의 확인.
