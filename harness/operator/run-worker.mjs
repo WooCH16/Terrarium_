@@ -544,7 +544,7 @@ export async function main(argv, env = process.env, deps = {}) {
       agyHome = `${run}/handoffs/${handoff}/agy-home-${issue}`;
       const made = buildAgyHome({
         home: agyHome, worktree, gitCommonDir: gitPath('--git-common-dir'), gitDir: gitPath('--git-dir'), branch: names.issueBranch,
-        harnessDir: fwd(fileURLToPath(new URL('..', import.meta.url))), answersDir: `${fwd(config.issuesClone)}/.drafts`, askEnv,
+        harnessDir: fwd(fileURLToPath(new URL('..', import.meta.url))), answersDir: `${fwd(config.issuesClone)}/.drafts`, excludeFile, askEnv,
       });
       return {
         args: [...asStreamJson(P.args), '--settings', made.settingsFile, '--print', `${promptFile} 파일을 읽고 그 지시대로 작업하세요.`],

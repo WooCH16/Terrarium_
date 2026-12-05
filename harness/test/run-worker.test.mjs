@@ -308,6 +308,8 @@ test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 
   assert.ok(allow.includes(`write_file(${gitDir}/worktrees/issue-7)`), allow.join(' '));
   assert.ok(allow.includes(`write_file(${gitDir}/refs/heads/h1)`));
   assert.ok(allow.includes(`read_file(${home.toLowerCase()}/.gemini/antigravity-cli)`), '훅이 읽게 두는 곳은 권한에도 있어야 한다');
+  // git이 워커의 제외 목록(core.excludesFile)을 못 읽으면 .harness와 사용자가 무시하던 파일이 커밋 대상이 된다(T8 6차).
+  assert.ok(allow.includes(`read_file(${s.run}/handoffs/h1/worker-7.exclude)`.toLowerCase()), allow.join(' '));
   assert.equal(existsSync(home), false);
   // 설정 폴더는 빈 채로 미리 만들어 쓰기를 거부하고(실행 중에 심은 훅은 곧바로 샌드박스 밖에서 돈다, T8 4차), 끝나면 치운다.
   const dirs = ['.agents', '.agent', '_agents', '_agent'];

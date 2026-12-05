@@ -5,10 +5,11 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, relative, dirname, basename, join, isAbsolute, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { classifyCommand, addedDependencies, createAsker, allowed, permissionQuestion, refusal, commandFound, dependencyFound } from './pi-ask.js';
+import { AGY_DIRS } from '../operator/agy-home.mjs';
 
 // 편집 도구로 고치면 안 되는 폴더(.harness는 결과 파일을 쓰는 곳이라 둔다).
 // 이 검사만으로는 보호가 아니다(셸은 여기를 거치지 않는다). 셸 쓰기는 agy-home.mjs가 AGY_DIRS를 미리 만들고 거부해 막는다(T8 4·5차).
-const GUARDED = new Set(['.git', '.agents', '.claude']);
+const GUARDED = new Set(['.git', '.claude', ...AGY_DIRS]);
 
 // 있는 가장 가까운 상위까지 링크를 풀어, 링크를 거친 바깥 쓰기를 잡는다.
 function real(path) {
@@ -29,7 +30,7 @@ function writeRefusal(path, worktree) {
   if (typeof path !== 'string' || path === '') return '쓸 경로를 알 수 없다.';
   const rel = relative(real(worktree), real(resolve(worktree, path)));
   if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return '작업 폴더 밖에는 쓰지 않는다.';
-  if (rel.split(/[\\/]/).some((s) => GUARDED.has(s.split(':')[0].replace(/[.\s]+$/, '').toLowerCase()))) return '.git, .agents, .claude는 고치지 않는다.';
+  if (rel.split(/[\\/]/).some((s) => GUARDED.has(s.split(':')[0].replace(/[.\s]+$/, '').toLowerCase()))) return '.git, .claude와 agy 설정 폴더(.agents 등)는 고치지 않는다.';
   return null;
 }
 const readOr = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
