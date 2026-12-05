@@ -53,6 +53,9 @@ pre.card { font-family: Consolas, "D2Coding", monospace; font-size: 13.5px; line
 .form label { display: grid; gap: 4px; color: var(--muted); }
 .key label { min-width: 300px; }
 .key input { min-width: 260px; }
+.gm { border: 0; margin: 0; padding: 0; align-items: flex-start; }
+.gm input { min-width: 0; margin: 0 6px 0 0; accent-color: var(--accent); }
+.gm:disabled { opacity: .5; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
 .grid .card { white-space: normal; margin: 0; }
 .grid h3 { margin-top: 0; }

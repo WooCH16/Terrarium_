@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld('terrarium', {
   keyStatus: () => ipcRenderer.invoke('keys:status'),
   setKey: (name, value) => ipcRenderer.invoke('keys:set', { name, value }),
   openLogin: (which) => ipcRenderer.invoke('login:open', { which }),
+  // Gemini 워커(실행 폴더마다): 상태 읽기, 저장, [agy 확인하기]
+  gemini: (run) => ipcRenderer.invoke('gemini:get', { run }),
+  setGemini: (run, cli) => ipcRenderer.invoke('gemini:set', { run, cli }),
+  verifyGemini: (run) => ipcRenderer.invoke('gemini:verify', { run }),
   pickProject: () => ipcRenderer.invoke('project:pick'),
   install: (input) => ipcRenderer.invoke('install', input),
   listRuns: () => ipcRenderer.invoke('runs:list'),

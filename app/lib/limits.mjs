@@ -3,6 +3,7 @@
 // - GitHub: `gh api rate_limit`의 REST API 남은 횟수
 // - Pi(anthropic, meta): `pi auth check --json`의 연결 상태. Pi는 한도를 알려 주지 않는다
 // - Gemini·Jev 키: 보관 여부. 두 API 모두 남은 한도를 묻는 길이 없다(Jev는 429로만 알림)
+// - 실행 폴더가 agy면 Gemini 줄은 `agy usage`의 남은 비율(모델 호출 없음). 막대는 Claude처럼 쓴 양이다.
 // 값은 모두 읽기만 한 것이다. 키 값은 다루지 않는다(있음/없음만).
 
 const hm = (sec) => { const d = new Date(sec * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -13,7 +14,19 @@ const NO_LIMIT = '제공사가 남은 한도를 알려 주지 않습니다';
 // gh: { limit, remaining, reset } | null(못 읽음)
 // pi: { anthropic, meta } 각 { status: 'ready'|'not_ready'|'invalid', authType } | null
 // keys: { TYPESAFE_API_KEY: bool, GEMINI_API_KEY: bool }
-export function buildLimits({ status = null, gh = null, pi = {}, keys = {} } = {}) {
+// agy: null(실행 폴더가 agy가 아님) | { rows: [{ window: 'Five Hour'|'Weekly', remaining, resetsAt }] | null(못 읽음) }
+const AGY_WINDOWS = [['Five Hour', '5시간 한도', '#f07a73', hm], ['Weekly', '주간 한도', '#f4d58d', md]];
+function agyRow(rows) {
+  const meters = AGY_WINDOWS.flatMap(([window, label, color, when]) => {
+    const r = rows?.find((x) => x.window === window);
+    if (!r) return [];
+    const at = Date.parse(r.resetsAt ?? '');
+    return [{ label, pct: Math.max(0, Math.min(100, 100 - r.remaining)), sub: Number.isFinite(at) ? `resets ${when(at / 1000)}` : '', color }];
+  });
+  return { name: 'Gemini', role: 'gemini 워커 (agy)', state: meters.length ? '연결됨' : '모름', meters, note: meters.length ? '' : 'agy 한도를 읽지 못했습니다. agy를 한 번 열어 로그인하세요' };
+}
+
+export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy = null } = {}) {
   const rows = [];
 
   const cm = [];
@@ -41,7 +54,7 @@ export function buildLimits({ status = null, gh = null, pi = {}, keys = {} } = {
   piRow('anthropic', 'Pi · Anthropic', 'claude 워커');
   piRow('meta', 'Pi · Meta', 'muse 워커');
 
-  rows.push({ name: 'Gemini', role: 'gemini 워커', state: keys.GEMINI_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' });
+  rows.push(agy ? agyRow(agy.rows) : { name: 'Gemini', role: 'gemini 워커', state: keys.GEMINI_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' });
   rows.push({ name: 'Jev(TypeSafe)', role: '리뷰어·라우팅', state: keys.TYPESAFE_API_KEY ? '키 있음' : '키 없음', meters: [], note: keys.TYPESAFE_API_KEY ? `${NO_LIMIT}(넘으면 429로 알림)` : '설정 → 계정에서 키를 넣습니다' });
 
   return rows;
