@@ -57,7 +57,7 @@ test('쓰기는 작업 폴더 안만(.git·.agents·.claude 제외, .harness는 
   const write = (Path) => judge(call('write_file', { Path, Content: 'x', Overwrite: true }), { worktree, ask: never });
   assert.equal(await write(join(worktree, 'src', 'a.js')), null);
   assert.equal(await write(join(worktree, '.harness', 'worker-result.md')), null);
-  for (const p of [join(dir, 'outside.txt'), join(worktree, '..', 'outside.txt'), `${worktree}-sibling/a`, join(worktree, '.git'), join(worktree, '.agents', 'hooks.json'), join(worktree, 'src', '.Agents', 'hooks.json'), join(worktree, '.claude', 'settings.json'), worktree, undefined]) {
+  for (const p of [join(dir, 'outside.txt'), join(worktree, '..', 'outside.txt'), `${worktree}-sibling/a`, join(worktree, '.git'), join(worktree, '.agents', 'hooks.json'), join(worktree, 'src', '.Agents', 'hooks.json'), join(worktree, '.agent', 'hooks.json'), join(worktree, '_agents', 'hooks.json'), join(worktree, 'src', '_Agent', 'mcp_config.json'), join(worktree, '.claude', 'settings.json'), worktree, undefined]) {
     assert.ok(await write(p), String(p));
   }
   assert.ok(await judge(call('edit_file', { Path: join(dir, 'outside.txt'), Target: 'a', Replacement: 'b' }), { worktree, ask: never }));
@@ -155,12 +155,12 @@ test('MCP 서버: 초기화, 도구 목록, ask_operator 호출', async () => {
 test('가짜 홈: 훅·MCP·권한을 쓰고, 안전장치와 답 폴더는 쓰기 금지, .git은 커밋에 필요한 곳만', (t) => {
   const { dir, worktree } = box(t);
   const gitCommonDir = join(dir, 'memo', '.git');
-  const made = buildAgyHome({ home: join(dir, 'home'), worktree, gitCommonDir, gitDir: join(gitCommonDir, 'worktrees', 'issue-7'), branch: 'h1/issue-7', harnessDir: join(dir, 'harness'), answersDir: join(dir, 'answers'), askEnv: { HARNESS_ASK_FILE: join(worktree, '.harness', 'asking.md'), HARNESS_ANSWER_PREFIX: join(dir, 'answers', 'a-'), HARNESS_WORKER_ISSUE: '7' } });
+  const made = buildAgyHome({ home: join(dir, 'home'), worktree, gitCommonDir, gitDir: join(gitCommonDir, 'worktrees', 'issue-7'), branch: 'h1/issue-7', harnessDir: join(dir, 'harness'), answersDir: join(dir, 'answers'), excludeFile: join(dir, 'worker-7.exclude'), askEnv: { HARNESS_ASK_FILE: join(worktree, '.harness', 'asking.md'), HARNESS_ANSWER_PREFIX: join(dir, 'answers', 'a-'), HARNESS_WORKER_ISSUE: '7' } });
   const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
   const fwd = (p) => p.replaceAll('\\', '/');
   const settings = read(made.settingsFile);
   const git = fwd(gitCommonDir);
-  assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`,
+  assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`, `read_file(${fwd(join(dir, 'worker-7.exclude'))})`,
     `write_file(${git}/objects)`, `write_file(${git}/refs/heads/h1)`, `write_file(${git}/logs/refs/heads/h1)`, `write_file(${git}/worktrees/issue-7)`,
     'mcp(terrarium/*)', 'read_url(registry.npmjs.org)']);
   assert.deepEqual(settings.permissions.deny, [...['home', 'harness', 'answers'].map((d) => fwd(join(dir, d))), ...['.agents', '.agent', '_agents', '_agent'].map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${p})`));
@@ -181,6 +181,7 @@ test('가짜 홈: 훅·MCP·권한을 쓰고, 안전장치와 답 폴더는 쓰�
   assert.equal(made.env.NODE_USE_ENV_PROXY, '1');
   assert.equal(made.env.PSExecutionPolicyPreference, 'Bypass');
   assert.ok(made.env.npm_config_cache.startsWith(fwd(join(worktree, '.harness'))));
+  assert.ok(made.env.PSModuleAnalysisCachePath.startsWith(fwd(join(worktree, '.harness'))), '오래 도는 PowerShell이 작업 폴더에 Microsoft/를 만들지 않게(T8 6차)');
   assert.ok(made.guardFiles.every((p) => existsSync(p)) && made.guardFiles.length === 3);
   // 같은 워크트리의 다음 시도: 앞 시도의 질문 횟수와 남은 잠금을 지운다(Pi는 프로세스마다 새로 센다)
   mkdirSync(join(made.env.HARNESS_ASK_STATE, 'lock'), { recursive: true });
