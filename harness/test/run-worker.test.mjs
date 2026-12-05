@@ -25,6 +25,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const E = process.env;
 const argv = process.argv.slice(2);
+// 버전 확인에는 일하지 않고 끝난다(이 가짜는 작업 폴더에 커밋한다).
+if (argv.includes('--version')) { console.log(E.FAKE_BUMP && existsSync(E.FAKE_BUMP) ? '9.9.9' : E.FAKE_VERSION ?? '1.5.24'); process.exit(0); }
+// 첫 시도 도중에 agy가 스스로 올라간 것처럼: 표시를 남기고, 결과 파일 없이 정상 종료한다(같은 모델로 다시 시도하는 길).
+if (E.FAKE_BUMP) { writeFileSync(E.FAKE_BUMP, ''); console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'done' } })); process.exit(0); }
 let stdin = ''; for await (const c of process.stdin) stdin += c;
 if (E.FAKE_STALL_ON && argv.includes(E.FAKE_STALL_ON)) { setInterval(() => {}, 1000); await new Promise(() => {}); }
 if (E.FAKE_PROVIDER_ERROR_ON && argv.includes(E.FAKE_PROVIDER_ERROR_ON)) { console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [], provider: 'google', model: 'gemini-test', stopReason: 'error', errorMessage: '503 This model is currently experiencing high demand' } })); process.exit(0); }
@@ -68,6 +72,8 @@ function setup() {
   writeFileSync(`${run}/harness.json`, JSON.stringify({ harnessDir, designatedRepo: 'o/r', issuesClone: `${root}/issues`, targetProject: target, worktrees: `${run}/worktrees` }));
   const fake = `${root}/fake-cli.mjs`;
   writeFileSync(fake, FAKE);
+  // agy 워커는 이 컴퓨터에서 확인한 버전의 기록이 있어야 뜬다(agy-check.mjs).
+  writeFileSync(`${run}/agy-verified.json`, JSON.stringify({ version: '1.5.24' }));
   const s = { root, run, target, fake, rec: `${root}/rec.json` };
   s.env = { HARNESS_RUN_DIR: run, HARNESS_PI_BIN: fake, HARNESS_AGY_BIN: fake, HARNESS_CLAUDE_BIN: fake, FAKE_REC: s.rec, HARNESS_WORKER_PASS_ENV: 'FAKE_*' };
   s.exec = async (model, { issue = 7, env = {}, body = '본문', deps = {} } = {}) => {
@@ -317,6 +323,27 @@ test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 
   const wt = `${s.run}/worktrees/h1/issue-7`;
   const deny = a.settings.permissions.deny.map((x) => x.toLowerCase());
   for (const d of dirs) { assert.ok(deny.includes(`write_file(${wt}/${d})`.toLowerCase()), deny.join(' ')); assert.equal(existsSync(`${wt}/${d}`), false, d); }
+});
+
+test('agy 워커: 확인한 버전과 다르거나 확인 기록이 없으면 agy로 띄우지 않고 대체한다(결정 3)', T, async () => {
+  for (const [prepare, env, why] of [[() => {}, { FAKE_VERSION: '9.9.9' }, /9\.9\.9/], [(s) => rmSync(`${s.run}/agy-verified.json`), {}, /확인/]]) {
+    const s = setup();
+    prepare(s);
+    const r = await s.exec('gemini', { env: { ...K.claude, ...env } });
+    assert.equal(r.code, 0, r.err.join());
+    assert.equal(r.rec.model, 'claude'); // muse는 공개 가능 표시가 없어 건너뛴다
+    assert.equal(r.rec.replacedFrom, 'gemini');
+    assert.match(r.rec.replacedReason, why);
+    assert.match(r.rec.replacedReason, /agy-verify/);
+  }
+});
+
+test('agy 워커: 시도 사이에 agy 버전이 바뀌면 다시 띄우지 않고 막힘', T, async () => {
+  const s = setup();
+  const r = await s.exec('gemini', { env: { ...K.gemini, FAKE_BUMP: `${s.root}/bumped` } });
+  assert.equal(r.rec.status, '막힘');
+  assert.equal(r.rec.failures.length, 2, r.rec.failures.join('\n'));
+  assert.match(r.rec.failures[1], /9\.9\.9/);
 });
 
 test('agy 워커: 기준 커밋에 .agents가 있으면 agy로 띄우지 않고 대체한다(다른 CLI는 그대로)', T, async () => {

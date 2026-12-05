@@ -20,8 +20,11 @@ function checkKeys(obj, keys, where) {
 }
 
 // opts.run: 실행 폴더. 있으면 <실행 폴더>/operator.local.json(그 컴퓨터의 소유자 설정, git에 없음, 훅이 쓰기를 막음)을 덮어쓴다.
-// 덮어쓸 수 있는 것은 runners.<모델>.publicOnly 하나뿐이다(소유자 결정 8-6을 공개 기본값과 떼어 둔다, ADR 0007).
+// 덮어쓸 수 있는 것은 둘이다: runners.<모델>.publicOnly(소유자 결정 8-6을 공개 기본값과 떼어 둔다, ADR 0007)와
+// runners.gemini.cli(agy|pi, Gemini를 구독 한도의 agy로 띄운다. docs/plan-agy-worker.md 결정 1). 명령은 적을 수 없다.
 export const LOCAL_CONFIG_NAME = 'operator.local.json';
+// agy를 켰을 때의 gemini 러너. API 키(secretEnv)를 넘기지 않는다.
+export const AGY_GEMINI_RUNNER = Object.freeze({ command: Object.freeze(['agy', '--model', 'gemini-4-hydrogen-medium', '--output-format', 'json', '--log-file', '{logFile}']), cli: 'agy', via: 'direct', modelId: 'gemini-4-hydrogen-medium' });
 export function loadOperatorConfig(file, opts = {}) {
   let raw;
   try {
@@ -138,8 +141,16 @@ function applyLocalOverride(cfg, file) {
   for (const [name, r] of Object.entries(local.runners)) {
     if (!cfg.runners[name]) throw new ConfigError(`로컬 설정의 runners.${name}은 기본 설정에 없는 모델입니다.`);
     if (!isObject(r)) throw new ConfigError(`로컬 설정의 runners.${name}은 객체여야 합니다.`);
-    checkKeys(r, ['publicOnly'], `로컬 설정 runners.${name}`);
-    if (typeof r.publicOnly !== 'boolean') throw new ConfigError(`로컬 설정의 runners.${name}.publicOnly는 true 또는 false여야 합니다.`);
-    cfg.runners[name].publicOnly = r.publicOnly;
+    for (const k of Object.keys(r)) {
+      if (k !== 'publicOnly' && !(k === 'cli' && name === 'gemini')) throw new ConfigError(`로컬 설정 runners.${name}에 알 수 없는 키 ${k}가 있습니다.`);
+    }
+    if ('cli' in r) {
+      if (!['agy', 'pi'].includes(r.cli)) throw new ConfigError('로컬 설정의 runners.gemini.cli는 agy 또는 pi여야 합니다.');
+      if (r.cli === 'agy') cfg.runners[name] = { ...structuredClone(AGY_GEMINI_RUNNER), ...('publicOnly' in cfg.runners[name] ? { publicOnly: cfg.runners[name].publicOnly } : {}) };
+    }
+    if ('publicOnly' in r) {
+      if (typeof r.publicOnly !== 'boolean') throw new ConfigError(`로컬 설정의 runners.${name}.publicOnly는 true 또는 false여야 합니다.`);
+      cfg.runners[name].publicOnly = r.publicOnly;
+    }
   }
 }

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadOperatorConfig, ConfigError } from '../operator/config.mjs';
+import { loadOperatorConfig, ConfigError, AGY_GEMINI_RUNNER } from '../operator/config.mjs';
 
 const defaultFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'operator', 'operator.config.json');
 const base = () => JSON.parse(readFileSync(defaultFile, 'utf8'));
@@ -143,6 +143,27 @@ test('실행 폴더의 operator.local.json은 runners.<모델>.publicOnly만 덮
   }
   wf(`${run}/operator.local.json`, '{ broken');
   assert.throws(() => loadOperatorConfig(real, { run }), ConfigError);
+});
+
+test('operator.local.json의 runners.gemini.cli=agy는 gemini 러너를 정해진 agy 실행 모양으로 바꾼다(결정 1, 기본은 Pi)', async () => {
+  const { mkdtempSync, writeFileSync: wf } = await import('node:fs');
+  const { tmpdir: td } = await import('node:os');
+  const { fileURLToPath: f2p } = await import('node:url');
+  const real = f2p(new URL('../operator/operator.config.json', import.meta.url));
+  const run = mkdtempSync(`${td()}/local-agy-`).replace(/\\/g, '/');
+  const base = loadOperatorConfig(real).runners.gemini;
+  assert.equal(base.cli, 'pi');
+  wf(`${run}/operator.local.json`, JSON.stringify({ runners: { gemini: { cli: 'agy' } } }));
+  const g = loadOperatorConfig(real, { run }).runners.gemini;
+  assert.deepEqual(g, AGY_GEMINI_RUNNER);
+  assert.equal(g.command[0], 'agy');
+  assert.equal('secretEnv' in g, false, 'API 키를 agy에 넘기지 않고, 키가 없어도 쓸 수 있다');
+  wf(`${run}/operator.local.json`, JSON.stringify({ runners: { gemini: { cli: 'pi' } } }));
+  assert.deepEqual(loadOperatorConfig(real, { run }).runners.gemini, base, 'pi는 기본 그대로');
+  for (const bad of [{ runners: { muse: { cli: 'agy' } } }, { runners: { gemini: { cli: 'claude' } } }, { runners: { gemini: { cli: 'agy', command: ['x'] } } }]) {
+    wf(`${run}/operator.local.json`, JSON.stringify(bad));
+    assert.throws(() => loadOperatorConfig(real, { run }), ConfigError, JSON.stringify(bad));
+  }
 });
 
 // 이슈 #44: Jev 설정
