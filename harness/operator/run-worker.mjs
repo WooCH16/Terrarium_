@@ -671,7 +671,7 @@ export async function main(argv, env = process.env, deps = {}) {
       if (P.cli === 'agy') {
         // 설정 폴더가 생겼거나(남아 있거나 커밋에 들어갔거나) 안전장치 파일이 바뀌면 위반이다.
         let committed = [];
-        try { committed = git(worktree, ['log', '--name-only', '--pretty=format:', `${baseCommit}..refs/heads/${names.issueBranch}`], P.childEnv).split('\n').map((f) => f.trim().split('/')[0].toLowerCase()).filter((f) => AGY_DIRS.includes(f)); } catch { /* 커밋 검사는 checkResult도 한다 */ }
+        try { committed = git(worktree, ['log', '--name-only', '--pretty=format:', `${baseCommit}..refs/heads/${names.issueBranch}`], P.childEnv).split('\n').flatMap((f) => f.trim().toLowerCase().split('/')).filter((s) => AGY_DIRS.includes(s)); } catch { /* 커밋 검사는 checkResult도 한다 */ }
         changed.push(...new Set([...agyDirsIn(worktree), ...committed]));
         if (launch.guard() !== guardHash) changed.push('agy 안전장치 파일');
         removeEmptyAgyDirs(worktree);

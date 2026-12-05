@@ -329,7 +329,7 @@ test('agy 워커: 기준 커밋에 .agents가 있으면 agy로 띄우지 않고 
 });
 
 test('agy 워커: 시도 중에 .agents가 생기거나 안전장치 파일이 바뀌면 다시 시도하지 않고 막힘', T, async () => {
-  for (const [env, what] of [[{ FAKE_PLANT: '.agents' }, '.agents'], [{ FAKE_TAMPER: '1' }, '안전장치']]) {
+  for (const [env, what] of [[{ FAKE_PLANT: '.agents' }, '.agents'], [{ FAKE_PLANT: 'pkg/.agents' }, '.agents'],[{ FAKE_TAMPER: '1' }, '안전장치']]) {
     const s = setup();
     const r = await s.exec('gemini', { env: { ...K.gemini, ...env } });
     assert.equal(r.code, 1, what);
