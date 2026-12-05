@@ -12,7 +12,21 @@ import { dirname, basename } from 'node:path';
 
 const MAX_ANSWER_BYTES = 16 * 1024;
 const POLL_MS = 2000;
+const STALE_LOCK_MS = 10 * 1000; // pid를 적기 전에 죽은 잠금
 
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// 잠금 폴더를 잡는다. 잡으면 true, until까지 못 잡거나 중단되면 false. 죽은 프로세스의 잠금은 빼앗는다.
+async function takeLock(lock, { until, now, sleep, pollMs, signal }) {
+  mkdirSync(dirname(lock), { recursive: true });
+  for (;;) {
+    try { mkdirSync(lock); writeFileSync(`${lock}/pid`, String(process.pid)); return true; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    let stale = false;
+    try { stale = !alive(Number(readFileSync(`${lock}/pid`, 'utf8'))); } catch { try { stale = now() - lstatSync(lock).mtimeMs > STALE_LOCK_MS; } catch { /* 방금 풀렸다 */ } }
+    if (stale) { rmSync(lock, { recursive: true, force: true }); continue; }
+    if (signal?.aborted || now() >= until) return false;
+    await sleep(pollMs);
+  }
+}
 // ---- 결정으로 보이는 명령 가려내기 ----
 const PKG_MANAGERS = {
   npm: ['install', 'i', 'add', 'isntall'], pnpm: ['add', 'install', 'i'], bun: ['add', 'install', 'i'], yarn: ['add'],
@@ -37,7 +51,7 @@ export function classifyCommand(command) {
   for (const seg of String(command ?? '').split(/&&|\|\||[;|\n]/)) {
     let w = words(seg.trim());
     while (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) w = w.slice(1); // 앞의 VAR=값
-    if (w[0] === 'sudo') w = w.slice(1);
+    if (w[0] === 'sudo' || w[0] === '&') w = w.slice(1); // & 는 PowerShell의 실행 연산자(agy 워커의 셸)
     if (!w.length) continue;
     const bin = basename(w[0]).toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '');
     let rest = w.slice(1);
@@ -95,22 +109,34 @@ export function createAsker(env = process.env, { now = () => Date.now(), sleep =
   const issue = env.HARNESS_WORKER_ISSUE;
   const waitMs = Number(env.HARNESS_ASK_WAIT_MS) > 0 ? Number(env.HARNESS_ASK_WAIT_MS) : 30 * 60 * 1000;
   const limit = Number(env.HARNESS_ASK_LIMIT) > 0 ? Number(env.HARNESS_ASK_LIMIT) : 3;
-  let count = 0;
+  // agy 워커는 훅과 묻기 서버가 다른 프로세스다. 상태 폴더가 있으면 횟수와 차례를 그곳에서 나눈다(Pi는 한 프로세스라 쓰지 않는다).
+  const state = env.HARNESS_ASK_STATE;  let count = 0;
   let chain = Promise.resolve();
   const ready = typeof askFile === 'string' && askFile !== '' && typeof prefix === 'string' && prefix !== '' && /^[1-9]\d*$/.test(issue ?? '');
   // 답: { answer } | { none: true }(통로 없음·시간 초과·중단) | { limit: true }
   async function once(kind, text, signal) {
     if (!ready) return { none: true };
+    const until = now() + waitMs; // 차례를 기다린 시간도 대기 시간에 든다(훅 제한 시간 안에 끝나야 한다)
+    if (!state) return exchange(kind, text, signal, until);
+    const lock = `${state}/lock`;
+    if (!(await takeLock(lock, { until, now, sleep, pollMs, signal }))) return { none: true };
+    try {
+      try { count = Number(readFileSync(`${state}/count`, 'utf8')) || 0; } catch { count = 0; }
+      return await exchange(kind, text, signal, until);
+    } finally {
+      rmSync(lock, { recursive: true, force: true });
+    }
+  }
+  async function exchange(kind, text, signal, until) {
     if (count >= limit) return { limit: true };
     count++;
-    const id = `${process.pid}-${count}`;
+    if (state) writeFileSync(`${state}/count`, String(count));    const id = `${process.pid}-${count}`;
     const answerFile = `${prefix}${id}.md`;
     rmSync(answerFile, { force: true }); // 같은 번호의 옛 답은 이번 답이 아니다
     mkdirSync(dirname(askFile), { recursive: true });
     const tmp = `${askFile}.${process.pid}.tmp`;
     writeFileSync(tmp, ['## 질문 번호', id, '', '## 종류', kind, '', '## 이슈 번호', issue, '', '## 질문', String(text).trim(), ''].join('\n'));
     renameSync(tmp, askFile);
-    const until = now() + waitMs;
     try {
       for (;;) {
         if (signal?.aborted) return { none: true };
@@ -147,18 +173,25 @@ export function toolText(r, limit) {
 // 훅이 물은 허용 여부의 답: 첫 줄이 `허용`으로 시작하면 실행한다.
 export const allowed = (r) => Boolean(r.answer) && /^허용/.test(r.answer.split(/\r?\n/).find((l) => l.trim())?.trim() ?? '');
 
+export const ASK_DESCRIPTION = '이슈가 정하지 않은 갈림길(목표·완료 기준이 두 가지로 읽혀 동작이 달라짐, 기준끼리 부딪히거나 그대로는 맞출 수 없음, 이슈에 없는 새 패키지·다른 코드가 쓰는 함수·인자·파일 형식 바꾸기·기존 시험 지우기가 필요함)에서 고르지 말고 이 도구로 오퍼레이터에게 묻는다. 답이 올 때까지 기다렸다가 결정을 돌려준다.';
+export const ASK_PARAMETERS = {
+  type: 'object',
+  properties: { question: { type: 'string', description: '정해지지 않은 것, 고를 수 있는 것(가, 나 …)과 각각 무엇이 달라지는지, 권하는 것과 이유' } },
+  required: ['question'],
+  additionalProperties: false,
+};
+export const permissionQuestion = (found) => `${found}\n\n이슈에 없는 결정이라 실행 전에 허용을 묻는다. 첫 줄에 \`허용\` 또는 \`거부\`와 이유를 적어 답한다.`;
+export const refusal = (found, r) => (r.answer ? `오퍼레이터가 허용하지 않았다: ${r.answer}` : `이슈에 없는 결정(${found.split(':')[0]})이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, ${FALLBACK}`);
+export const commandFound = (c) => `${c.category}: 워커가 다음 명령을 실행하려 한다.\n\`${c.command}\``;
+export const dependencyFound = (path, added) => `새 외부 패키지 설치: 워커가 ${path}에 의존성을 더하려 한다: ${added.join(', ')}`;
+
 export default function piAsk(pi, env = process.env) {
   const asker = createAsker(env);
   pi.registerTool({
     name: 'ask_operator',
     label: '오퍼레이터에게 묻기',
-    description: '이슈가 정하지 않은 갈림길(목표·완료 기준이 두 가지로 읽혀 동작이 달라짐, 기준끼리 부딪히거나 그대로는 맞출 수 없음, 이슈에 없는 새 패키지·다른 코드가 쓰는 함수·인자·파일 형식 바꾸기·기존 시험 지우기가 필요함)에서 고르지 말고 이 도구로 오퍼레이터에게 묻는다. 답이 올 때까지 기다렸다가 결정을 돌려준다.',
-    parameters: {
-      type: 'object',
-      properties: { question: { type: 'string', description: '정해지지 않은 것, 고를 수 있는 것(가, 나 …)과 각각 무엇이 달라지는지, 권하는 것과 이유' } },
-      required: ['question'],
-      additionalProperties: false,
-    },
+    description: ASK_DESCRIPTION,
+    parameters: ASK_PARAMETERS,
     async execute(_id, params, signal) {
       const r = await asker.ask('질문', params?.question ?? '', signal);
       return { content: [{ type: 'text', text: toolText(r, asker.limit) }], details: { answered: Boolean(r.answer) } };
@@ -168,17 +201,17 @@ export default function piAsk(pi, env = process.env) {
     let found = null;
     if (event?.toolName === 'bash') {
       const c = classifyCommand(event.input?.command);
-      if (c) found = `${c.category}: 워커가 다음 명령을 실행하려 한다.\n\`${c.command}\``;
+      if (c) found = commandFound(c);
     } else if (event?.toolName === 'write' || event?.toolName === 'edit') {
       const p = event.input?.path ?? event.input?.file_path;
       const before = readOr(p, null);
       const after = event.toolName === 'write' ? event.input?.content : before === null ? null : afterEdit(before, event.input);
       const added = typeof after === 'string' ? addedDependencies(p, before, after) : null;
-      if (added) found = `새 외부 패키지 설치: 워커가 ${p}에 의존성을 더하려 한다: ${added.join(', ')}`;
+      if (added) found = dependencyFound(p, added);
     }
     if (!found) return undefined;
-    const r = await asker.ask('허용 여부', `${found}\n\n이슈에 없는 결정이라 실행 전에 허용을 묻는다. 첫 줄에 \`허용\` 또는 \`거부\`와 이유를 적어 답한다.`, ctx?.signal);
+    const r = await asker.ask('허용 여부', permissionQuestion(found), ctx?.signal);
     if (allowed(r)) return undefined;
-    return { block: true, reason: r.answer ? `오퍼레이터가 허용하지 않았다: ${r.answer}` : `이슈에 없는 결정(${found.split(':')[0]})이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, ${FALLBACK}` };
+    return { block: true, reason: refusal(found, r) };
   });
 }
