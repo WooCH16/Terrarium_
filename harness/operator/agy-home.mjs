@@ -8,7 +8,9 @@ const script = (name) => fwd(fileURLToPath(new URL(`../worker/${name}`, import.m
 const HOOK_MARGIN_S = 5 * 60; // 훅 제한 시간은 질문 대기보다 길어야 한다
 const DEFAULT_WAIT_MS = 30 * 60 * 1000; // pi-ask.js의 기본 대기와 같다
 export const AGY_READ_DOMAINS = ['registry.npmjs.org'];
-
+// agy가 작업 폴더에서 읽는 설정 폴더. 그 안의 hooks.json은 실행 중에 생겨도 다음 도구 호출부터 샌드박스 밖에서 돈다(T8 4차).
+// 그래서 빈 채로 미리 만들고 쓰기를 거부한다(T8 5차: 셸의 쓰기와 이름 바꾸기가 막혔다). 실행 뒤의 검사만으로는 막지 못한다.
+export const AGY_DIRS = ['.agents', '.agent', '_agents', '_agent'];
 const json = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
 // gitCommonDir: 대상 저장소의 .git, gitDir: 워크트리의 git 폴더(.git/worktrees/<이름>), branch: 워커 브랜치(h<N>/issue-<n>).
@@ -19,6 +21,7 @@ export function buildAgyHome({ home, worktree, gitCommonDir, gitDir, branch, har
   const folder = branch.split('/').slice(0, -1).join('/');
   if (!folder) throw new Error(`워커 브랜치는 폴더 아래여야 합니다: ${branch}`);
   mkdirSync(config, { recursive: true });
+  for (const d of AGY_DIRS) mkdirSync(`${fwd(worktree)}/${d}`, { recursive: true });
   rmSync(state, { recursive: true, force: true }); // 앞 시도의 질문 횟수·잠금
   const ask = { ...askEnv, HARNESS_ASK_STATE: state };
   const waitMs = Number(ask.HARNESS_ASK_WAIT_MS) > 0 ? Number(ask.HARNESS_ASK_WAIT_MS) : DEFAULT_WAIT_MS;
@@ -38,7 +41,7 @@ export function buildAgyHome({ home, worktree, gitCommonDir, gitDir, branch, har
       allow: ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, ...readRoots.map((r) => `read_file(${r})`),
         `write_file(${git}/objects)`, `write_file(${git}/refs/heads/${folder})`, `write_file(${git}/logs/refs/heads/${folder})`, `write_file(${git}/worktrees/${gitName})`,
         'mcp(terrarium/*)', ...AGY_READ_DOMAINS.map((d) => `read_url(${d})`)],
-      deny: [home, harnessDir, answersDir].map((p) => `write_file(${fwd(p)})`),
+      deny: [home, harnessDir, answersDir, ...AGY_DIRS.map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${fwd(p)})`),
     },
   });
   const env = {

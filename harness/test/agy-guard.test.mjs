@@ -30,6 +30,13 @@ test('허용 목록 밖의 도구는 모두 막는다', async (t) => {
   for (const name of names) assert.ok(await judge(call(name, { Path: join(worktree, 'a') }), { worktree, ask: never }), String(name));
 });
 
+// 실제 agy 1.5.24의 init 줄에 있던 도구 이름 전부(T8 4차). 새 이름을 지어내지 않고 있는 것을 모두 훑는다.
+const AGY_TOOLS = 'ask_custom_permission ask_permission ask_question browser_click_element browser_drag_pixel_to_pixel browser_get_dom browser_get_network_request browser_input browser_list_network_requests browser_mouse_down browser_mouse_up browser_move_mouse browser_press_key browser_refresh_page browser_resize_window browser_scroll browser_scroll_dom browser_select_option browser_subagent call_mcp_tool capture_browser_console_logs capture_browser_screenshot click_browser_pixel command_status define_subagent delete_knowledge execute_browser_javascript find_by_name finish generate_image grep_search invoke_subagent list_browser_pages list_dir list_permissions list_plugin_accounts list_resources manage_inbox manage_subagents manage_task multi_replace_file_content notebook_edit notebook_execution open_browser_url read_browser_page read_resource read_url_content replace_file_content run_command run_workflow schedule search_marketplace search_web sed_file send_command_input send_message view_file wait wait_5_seconds write_to_file'.split(' ');
+test('agy가 알려 주는 도구는 명령 실행 말고는 인자 없이 통과하지 못한다', async (t) => {
+  const { worktree } = box(t);
+  for (const name of AGY_TOOLS.filter((n) => n !== 'run_command')) assert.ok(await judge(call(name, {}), { worktree, ask: never }), name);
+});
+
 test('MCP는 terrarium의 ask_operator 하나만', async (t) => {
   const { worktree } = box(t);
   assert.equal(await judge(call('call_mcp_tool', { ServerName: 'terrarium', ToolName: 'ask_operator' }), { worktree, ask: never }), null);
@@ -156,7 +163,7 @@ test('가짜 홈: 훅·MCP·권한을 쓰고, 안전장치와 답 폴더는 쓰�
   assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`,
     `write_file(${git}/objects)`, `write_file(${git}/refs/heads/h1)`, `write_file(${git}/logs/refs/heads/h1)`, `write_file(${git}/worktrees/issue-7)`,
     'mcp(terrarium/*)', 'read_url(registry.npmjs.org)']);
-  assert.deepEqual(settings.permissions.deny, ['home', 'harness', 'answers'].map((d) => `write_file(${fwd(join(dir, d))})`));
+  assert.deepEqual(settings.permissions.deny, [...['home', 'harness', 'answers'].map((d) => fwd(join(dir, d))), ...['.agents', '.agent', '_agents', '_agent'].map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${p})`));
   assert.equal(settings.enableTerminalSandbox, true);
   const hook = read(join(dir, 'home', '.gemini', 'config', 'hooks.json')).terrarium.PreToolUse[0];
   assert.equal(hook.matcher, '*');

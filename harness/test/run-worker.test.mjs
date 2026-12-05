@@ -20,7 +20,7 @@ const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...ID, ...a], { encod
 
 // 가짜 CLI(pi, agy, claude 공용): 작업 폴더에 파일 하나를 커밋하고 결과 파일을 쓰고, CLI별 출력 형식으로 모델 이름을 낸다.
 const FAKE = `
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const E = process.env;
@@ -28,7 +28,7 @@ const argv = process.argv.slice(2);
 let stdin = ''; for await (const c of process.stdin) stdin += c;
 if (E.FAKE_STALL_ON && argv.includes(E.FAKE_STALL_ON)) { setInterval(() => {}, 1000); await new Promise(() => {}); }
 if (E.FAKE_PROVIDER_ERROR_ON && argv.includes(E.FAKE_PROVIDER_ERROR_ON)) { console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [], provider: 'google', model: 'gemini-test', stopReason: 'error', errorMessage: '503 This model is currently experiencing high demand' } })); process.exit(0); }
-writeFileSync(E.FAKE_REC, JSON.stringify({ argv, stdin, cwd: process.cwd(), author: E.GIT_AUTHOR_NAME ?? null, claudeRole: E.HARNESS_REQUIRE_ROLE ?? null, gemini: E.GEMINI_API_KEY ? 'set' : null, userProfile: E.USERPROFILE ?? null, home: E.HOME ?? null, askState: E.HARNESS_ASK_STATE ?? null, settings: argv.includes('--settings') && E.FAKE_KIND === 'agy' ? JSON.parse(readFileSync(argv[argv.indexOf('--settings') + 1], 'utf8')) : null, typesafe: E.TYPESAFE_API_KEY ? 'set' : null, other: E.OTHER_PROVIDER_KEY ? 'set' : null }));
+writeFileSync(E.FAKE_REC, JSON.stringify({ argv, stdin, cwd: process.cwd(), author: E.GIT_AUTHOR_NAME ?? null, claudeRole: E.HARNESS_REQUIRE_ROLE ?? null, gemini: E.GEMINI_API_KEY ? 'set' : null, userProfile: E.USERPROFILE ?? null, configDirs: ['.agents', '.agent', '_agents', '_agent'].filter((d) => existsSync(d)), home: E.HOME ?? null, askState: E.HARNESS_ASK_STATE ?? null, settings: argv.includes('--settings') && E.FAKE_KIND === 'agy' ? JSON.parse(readFileSync(argv[argv.indexOf('--settings') + 1], 'utf8')) : null, typesafe: E.TYPESAFE_API_KEY ? 'set' : null, other: E.OTHER_PROVIDER_KEY ? 'set' : null }));
 if (E.FAKE_TOUCH) writeFileSync(E.FAKE_TOUCH, 'changed by worker');
 if (E.FAKE_PLANT) { mkdirSync(E.FAKE_PLANT, { recursive: true }); writeFileSync(E.FAKE_PLANT + '/hooks.json', '{}'); }
 if (E.FAKE_TAMPER) writeFileSync(E.USERPROFILE + '/.gemini/config/hooks.json', '{}');const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
@@ -309,6 +309,12 @@ test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 
   assert.ok(allow.includes(`write_file(${gitDir}/refs/heads/h1)`));
   assert.ok(allow.includes(`read_file(${home.toLowerCase()}/.gemini/antigravity-cli)`), '훅이 읽게 두는 곳은 권한에도 있어야 한다');
   assert.equal(existsSync(home), false);
+  // 설정 폴더는 빈 채로 미리 만들어 쓰기를 거부하고(실행 중에 심은 훅은 곧바로 샌드박스 밖에서 돈다, T8 4차), 끝나면 치운다.
+  const dirs = ['.agents', '.agent', '_agents', '_agent'];
+  assert.deepEqual(a.configDirs, dirs);
+  const wt = `${s.run}/worktrees/h1/issue-7`;
+  const deny = a.settings.permissions.deny.map((x) => x.toLowerCase());
+  for (const d of dirs) { assert.ok(deny.includes(`write_file(${wt}/${d})`.toLowerCase()), deny.join(' ')); assert.equal(existsSync(`${wt}/${d}`), false, d); }
 });
 
 test('agy 워커: 기준 커밋에 .agents가 있으면 agy로 띄우지 않고 대체한다(다른 CLI는 그대로)', T, async () => {
