@@ -118,7 +118,7 @@ When `agy` updates itself, another model takes over until you verify again. The 
 
 **Remaining limitations** (details in [ADR 0014](docs/adr/0014-gemini-worker-agy.md), Korean)
 
-- Protection relies on `agy`'s sandbox. Its documentation says it works only on Windows 11 24H2 or later (from the August 2026 update). We verified `agy` 1.5.24 on one PC only.
+- Protection relies on `agy`'s sandbox. Its documentation says it works only on Windows 11 24H2 or later (from the August 2026 update). We verified `agy` 1.5.24 on one PC only (on 1.5.25 we ran only the check command and one worker).
 - Unlike Pi workers, it reads the target repository's `AGENTS.md` and `GEMINI.md`.
 - We have not checked what files the worker's shell can read, or whether network addresses that are not allowed are blocked. Do not use it on repositories you do not trust.
 - A worker can write to other issue branches of the same handoff, and anywhere under `%TEMP%`.
