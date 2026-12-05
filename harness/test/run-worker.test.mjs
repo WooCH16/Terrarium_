@@ -28,9 +28,10 @@ const argv = process.argv.slice(2);
 let stdin = ''; for await (const c of process.stdin) stdin += c;
 if (E.FAKE_STALL_ON && argv.includes(E.FAKE_STALL_ON)) { setInterval(() => {}, 1000); await new Promise(() => {}); }
 if (E.FAKE_PROVIDER_ERROR_ON && argv.includes(E.FAKE_PROVIDER_ERROR_ON)) { console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [], provider: 'google', model: 'gemini-test', stopReason: 'error', errorMessage: '503 This model is currently experiencing high demand' } })); process.exit(0); }
-writeFileSync(E.FAKE_REC, JSON.stringify({ argv, stdin, cwd: process.cwd(), author: E.GIT_AUTHOR_NAME ?? null, claudeRole: E.HARNESS_REQUIRE_ROLE ?? null, gemini: E.GEMINI_API_KEY ? 'set' : null, typesafe: E.TYPESAFE_API_KEY ? 'set' : null, other: E.OTHER_PROVIDER_KEY ? 'set' : null }));
+writeFileSync(E.FAKE_REC, JSON.stringify({ argv, stdin, cwd: process.cwd(), author: E.GIT_AUTHOR_NAME ?? null, claudeRole: E.HARNESS_REQUIRE_ROLE ?? null, gemini: E.GEMINI_API_KEY ? 'set' : null, userProfile: E.USERPROFILE ?? null, home: E.HOME ?? null, askState: E.HARNESS_ASK_STATE ?? null, settings: argv.includes('--settings') && E.FAKE_KIND === 'agy' ? JSON.parse(readFileSync(argv[argv.indexOf('--settings') + 1], 'utf8')) : null, typesafe: E.TYPESAFE_API_KEY ? 'set' : null, other: E.OTHER_PROVIDER_KEY ? 'set' : null }));
 if (E.FAKE_TOUCH) writeFileSync(E.FAKE_TOUCH, 'changed by worker');
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+if (E.FAKE_PLANT) { mkdirSync(E.FAKE_PLANT, { recursive: true }); writeFileSync(E.FAKE_PLANT + '/hooks.json', '{}'); }
+if (E.FAKE_TAMPER) writeFileSync(E.USERPROFILE + '/.gemini/config/hooks.json', '{}');const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 writeFileSync('feature.txt', String(Math.random()));
 git('add', '-A'); git('commit', '-q', '-m', 'work');
 const hash = git('rev-parse', 'HEAD');
@@ -44,7 +45,7 @@ if (E.FAKE_KIND === 'pi') {
 } else if (E.FAKE_KIND === 'agy') {
   const li = argv.indexOf('--log-file');
   if (li > -1) writeFileSync(argv[li + 1], 'I1 printmode.go:208] Print mode: starting (promptLength=9, model="' + model + '", conversationID="")\\n');
-  console.log(JSON.stringify({ conversation_id: 'conv-9', status: 'SUCCESS', response: 'done' }));
+  console.log([{ event: 'init', conversation_id: 'conv-9', init: { model } }, { event: 'step_update', step_update: { step_type: 'agent_response' } }, { event: 'result', result: { conversation_id: 'conv-9', status: 'SUCCESS', response: 'done' } }].map((o) => JSON.stringify(o)).join('\\n'));
 } else if (E.FAKE_KIND === 'claude') {
   console.log(JSON.stringify({ result: 'done', is_error: false, modelUsage: model ? { [model]: {} } : {} }));
 }
@@ -281,14 +282,56 @@ test('세 모델의 CLI가 모두 없으면 종료 코드 2이고 워크트리�
   assert.deepEqual(s.worktrees().length, 1);
 });
 
-test('격리 방식이 결과에 적힌다(Pi는 샌드박스 없음, agy는 --sandbox)', T, async () => {
+test('격리 방식이 결과에 적힌다(Pi는 샌드박스 없음, agy는 샌드박스와 안전장치)', T, async () => {
   const s = setup();
   const r = await s.exec('muse', { env: K.muse });
   assert.match(r.rec.isolation, /^없음/);
   const g = await setup().exec('gemini', { env: K.gemini });
-  assert.match(g.rec.isolation, /--sandbox/);
+  assert.match(g.rec.isolation, /샌드박스.*안전장치/);
 });
 
+test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 읽으며, 끝나면 가짜 홈을 지운다', T, async () => {
+  const s = setup();
+  const r = await s.exec('gemini', { env: K.gemini });
+  assert.equal(r.code, 0, r.err.join());
+  assert.equal(r.rec.actualModel, 'gemini-4-hydrogen-medium');
+  const a = s.recorded();
+  const home = `${s.run}/handoffs/h1/agy-home-7`;
+  assert.equal(fwd(a.userProfile).toLowerCase(), home.toLowerCase());
+  assert.equal(a.home, a.userProfile);
+  assert.ok(fwd(a.askState).toLowerCase().startsWith(home.toLowerCase()));
+  assert.equal(a.argv[a.argv.indexOf('--output-format') + 1], 'stream-json');
+  assert.equal(a.argv.filter((x) => x === '--output-format').length, 1);
+  assert.equal(a.argv.at(-2), '--print');
+  const gitDir = fwd(`${s.target}/.git`).toLowerCase();
+  const allow = a.settings.permissions.allow.map((x) => x.toLowerCase());
+  assert.ok(allow.includes(`write_file(${gitDir}/worktrees/issue-7)`), allow.join(' '));
+  assert.ok(allow.includes(`write_file(${gitDir}/refs/heads/h1)`));
+  assert.ok(allow.includes(`read_file(${home.toLowerCase()}/.gemini/antigravity-cli)`), '훅이 읽게 두는 곳은 권한에도 있어야 한다');
+  assert.equal(existsSync(home), false);
+});
+
+test('agy 워커: 기준 커밋에 .agents가 있으면 agy로 띄우지 않고 대체한다(다른 CLI는 그대로)', T, async () => {
+  const s = setup();
+  mkdirSync(`${s.target}/.agents`);
+  writeFileSync(`${s.target}/.agents/hooks.json`, '{}');
+  git(s.target, 'add', '-A'); git(s.target, 'commit', '-q', '-m', 'agents');
+  const r = await s.exec('gemini', { env: K.muse, body: '공개 가능: 예' });
+  assert.equal(r.code, 0, r.err.join());
+  assert.equal(r.rec.model, 'muse');
+  assert.match(r.rec.replacedReason, /\.agents/);
+});
+
+test('agy 워커: 시도 중에 .agents가 생기거나 안전장치 파일이 바뀌면 다시 시도하지 않고 막힘', T, async () => {
+  for (const [env, what] of [[{ FAKE_PLANT: '.agents' }, '.agents'], [{ FAKE_TAMPER: '1' }, '안전장치']]) {
+    const s = setup();
+    const r = await s.exec('gemini', { env: { ...K.gemini, ...env } });
+    assert.equal(r.code, 1, what);
+    assert.equal(r.rec.status, '막힘');
+    assert.equal(r.rec.attempts, 1, what);
+    assert.ok(r.rec.outsideChanges.join().includes(what), r.rec.outsideChanges?.join());
+  }
+});
 test('공개 기본 설정: 로컬 설정이 없으면 공개 가능 표시 없는 이슈를 muse로 대체하지 않는다', T, async () => {
   const s = setup();
   const r = await s.exec('gemini', { env: { ...K.claude, HARNESS_AGY_BIN: NO(s) } });

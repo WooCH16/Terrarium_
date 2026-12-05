@@ -111,26 +111,47 @@ function claudeObserver() {
   });
 }
 
-// agy: 응답 JSON에는 모델 이름이 없다. --log-file의 `Print mode: starting (... model="...")` 줄이 모델과 agy 실행 흔적이다.
+// agy: stream-json을 줄 단위로 읽는다(긴 작업의 중간 출력이 있어야 멈춤 판정에 걸리지 않는다). init 줄에 모델, 마지막 result 줄에 결과가 있다.
+// --log-file의 `Print mode: starting (... model="...")` 줄은 agy를 실제로 거친 흔적이다.
 export function agyLogModel(logText) {
   const m = /Print mode: starting[^\n]*\bmodel="([^"]+)"/.exec(logText ?? '');
   return m ? m[1] : null;
 }
 function agyObserver() {
-  return jsonObserver((o, { logText } = {}) => {
-    const model = agyLogModel(logText);
-    const ok = o?.status === 'SUCCESS';
-    const conv = typeof o?.conversation_id === 'string' && o.conversation_id !== '' ? o.conversation_id : null;
-    return {
-      text: typeof o?.response === 'string' ? o.response : '',
-      model,
-      // 흔적: agy가 돌려준 대화 ID와 agy 로그의 모델 줄. 둘 다 있어야 agy를 실제로 거친 것으로 본다.
-      trace: model && conv && ok ? `agy: conversation_id=${conv}, log model="${model}"` : null,
-      error: ok ? null : String(o?.error ?? o?.status ?? 'agy 오류').slice(0, 300),
-    };
-  });
+  let buf = '';
+  let model = null;
+  let result = null;
+  const line = (l) => {
+    if (!l.startsWith('{"event":"init"') && !l.startsWith('{"event":"result"')) return;
+    let ev;
+    try { ev = JSON.parse(l); } catch { return; }
+    if (ev.event === 'init' && typeof ev.init?.model === 'string' && ev.init.model) model = ev.init.model;
+    else if (ev.event === 'result') result = ev.result ?? {};
+  };
+  return {
+    write(chunk) {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); }
+      if (buf.length > MAX_OUT) buf = '';
+    },
+    finish({ logText } = {}) {
+      if (buf) line(buf.replace(/\r$/, ''));
+      buf = '';
+      const logged = agyLogModel(logText);
+      const actual = model ?? logged;
+      const ok = result?.status === 'SUCCESS';
+      const conv = typeof result?.conversation_id === 'string' && result.conversation_id !== '' ? result.conversation_id : null;
+      return {
+        text: typeof result?.response === 'string' ? result.response : '',
+        model: actual,
+        // 흔적: agy가 돌려준 대화 ID와 agy 로그의 모델 줄. 둘 다 있어야 agy를 실제로 거친 것으로 본다.
+        trace: logged && conv && ok ? `agy: conversation_id=${conv}, log model="${logged}"` : null,
+        error: ok ? null : String(result?.error ?? result?.status ?? 'agy가 결과 줄 없이 끝났습니다.').slice(0, 300),
+      };
+    },
+  };
 }
-
 export function createObserver(cli) {
   if (cli === 'pi') return piObserver();
   if (cli === 'claude') return claudeObserver();

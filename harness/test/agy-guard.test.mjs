@@ -153,7 +153,7 @@ test('가짜 홈: 훅·MCP·권한을 쓰고, 안전장치와 답 폴더는 쓰�
   const fwd = (p) => p.replaceAll('\\', '/');
   const settings = read(made.settingsFile);
   const git = fwd(gitCommonDir);
-  assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`,
+  assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`,
     `write_file(${git}/objects)`, `write_file(${git}/refs/heads/h1)`, `write_file(${git}/logs/refs/heads/h1)`, `write_file(${git}/worktrees/issue-7)`,
     'mcp(terrarium/*)', 'read_url(registry.npmjs.org)']);
   assert.deepEqual(settings.permissions.deny, ['home', 'harness', 'answers'].map((d) => `write_file(${fwd(join(dir, d))})`));
