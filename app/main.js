@@ -23,6 +23,7 @@ import { maySwitch } from './lib/switch.mjs';
 import { menuTemplate } from './lib/menu.mjs';
 import { checkRules, applyRules } from './lib/rules.mjs';
 import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from './lib/gemini.mjs';
+import { workerLimitState, setWorkerLimit, workerLimitText } from './lib/workerlimit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fwd = (p) => String(p).replace(/\\/g, '/');
@@ -230,6 +231,16 @@ ipcMain.handle('gemini:set', (_e, { run, cli } = {}) => {
 });
 // 누를 때만 돈다(agy를 한 번 부른다).
 ipcMain.handle('gemini:verify', (_e, { run } = {}) => (allowedRun(run) ? verifyGemini(run) : { ok: false, output: NO_RUN.error }));
+
+// ---- 동시 워커 수: 자동(기본)이거나 사용자가 정한 값. lib/workerlimit.mjs, 하네스 operator/worker-slots.mjs ----
+ipcMain.handle('workers:limit', async (_e, { run } = {}) => {
+  if (!allowedRun(run)) return NO_RUN;
+  try { const st = await workerLimitState({ run, harnessDir }); return { ...st, text: workerLimitText(st) }; } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('workers:limit:set', async (_e, { run, value } = {}) => {
+  if (!allowedRun(run)) return { ok: false, ...NO_RUN };
+  try { await setWorkerLimit({ run, harnessDir, value }); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+});
 
 // ---- 설치 (#38) ----
 ipcMain.handle('project:pick', async () => {
@@ -460,6 +471,7 @@ const piAuth = remember(300000, async () => {
 // 스모크 시험은 가짜 agy(HARNESS_AGY_BIN)를 줄 때만 묻는다.
 const agyRows = remember(60000, async () => (offline && !process.env.HARNESS_AGY_BIN ? null : agyQuota(agyDeps())));
 const usesAgy = (run) => { try { return Boolean(run) && readGeminiCli(run) === 'agy'; } catch { return false; } };
+ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('limits:get', async () => {
   const agy = usesAgy(currentRunOrNull());
   const [gh, pi, rows] = await Promise.all([ghRate(), piAuth(), agy ? agyRows() : null]);
@@ -696,6 +708,8 @@ async function smoke(dir) {
     const openedText = await dlgText();
     await pressJs('button[aria-label="Claude 자세히"]');
     const pillText = await js(`document.querySelector('button[aria-label="사용량·한도"]').parentElement.innerText`);
+    const verText = await js(`(document.querySelector('[aria-label=\"앱 버전\"]') || { innerText: '' }).innerText`);
+    check('타워 화면 가운데 아래에 현재 앱 버전만 보인다(옛 안내 문구는 없다)', verText === 'v' + app.getVersion() && !/코디네이터 창에 지시 입력/.test(await js('document.body.innerText')), { verText });
     check('한도 창은 간략 탭이 기본이고, 상세 탭이나 줄 펼치기로 계정별 이유가 보인다. 위쪽 단추는 한 줄 요약', briefOnly && /첫 답을 하면/.test(detailText) && /첫 답을 하면/.test(openedText) && /사용/.test(pillText ?? ''), { briefOnly, detail: detailText?.slice(0, 80), opened: openedText?.slice(0, 80), pill: pillText });
     await click(usageBtn.x, usageBtn.y);
     await wait(200);
@@ -854,6 +868,14 @@ async function smoke(dir) {
     const gm = () => sjs("({ off: document.getElementById('gm-box').disabled, cli: document.querySelector('[name=gm-cli]:checked').value, state: document.getElementById('gm-state').textContent, verify: document.getElementById('gm-verify').disabled, scope: document.getElementById('gm-scope').textContent })");
     const first = await until(async () => { const x = await gm(); return x.state.startsWith('상태: 꺼짐') ? x : null; }, 15000);
     check('설정 화면의 Antigravity 워커: 기본은 Pi, 고른 실행 폴더에만 적용', first && !first.off && !first.verify && first.cli === 'pi' && first.scope.includes('smoke-run'), first ?? await gm());
+    // 동시 워커 수: 기본은 자동, 고르면 바로 저장되어 다시 읽어도 유지된다
+    const wl = () => sjs("({ off: document.getElementById('wl-select').disabled, value: document.getElementById('wl-select').value, state: document.getElementById('wl-state').textContent, scope: document.getElementById('wl-scope').textContent })");
+    const wl0 = await until(async () => { const x = await wl(); return x.state.startsWith('자동: ') ? x : null; }, 15000);
+    await sjs("(() => { const s = document.getElementById('wl-select'); s.value = '3'; s.dispatchEvent(new Event('change')); })()");
+    const wl3 = await until(async () => { const x = await wl(); return x.state.startsWith('직접 정함: 3개') ? x : null; }, 15000);
+    await sjs("(() => { const s = document.getElementById('wl-select'); s.value = 'auto'; s.dispatchEvent(new Event('change')); })()");
+    const wl1 = await until(async () => { const x = await wl(); return x.state.startsWith('자동: ') && !x.off ? x : null; }, 15000);
+    check('설정 화면의 동시 워커 수: 기본은 자동(학습 중 안내), 3개로 바꾸면 바로 저장되고, 자동으로 되돌릴 수 있다', Boolean(wl0) && wl0.value === 'auto' && /학습 중/.test(wl0.state) && wl0.scope.includes('smoke-run') && Boolean(wl3) && wl3.value === '3' && Boolean(wl1) && wl1.value === 'auto', { wl0, wl3, wl1 });
     await sjs("document.querySelector('[name=gm-cli][value=agy]').click(); document.getElementById('save').click()");
     await wait(300);
     const detail = await sjs("document.getElementById('confirm-detail').textContent");

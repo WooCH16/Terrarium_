@@ -65,6 +65,7 @@
 - **계정별 한도(사용량 단추를 누름):** 창에 **간략**(기본)과 **상세** 탭이 있습니다. 간략은 계정마다 한 줄(이름, 초기화까지 남은 시간, 대표 %)이고, 못 읽는 계정은 % 대신 짧은 이유("한도를 알려 주지 않음", "첫 답 뒤 표시" 등)를 흐리게 적습니다. 줄을 누르면 그 계정의 막대와 안내가 펼쳐지고, 상세 탭은 모든 계정을 펼친 채로 보입니다. 맨 아래 "계정 관리…"는 설정의 계정 탭을 엽니다. 연결된 계정마다 읽을 수 있는 한도만 보입니다(`app/lib/limits.mjs`, `limits:get`). Claude는 위 statusline 값(5시간·주간·컨텍스트), GitHub는 `gh api rate_limit`의 REST API 남은 횟수(1분 기억)를 막대로 보입니다. Pi(anthropic·meta)는 `pi auth check --json --no-refresh`의 연결 상태(5분 기억), Antigravity(Gemini API 키)·Jev는 키 보관 여부만 보입니다. 이 넷은 제공사가 남은 한도를 알려 주는 길이 없어 막대를 그리지 않고 그렇게 적습니다. 다만 지금 실행 폴더가 gemini 워커를 `agy`로 켰으면(ADR 0014) Antigravity 줄은 `agy usage`(모델 호출 없음, 1분 기억)의 5시간·주간 한도를 Claude처럼 쓴 양 막대로 보입니다. 키 값과 자격 증명은 읽지 않습니다.
 - **계정:** GitHub 로그인 이름(`gh api user`, 5분 기억), 실행 폴더의 지정 저장소, 사전 점검 통과 여부.
 - **워커 모델:** 하네스가 이슈마다 정합니다(Jev 라우팅). 화면에서는 보기만 합니다.
+- **동시 워커 수(설정 → 계정):** 실행 폴더마다 **자동**(기본) 또는 1~6개를 고르고, 고르면 바로 저장합니다(`worker-limit.json`). 자동은 처음에 보수적으로 2개 이하이고, 워커가 돌 때 이 컴퓨터의 메모리·CPU 변화를 재서 워커 1개당 비용(최근 20회의 중앙값)을 학습해 한도를 맞춥니다(`worker-resources.json`, 5회 모이기 전에는 2개 이하). 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다(`run-worker`의 자리 받기, `harness/operator/worker-slots.mjs`). 칸 아래 한 줄이 지금 한도와 학습 상황을 보입니다.
 
 ## 6. 화면 다루기
 
@@ -99,7 +100,7 @@
 
 ## 8. 시험
 
-- `cd app && npm test`: 기록 → 이벤트(`test/flow.test.mjs`), `/testgo` 시간표와 입력 가로채기(`test/testgo.test.mjs`), 업데이트 알림 상태(`test/updater.test.mjs`). 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
+- `cd app && npm test`: 기록 → 이벤트(`test/flow.test.mjs`), `/testgo` 시간표와 입력 가로채기(`test/testgo.test.mjs`), 업데이트 알림 상태(`test/updater.test.mjs`), 동시 워커 수 설정(`test/workerlimit.test.mjs`). 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
 - `cd app && npm run smoke`: 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/testgo`(짧게 15초로 돌림), 업데이트 알림 띠 등 37개를 봅니다. 결과와 그림은 `app/out/smoke/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.
 

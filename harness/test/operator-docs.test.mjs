@@ -20,10 +20,11 @@ test('no result file name contains "report" (test run 4 lesson)', () => {
   for (const p of MODE_DOCS) assert.doesNotMatch(read(p), /[^\s`'"]*report[^\s`'"]*\.md/i, p);
 });
 
-test('작업 모드: 서로 기대지 않는 이슈의 워커는 --detach yes로 한꺼번에(최대 3개) 띄우고 wait-operator로 받는다', () => {
+test('작업 모드: 서로 기대지 않는 이슈의 워커는 --detach yes로 한꺼번에 띄우고(개수는 run-worker가 한도로 지킨다) wait-operator로 받는다', () => {
   const w = read('operator/skills/operator-work/SKILL.md');
   assert.match(w, /run-worker\.mjs --handoff h<N> --issue <번호> --model <워커 모델> --detach yes/);
-  assert.match(w, /최대 3개/);
+  assert.match(w, /한도\(자동, 또는 사용자가 정한 값\)/);
+  assert.doesNotMatch(w, /최대 3개/, '개수는 지침이 아니라 코드(worker-slots)가 지킨다');
   assert.match(w, /wait-operator\.mjs --wait <번호>/);
   assert.match(w, /모든 워커가 끝난 뒤에만 5절/);
 });

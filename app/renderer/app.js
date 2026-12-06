@@ -56,10 +56,34 @@ async function loadRuns(select) {
   s.value = currentRun;
   markDirty();
   loadGemini();
+loadWorkerLimit();
 }
 // 실행 폴더를 바꾸면 코디네이터 터미널이 그 폴더로 다시 뜬다. 그래서 고르기만 하고 [저장] 때 적용한다.
-$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); refreshProgress(); });
+$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); loadWorkerLimit(); refreshProgress(); });
 $('run-add').addEventListener('click', async () => { const r = await T.addRun(); if (r.ok) { await loadRuns(r.run); refreshProgress(); } else if (r.install) { showTab('install'); prefillInstall(r.install); } else if (r.error) alert(r.error); });
+
+// ---- 동시 워커 수 (실행 폴더마다): 고르면 바로 저장한다. 기본은 자동 ----
+let wlSeq = 0;
+async function loadWorkerLimit() {
+  const seq = ++wlSeq;
+  const run = currentRun;
+  $('wl-scope').textContent = run ? `— 실행 폴더 "${run.split('/').pop()}"에만 적용` : '— 실행 폴더를 고르세요';
+  $('wl-select').disabled = true;
+  if (!run) { $('wl-state').textContent = '—'; return; }
+  const st = await T.workerLimit(run);
+  if (seq !== wlSeq) return;
+  if (st.error) { $('wl-state').textContent = st.error; return; }
+  $('wl-select').value = String(st.setting);
+  $('wl-select').disabled = false;
+  $('wl-state').textContent = st.text;
+}
+$('wl-select').addEventListener('change', async (e) => {
+  const run = currentRun;
+  e.target.disabled = true;
+  const r = await T.setWorkerLimit(run, e.target.value);
+  if (!r.ok) $('wl-state').textContent = r.error;
+  else await loadWorkerLimit();
+});
 
 // ---- Gemini 워커 (실행 폴더마다) ----
 let geminiSeq = 0;

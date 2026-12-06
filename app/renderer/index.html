@@ -50,6 +50,12 @@
         <button data-login="pi-anthropic">Pi — Anthropic</button>
         <button data-login="pi-meta">Pi — Meta (muse)</button>
       </div>
+      <h3>동시 워커 수 <span id="wl-scope"></span></h3>
+      <div class="col">
+        <label>한도 <select id="wl-select" disabled aria-label="동시 워커 수"><option value="auto">자동 (권장)</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option><option value="6">6개</option></select></label>
+        <div id="wl-state" class="muted">—</div>
+        <p class="hint">자동은 이 컴퓨터의 메모리·CPU와, 앱을 쓰면서 쌓이는 워커 1개당 사용량으로 정합니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 고르는 즉시 적용됩니다.</p>
+      </div>
       <h3>Antigravity 워커 <span id="gm-scope"></span></h3>
       <fieldset id="gm-box" class="gm col" disabled>
         <label><input type="radio" name="gm-cli" value="pi" checked> Pi + Gemini API 키 (기본)</label>
