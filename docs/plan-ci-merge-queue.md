@@ -1,6 +1,6 @@
 # 계획: 머지 큐·머지 트레인과 바뀐 부분만 검사
 
-**상태: 승인(2026-11-26, 결정 8-45).** CI 설정(`.github/workflows/ci.yml`) 변경도 승인받았다.
+**상태: 승인(2026-11-26, 결정 8-45), 구현함(2026-12 확인: `scripts/test.mjs --changed`, `scripts/changed-tests.mjs`, `.github/workflows/ci.yml`, `.claude/skills/ci-batch-flow/merge-queue.mjs`가 있다).** CI 설정(`.github/workflows/ci.yml`) 변경도 승인받았다. 이 저장소의 `main`은 GitHub 머지 큐를 쓰지 않고 브랜치 보호의 필수 검사(`check`, `harness-unit`)만 쓴다. 아래 "할 일"은 처음 계획이고 모두 끝난 것으로 본다. 시험 파일 수 같은 숫자는 그때의 값이다.
 
 ## 요구 (소유자 말 그대로)
 
