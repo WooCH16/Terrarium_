@@ -444,7 +444,7 @@ ipcMain.handle('usage:get', () => {
     : '아직 없음: 코디네이터가 한 번 답한 뒤에 보입니다(한도 막대는 Claude Pro·Max 구독에서만 옵니다).';
   return { available: meters.length > 0, meters, note };
 });
-// 한도 창(사용량 단추): 계정마다 읽을 수 있는 한도만. lib/limits.mjs. 바깥 명령(gh, pi)은 기억해 두고 다시 부르지 않는다.
+// 한도 창(사용량 단추): 계정마다 읽을 수 있는 한도만. lib/limits.mjs. 바깥 명령(gh, agy)은 기억해 두고 다시 부르지 않는다.
 // 스모크 시험에서는 바깥 명령을 부르지 않는다(네트워크·로그인 없이).
 const offline = !app.isPackaged && Boolean(process.env.TERRARIUM_SMOKE);
 const remember = (ms, fn) => { let c = { at: 0, value: null }; return () => { if (Date.now() - c.at < ms) return c.value; c = { at: Date.now(), value: fn().catch(() => null) }; return c.value; }; };
@@ -454,28 +454,14 @@ const ghRate = remember(60000, async () => {
   const core = j?.resources?.core;
   return core ? { limit: core.limit, remaining: core.remaining, reset: core.reset } : null;
 });
-const piAuth = remember(300000, async () => {
-  if (offline) return {};
-  const { launcher } = await import(pathToFileURL(`${harnessDir}/operator/model-exec.mjs`).href);
-  const l = launcher('pi', process.env);
-  if (!l) return {};
-  const bin = l.bin === process.execPath ? await nodeBin() : l.bin;
-  const check = async (provider) => {
-    // --no-refresh: 상태만 본다(토큰을 새로 받지 않는다). 자격 증명은 출력에 넣지 않는다(--credentials 없음).
-    const r = await exec(bin, [...l.args, 'auth', 'check', '--provider', provider, '--json', '--no-refresh'], { timeout: 20000 });
-    try { const j = JSON.parse(r.stdout); return { status: j.status, authType: j.authType }; } catch { return null; }
-  };
-  const [anthropic, meta] = await Promise.all([check('anthropic'), check('meta')]);
-  return { anthropic, meta };
-});
 // 스모크 시험은 가짜 agy(HARNESS_AGY_BIN)를 줄 때만 묻는다.
 const agyRows = remember(60000, async () => (offline && !process.env.HARNESS_AGY_BIN ? null : agyQuota(agyDeps())));
 const usesAgy = (run) => { try { return Boolean(run) && readGeminiCli(run) === 'agy'; } catch { return false; } };
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('limits:get', async () => {
   const agy = usesAgy(currentRunOrNull());
-  const [gh, pi, rows] = await Promise.all([ghRate(), piAuth(), agy ? agyRows() : null]);
-  return buildLimits({ status: readStatusLine(), gh, pi: pi ?? {}, keys: keys().status(), agy: agy ? { rows } : null });
+  const [gh, rows] = await Promise.all([ghRate(), agy ? agyRows() : null]);
+  return buildLimits({ status: readStatusLine(), gh, keys: keys().status(), agy: agy ? { rows } : null });
 });
 
 // 5분 기억한다. 읽는 중에 또 물으면 같은 결과를 기다린다(나중에 묻는 쪽이 "로그인 안 됨"을 잠깐 받지 않게).
@@ -693,7 +679,7 @@ async function smoke(dir) {
     await click(usageBtn.x, usageBtn.y);
     await wait(600);
     const lim = await js(`(() => { const d = document.querySelector('[role="dialog"][aria-label="한도"]'); return d ? { text: d.innerText, bars: d.querySelectorAll('[style*="background: #2a2926"]').length } : null; })()`);
-    check('사용량 단추를 누르면 계정별 한도 창(Claude·GitHub·Pi·Antigravity·Jev)이 열리고, 못 읽은 계정은 막대 없이 이유만', Boolean(lim) && ['Claude', 'GitHub', 'Pi · Anthropic', 'Pi · Meta', 'Antigravity', 'Jev(TypeSafe)'].every((n) => lim.text.includes(n)) && lim.bars === 0 && /첫 답/.test(lim.text), lim);
+    check('사용량 단추를 누르면 계정별 한도 창(Claude·GitHub·Antigravity·Jev)이 열리고, 못 읽은 계정은 막대 없이 이유만', Boolean(lim) && ['Claude', 'GitHub', 'Antigravity', 'Jev(TypeSafe)'].every((n) => lim.text.includes(n)) && !lim.text.includes('Pi ·') && lim.bars === 0 && /첫 답/.test(lim.text), lim);
     await shot('02b-limits');
     // 간략 탭이 기본: 계정마다 한 줄. 상세 탭이나 줄을 펼치면 이유·안내가 보인다. 위쪽 단추는 아이콘+% 한 줄 요약이다.
     const pressJs = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); return Boolean(e); })()`);

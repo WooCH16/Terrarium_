@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.3.10] - 2026-12-06 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.10.md](docs/releases/v0.3.10.md).
+
+### 바뀜 (앱)
+
+- 한도 창에서 Pi(anthropic·meta) 줄을 뺐습니다. Pi는 남은 한도를 알려 주지 않아 연결 상태만 보였습니다. 이제 Claude, GitHub, Antigravity, Jev만 보입니다. Pi 로그인 상태는 설정 → 계정과 사전 점검에서 그대로 보입니다. 한도 창을 열 때 부르던 pi auth check도 없앴습니다.
+
 ## [0.3.9] - 2026-12-06 (Windows)
 
 릴리스 노트: [docs/releases/v0.3.9.md](docs/releases/v0.3.9.md).
