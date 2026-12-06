@@ -18,7 +18,7 @@ test('동시 워커 수: 기본은 자동이고 처음에는 보수적으로 2�
   assert.equal(st.auto, 2, '컴퓨터가 넉넉해도 표본이 모이기 전에는 2');
   assert.equal(st.effective, 2);
   assert.equal(st.learned.count, 0);
-  assert.match(workerLimitText(st), /^자동: 지금은 2개까지\. 아직 학습 중\(0\/3회\)/);
+  assert.match(workerLimitText(st), /^자동: 지금은 2개까지\. 아직 학습 중\(0\/5회\)/);
 });
 
 test('동시 워커 수: 직접 정하면 그 값이 적용되고, 자동으로 되돌릴 수 있다. 이상한 값은 거부', async (t) => {

@@ -9,7 +9,8 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, wri
 
 export const HARD_MAX = 6;
 export const FIRST_MAX = 2; // 학습 표본이 모이기 전의 보수적 상한
-export const MIN_SAMPLES = 3;
+export const MIN_SAMPLES = 5; // 학습한 워커 수가 이만큼 모여야 2개 제한이 풀린다
+const MIN_TICKS = 3; // 워커 한 번의 측정이 믿을 만하려면 필요한 최소 측정 횟수
 export const KEEP_SAMPLES = 20;
 export const DEFAULTS = Object.freeze({ memBytes: 1.5 * 2 ** 30, cpuPct: 25 }); // 워커 1개의 처음 어림값
 const CPU_BUDGET_PCT = 60; // 워커들이 쓸 수 있는 CPU(컴퓨터 전체 대비)
@@ -129,7 +130,7 @@ export function createSampler({ sys = os, now = Date.now, runningNow = () => 1, 
     },
     stop() {
       this.tick();
-      if (now() - t0 < minMs || ticks < MIN_SAMPLES) return null;
+      if (now() - t0 < minMs || ticks < MIN_TICKS) return null;
       const mine = Math.max(1, peak - runningAtStart); // 내가 돌던 동안 새로 합쳐진 워커 수(나 포함)
       const avgBusy = busySum / ticks;
       return { memBytes: Math.max(0, baseFree - minFree) / mine, cpuPct: avgBusy / Math.max(1, peak), n: peak };
