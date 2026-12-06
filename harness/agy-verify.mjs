@@ -10,7 +10,7 @@ import { buildAgyHome } from './operator/agy-home.mjs';
 import { agyVersion, writeVerified, VERIFIED_FILE } from './operator/agy-check.mjs';
 import { AGY_GEMINI_RUNNER } from './operator/config.mjs';
 import { launcher } from './operator/model-exec.mjs';
-import { workerEnv } from './operator/run-worker.mjs';
+import { workerEnv } from './operator/worker-env.mjs';
 
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const harnessDir = fwd(fileURLToPath(new URL('.', import.meta.url)));

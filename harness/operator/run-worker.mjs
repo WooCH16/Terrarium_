@@ -21,6 +21,7 @@ import { defaultExec } from './run-operator.mjs';
 import { launcher, createObserver, modelMatches } from './model-exec.mjs';
 import { buildAgyHome, AGY_DIRS } from './agy-home.mjs';
 import { agyRefusal, VERIFIED_FILE } from './agy-check.mjs';
+import { workerEnv } from './worker-env.mjs';
 import { readSecret } from './env-file.mjs';
 import { OWNER_DECISION_HEAD, RESULT_FIELDS } from './protocol.mjs';
 
@@ -747,26 +748,8 @@ export async function main(argv, env = process.env, deps = {}) {
 
 
 // ---- 워커 환경 변수와 작업 폴더 밖 보호 파일 (A3, ADR 0009의 위험) ----
-// 워커(Pi 등)는 부모의 환경 변수를 통째로 받지 않는다. 이 목록의 이름만 넘기고, 그 러너의 secretEnv는 따로 더한다.
-// 그래서 코디네이터·오퍼레이터 세션에 있는 TYPESAFE_API_KEY나 다른 제공사 키가 워커의 bash에 보이지 않는다.
-const ENV_PASS = new Set(['PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR',
-  'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USER', 'LOGNAME', 'SHELL',
-  'LANG', 'LANGUAGE', 'TERM', 'TZ', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMMONPROGRAMFILES', 'PROGRAMDATA',
-  'ALLUSERSPROFILE', 'PUBLIC', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'OS', 'COMPUTERNAME',
-  'MSYSTEM', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
-  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'HARNESS_CLI_TRAP_LOG']);
-const ENV_PASS_PREFIX = ['LC_', 'PI_', 'GIT_CONFIG_'];
-// HARNESS_WORKER_PASS_ENV: 더 넘길 이름(쉼표, 끝의 *는 접두어). 시험의 가짜 러너용이다. 역할 세션은 환경 변수를 정할 수 없다(훅).
-export function workerEnv(base) {
-  const extra = String(base.HARNESS_WORKER_PASS_ENV ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-  const out = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (v === undefined) continue;
-    const K = k.toUpperCase();
-    if (ENV_PASS.has(K) || ENV_PASS_PREFIX.some((p) => K.startsWith(p)) || extra.some((e) => (e.endsWith('*') ? K.startsWith(e.slice(0, -1)) : K === e))) out[k] = v;
-  }
-  return out;
-}
+// 워커에 넘기는 환경 변수의 허용 목록은 worker-env.mjs에 있다(agy 확인 명령도 같은 것을 쓴다). 여기서는 옛 이름으로도 내보낸다.
+export { workerEnv };
 
 // 워커 실행 전후로 작업 폴더 밖의 보호 대상을 비교한다. 막지는 못하지만, 바뀌면 그 하달을 실패로 끝낸다(다시 시도하지 않는다).
 // 대상: 실행 폴더의 설정·비밀값·역할 문서, 하네스 폴더 전체(훅·스크립트), 대상 프로젝트 본 폴더의 커밋 안 된 변경.
