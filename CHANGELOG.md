@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-06 (Windows)
+ 노트: [docs/releases/v0.3.12.md](docs/releases/v0.3.12.md).
+
 ### 바뀜 (앱)
 
 - 업데이트 확인을 6시간마다에서 1시간마다로 바꿨습니다.
