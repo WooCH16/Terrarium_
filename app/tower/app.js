@@ -912,11 +912,12 @@ class Component extends DCLogic {
       upd: (() => {
         const u = s.upd || { state: 'idle' };
         const v = u.version ? '(' + u.version + ')' : '';
-        const show = (u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
-        const text = u.state === 'ready' ? '새 버전' + v + '을 받아 두었습니다. 재시작하면 업데이트됩니다(나중에 하면 앱을 닫을 때 깔립니다).'
-          : u.state === 'error' ? '새 버전' + v + '을 받지 못했습니다. 나중에 다시 확인합니다.'
-          : '새 버전' + v + '이 있습니다. 받는 중… ' + (u.percent || 0) + '%';
-        return { show, text, ready: u.state === 'ready', dot: u.state === 'error' ? '#f07a73' : '#5fd0b5' };
+        const show = (u.state === 'available' || u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
+        const text = u.state === 'available' ? '새 버전' + v + '이 있습니다. [업데이트]를 누르면 받아서 설치하고 다시 켭니다.'
+          : u.state === 'ready' ? '새 버전' + v + '을 설치하고 다시 켜는 중…'
+          : u.state === 'error' ? '새 버전' + v + '을 받지 못했습니다. 다음 확인 때 다시 알립니다.'
+          : '새 버전' + v + '을 받는 중… ' + (u.percent || 0) + '%. 다 받으면 자동으로 설치하고 다시 켭니다.';
+        return { show, text, canApply: u.state === 'available', canLater: u.state === 'available' || u.state === 'error', dot: u.state === 'error' ? '#f07a73' : '#5fd0b5' };
       })(),
       updInstall: this.updInstall, updLater: this.updLater,
       rules: (() => {
@@ -924,7 +925,7 @@ class Component extends DCLogic {
         const outdated = r.state === 'outdated' && s.rulesHidden !== r.run;
         const text = s.rulesBusy ? '규칙을 갱신하는 중…' : s.rulesNote || (outdated ? '이 실행 폴더의 규칙이 지금 앱 버전과 다릅니다(파일 ' + (r.files || []).length + '개). 적용하면 옛 파일을 남기고 코디네이터를 다시 띄웁니다.' : '');
         const u = s.upd || {};
-        const updShown = (u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
+        const updShown = (u.state === 'available' || u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
         return { show: Boolean(text), text, canApply: outdated && !s.rulesBusy, later: s.rulesNote ? '닫기' : '나중에', top: updShown ? '64px' : '12px' };
       })(),
       rulesApply: this.rulesApply, rulesClose: this.rulesClose,
@@ -932,7 +933,7 @@ class Component extends DCLogic {
       // 미리보기 설명은 위쪽에 둔다(아래는 워커 줄을 가린다). 업데이트·규칙 알림이 있으면 그 아래.
       previewTop: (() => {
         const u = s.upd || {};
-        const upd = (u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
+        const upd = (u.state === 'available' || u.state === 'downloading' || u.state === 'ready' || u.state === 'error') && s.updHidden !== u.state + (u.version ? ' ' + u.version : '');
         const rules = Boolean(s.rulesNote || s.rulesBusy || ((s.rules || {}).state === 'outdated' && s.rulesHidden !== (s.rules || {}).run));
         return (upd || rules ? 12 + (upd ? 52 : 0) + (rules ? 98 : 0) : 4) + 'px';
       })(),

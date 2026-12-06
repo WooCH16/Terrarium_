@@ -41,7 +41,7 @@ contextBridge.exposeInMainWorld('terrarium', {
     apply: () => ipcRenderer.invoke('rules:apply'),
     onChanged: (fn) => listen('rules:changed', fn),
   },
-  // 업데이트 알림: 상태 { state: idle|downloading|ready|error, version, percent }, [지금 재시작]
+  // 업데이트 알림: 상태 { state: idle|available|downloading|ready|error, version, percent }, [업데이트](받고 깔기)
   update: {
     status: () => ipcRenderer.invoke('update:status'),
     install: () => ipcRenderer.invoke('update:install'),
