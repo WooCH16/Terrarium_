@@ -124,7 +124,7 @@ function towerWindow({ show = true } = {}) {
 // 창 닫기 확인 대화상자(스모크 시험이 바꿔 끼운다).
 let askClose = (w, opts) => dialog.showMessageBox(w, opts);
 
-// 업데이트 알림(설치판에서만): GitHub 릴리스의 새 버전을 뒤에서 받아 두고 관제탑에 알린다. lib/updater.mjs
+// 업데이트 알림(설치판에서만): GitHub 릴리스의 새 버전을 1시간마다 확인해 관제탑에 알리기만 한다. [업데이트]를 눌러야 받고 깐다. lib/updater.mjs
 let updates = null;
 let updateQuit = false;
 async function startUpdates() {
@@ -132,24 +132,23 @@ async function startUpdates() {
   try {
     const m = await import('electron-updater');
     const autoUpdater = m.autoUpdater ?? m.default?.autoUpdater;
-    updates = new UpdateNotifier(autoUpdater, { send: (s) => toTower('update:status', s), log: (msg) => console.error(msg) });
+    updates = new UpdateNotifier(autoUpdater, { send: (s) => toTower('update:status', s), log: (msg) => console.error(msg), beforeInstall: () => { updateQuit = true; } });
     updates.start();
   } catch (e) { console.error(`업데이트 알림을 켜지 못함: ${e?.message ?? e}`); }
 }
 ipcMain.handle('update:status', () => updates?.status ?? { state: 'idle' });
 ipcMain.handle('update:install', async () => {
-  if (!updates || updates.status.state !== 'ready') return false;
+  if (!updates || (updates.status.state !== 'available' && updates.status.state !== 'ready')) return false;
   const n = flow?.busyCount() ?? 0;
   if (n && win && !win.isDestroyed()) {
     const r = await askClose(win, {
       type: 'warning', buttons: ['확인', '돌아가기'], defaultId: 1, cancelId: 1, noLink: true, title: 'Terrarium',
       message: '진행중인 세션이 있습니다.',
-      detail: `돌고 있는 세션 ${n}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 앱을 닫고 업데이트를 깐 뒤 다시 켭니다. 코디네이터의 지금 차례는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.\n돌아가기를 누르면 업데이트는 다음에 앱을 닫을 때 깔립니다.`,
+      detail: `돌고 있는 세션 ${n}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 새 버전을 받은 뒤 앱을 닫고 업데이트를 깔고 다시 켭니다. 코디네이터의 지금 차례는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.\n돌아가기를 누르면 아무것도 받지 않고 그대로 둡니다.`,
     });
     if (r.response !== 0) return false;
   }
-  updateQuit = true;
-  return updates.install();
+  return updates.apply();
 });
 
 function createWindow() {
@@ -715,14 +714,14 @@ async function smoke(dir) {
     check('창을 740×540으로 줄여도 실행 폴더 칸과 사용량·톱니 칸이 창 안에 보인다', inView.every((x) => x.ok), inView);
     win.setContentSize(cw0, ch0);
     await wait(400);
-    // 업데이트 알림 띠: 받아 두면 [지금 재시작]·[나중에], [나중에]는 숨긴다(설치판에서만 오는 상태를 흉내).
-    toTower('update:status', { state: 'ready', version: '9.9.9' });
+    // 업데이트 알림 띠: 새 버전을 찾으면 [업데이트]·[나중에], [나중에]는 숨긴다(설치판에서만 오는 상태를 흉내).
+    toTower('update:status', { state: 'available', version: '9.9.9' });
     await wait(200);
     const updText = await js(`(document.querySelector('[role="status"][aria-label="업데이트"]') || {}).innerText || ''`);
     await js(`[...document.querySelectorAll('[role="status"][aria-label="업데이트"] button')].find((b) => b.textContent.includes('나중에')).click()`);
     await wait(200);
     const updGone = !(await rectOf('[role="status"][aria-label="업데이트"]'));
-    check('업데이트 알림: 받아 둔 새 버전을 [지금 재시작]과 함께 알리고 [나중에]로 숨긴다', /9\.9\.9/.test(updText) && /지금 재시작/.test(updText) && updGone, { updText, updGone });
+    check('업데이트 알림: 찾은 새 버전을 [업데이트]와 함께 알리고 [나중에]로 숨긴다', /9\.9\.9/.test(updText) && /업데이트/.test(updText) && !/지금 재시작/.test(updText) && updGone, { updText, updGone });
 
     // ---- 규칙 갱신 알림: 스모크 실행 폴더에는 규칙 파일이 없어 "다르다"로 뜬다. [적용]하면 쓰고 코디네이터를 다시 띄운다 ----
     const rulesBar = () => js(`(document.querySelector('[role="status"][aria-label="규칙 갱신"]') || {}).innerText || ''`);
