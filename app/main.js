@@ -460,6 +460,7 @@ const piAuth = remember(300000, async () => {
 // 스모크 시험은 가짜 agy(HARNESS_AGY_BIN)를 줄 때만 묻는다.
 const agyRows = remember(60000, async () => (offline && !process.env.HARNESS_AGY_BIN ? null : agyQuota(agyDeps())));
 const usesAgy = (run) => { try { return Boolean(run) && readGeminiCli(run) === 'agy'; } catch { return false; } };
+ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('limits:get', async () => {
   const agy = usesAgy(currentRunOrNull());
   const [gh, pi, rows] = await Promise.all([ghRate(), piAuth(), agy ? agyRows() : null]);
@@ -696,6 +697,8 @@ async function smoke(dir) {
     const openedText = await dlgText();
     await pressJs('button[aria-label="Claude 자세히"]');
     const pillText = await js(`document.querySelector('button[aria-label="사용량·한도"]').parentElement.innerText`);
+    const verText = await js(`(document.querySelector('[aria-label=\"앱 버전\"]') || { innerText: '' }).innerText`);
+    check('타워 화면 가운데 아래에 현재 앱 버전만 보인다(옛 안내 문구는 없다)', verText === 'v' + app.getVersion() && !/코디네이터 창에 지시 입력/.test(await js('document.body.innerText')), { verText });
     check('한도 창은 간략 탭이 기본이고, 상세 탭이나 줄 펼치기로 계정별 이유가 보인다. 위쪽 단추는 한 줄 요약', briefOnly && /첫 답을 하면/.test(detailText) && /첫 답을 하면/.test(openedText) && /사용/.test(pillText ?? ''), { briefOnly, detail: detailText?.slice(0, 80), opened: openedText?.slice(0, 80), pill: pillText });
     await click(usageBtn.x, usageBtn.y);
     await wait(200);

@@ -43,6 +43,8 @@ class Component extends DCLogic {
     this.ns = {};
     this.runId = null;
     this.backend = window.terrarium;
+    this.appVersion = '';
+    if (this.backend.appVersion) Promise.resolve(this.backend.appVersion()).then((v) => { this.appVersion = v ? 'v' + v : ''; this.refresh(); }).catch(() => {});
     this.co = { user: '', sub: '', product: '', version: '', model: '' };
     this.usage = { available: false, meters: [], note: '' };
     this.account = { name: '', email: '', repo: '', run: '', preflight: '' };
@@ -898,7 +900,7 @@ class Component extends DCLogic {
         pick: () => this.pickFolder(f)
       })),
       browseFolder: this.browseFolder,
-      co: this.co, account: this.account,
+      co: this.co, account: this.account, appVersion: this.appVersion,
       // 한 줄 요약(위쪽 단추, 설정 팝업): 아이콘 + 대표 %. 대표 %를 못 읽은 계정은 "–%" 대신 "–".
       limitsTop: (() => {
         const rows = this.limitRows;

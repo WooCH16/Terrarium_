@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('terrarium', {
     install: () => ipcRenderer.invoke('update:install'),
     onStatus: (fn) => listen('update:status', fn),
   },
+  appVersion: () => ipcRenderer.invoke('app:version'),
   usage: { get: () => ipcRenderer.invoke('usage:get'), limits: () => ipcRenderer.invoke('limits:get') },
   account: { get: () => ipcRenderer.invoke('account:get') },
   folders: {
