@@ -3,7 +3,7 @@
 - 실행 문서: [`harness/worker/AGENT.md`](../harness/worker/AGENT.md) (`run-worker.mjs`가 읽어 워커 입력 맨 앞에 붙인다)
 - 스킬: `harness/worker/skills/worker-issue`(이슈 하나 끝내기 점검표). 워커 모델은 Claude Code가 아닐 수 있어 Skill 도구로 부르지 않고, `run-worker.mjs`가 실행 문서 뒤에 본문(frontmatter 뺌)을 붙인다.
 - 실행 코드: `harness/operator/run-worker.mjs`, `runners.mjs`, `model-exec.mjs`
-- 결정: ADR 0004(워커는 시작 스크립트로), ADR 0007(Muse 공개 제한), ADR 0008(라우팅), ADR 0009(세 모델 모두 Pi). 오퍼레이터 쪽 접점은 [operator.md](operator.md) 5장
+- 결정: ADR 0004(워커는 시작 스크립트로), ADR 0007(Muse 공개 제한), ADR 0008(라우팅), ADR 0009(세 모델 모두 Pi), ADR 0014(gemini는 설정으로 `agy`). 오퍼레이터 쪽 접점은 [operator.md](operator.md) 5장
 
 ## 1. 개요
 
@@ -22,7 +22,7 @@
 
 - **명령:** `node run-worker.mjs --handoff h<N> --issue <n> --model <claude|gemini|muse> [--base main | --answer yes] [--detach yes]`
 - **워크트리:** 스크립트가 이슈 브랜치 `h<N>/issue-<n>`의 워크트리를 `worktrees/h<N>/issue-<n>`에 만든다.
-- **모델(ADR 0009):** 세 모델 모두 Pi로 띄운다. claude는 `anthropic/claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `anthropic/claude-haiku-5-5`(결정 8-16). gemini는 `google/gemini-4-hydrogen:medium`, muse는 `meta/muse-spark-1.3-contributor`.
+- **모델(ADR 0009):** 세 모델 모두 Pi로 띄운다. claude는 `anthropic/claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `anthropic/claude-haiku-5-5`(결정 8-16). gemini는 `google/gemini-4-hydrogen:medium`, muse는 `meta/muse-spark-1.3-contributor`. 실행 폴더 설정으로 gemini를 `agy`(Antigravity CLI)로 띄울 수 있다(ADR 0014). 그때의 격리·안전장치·남는 위험은 ADR 0014를 본다(아래 Pi 설명은 해당하지 않는다).
 - **누가 모델을 정하나:** 라우팅(`route-issue.mjs`, Jev)이 이슈마다 워커 모델·유형·난이도를 정하고, 코디네이터가 이슈 본문에 옮긴다(ADR 0008).
 - **비밀값:** 러너마다 `runners.<모델>.secretEnv`에 이름만 적는다(gemini: `GEMINI_API_KEY`). 스크립트가 환경 변수 → 실행 폴더 `.env` → 하네스 저장소 `.env`에서 읽어 그 러너에만 넘긴다.
 
@@ -50,7 +50,7 @@
 
 ## 5-2. 묻고 기다리기: Pi 워커 확장 (결정 8-39)
 
-- **확장:** `run-worker`가 Pi 워커를 `--no-extensions` 그대로 `-e harness/worker/pi-ask.js` 하나만 읽게 띄운다. 이 파일은 node 기본 모듈만 쓰고 패키지를 설치하지 않는다. claude·agy CLI로 띄운 워커에는 붙지 않는다(5-1절의 질문 파일 방법만 쓴다).
+- **확장:** `run-worker`가 Pi 워커를 `--no-extensions` 그대로 `-e harness/worker/pi-ask.js` 하나만 읽게 띄운다. 이 파일은 node 기본 모듈만 쓰고 패키지를 설치하지 않는다. claude·agy CLI로 띄운 워커에는 붙지 않는다. claude CLI 워커는 5-1절의 질문 파일 방법만 쓰고, `agy` 워커는 대신 자기 훅(`agy-guard.mjs`)과 `ask_operator` MCP 서버(`agy-mcp.mjs`)를 쓴다(ADR 0014).
 - **도구 `ask_operator`:** 워커가 갈림길에서 부른다. 워크트리의 `.harness/asking.md`에 질문(번호, 종류 `질문`, 이슈 번호, 질문)을 쓰고, 오퍼레이터의 답 파일 `<지정 저장소 클론>/.drafts/answer-<n>-h<N>-q<질문 번호>.md`가 생길 때까지 기다렸다가 `오퍼레이터 결정:`을 돌려준다. 워커는 같은 세션에서 이어 한다. 답 파일 경로는 모델이 보는 글에 넣지 않는다.
 - **훅(`tool_call`):** 새 패키지 설치(npm·pnpm·yarn·bun·pip·uv·poetry·cargo·go get·gem·dotnet add package 등), 기존 시험 지우기(rm·del·git rm·Remove-Item에 시험 경로), write·edit로 `package.json`에 의존성 더하기를 실행 전에 막고 종류 `허용 여부`로 묻는다. 답의 첫 줄이 `허용`이면 실행하고, `거부`이거나 답이 없으면 막는다(이유를 워커에게 돌려준다).
 - **한 번에 하나:** Pi는 같은 응답의 도구 호출을 동시에 돌리므로 확장이 질문을 줄 세운다. 질문 번호가 답 파일 이름에 들어가 옛 답이 새 질문에 쓰이지 않는다(묻기 전에 같은 이름의 옛 답을 지운다). 실행 한 번에 3번까지(`HARNESS_ASK_LIMIT`).
@@ -70,6 +70,6 @@
 
 ## 8. 안전과 한계
 
-- **격리가 없다.** Pi에는 샌드박스가 없다. 작업 폴더가 워크트리라는 것뿐이다(ADR 0009, 알려진 한계 2). 워크트리 밖 쓰기, 외부 쓰기, 비밀값 기록은 실행 문서의 규칙과 결과 검사, 리뷰어 판정으로만 막는다.
+- **격리가 없다(Pi 워커).** Pi에는 샌드박스가 없다. 작업 폴더가 워크트리라는 것뿐이다(ADR 0009, 알려진 한계 2). 워크트리 밖 쓰기, 외부 쓰기, 비밀값 기록은 실행 문서의 규칙과 결과 검사, 리뷰어 판정으로만 막는다.
 - 합치기 시험은 워커가 쓴 시험 코드를 사용자 권한으로 돌린다.
 - 오퍼레이터의 `stop-operator`가 `session.json`의 `pids`에 적힌 러너를 끝낸다.

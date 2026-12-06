@@ -7,7 +7,7 @@ export const exec = (bin, args, opts = {}) => new Promise((done) => {
   let stderr = '';
   let timedOut = false;
   let child;
-  try { child = spawn(bin, args, { windowsHide: true, env: { ...process.env, ...(opts.env ?? {}) } }); } catch (e) { done({ status: null, stdout, stderr, error: e.message }); return; }
+  try { child = spawn(bin, args, { windowsHide: true, env: { ...process.env, ...(opts.env ?? {}) }, ...(opts.cwd ? { cwd: opts.cwd } : {}) }); } catch (e) { done({ status: null, stdout, stderr, error: e.message }); return; }
   const ms = opts.timeout ?? 60000;
   const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch { /* 이미 끝남 */ } }, ms);
   child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });

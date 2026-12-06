@@ -264,10 +264,13 @@ test('claude가 아닌 모델: 훅 설정 없이 샌드박스 옵션으로 실�
   const r = await exec(s, ['--handoff', 'h1', '--issue', '7', '--model', 'gemini'], { available: () => true });
   assert.equal(r.code, 0);
   const [a] = s.attempts();
-  assert.equal(a.argv.includes('--settings'), false);
+  // --settings는 agy의 권한 설정(agy-home.mjs)이다. Claude 훅 설정(hooks, --setting-sources)은 붙이지 않는다.
+  assert.equal(a.argv.includes('--setting-sources'), false);
   assert.equal(a.requireRole, null);
   assert.ok(a.argv.includes('--sandbox') || a.argv.includes('-s'), a.argv.join(' '));
-  assert.equal(a.settings, null);
+  const settings = JSON.parse(a.settings); // 가짜 러너는 설정 파일의 글을 그대로 남긴다
+  assert.equal(settings.hooks, undefined);
+  assert.ok(settings.permissions, '권한 설정이 있어야 한다');
   assert.equal(a.author, 'terrarium-worker');
   // 절대 경로, '-'로 시작하지 않음
   const [promptFile, worktree] = a.argv;

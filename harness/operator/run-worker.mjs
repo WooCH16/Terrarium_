@@ -8,7 +8,7 @@
 // 워커는 이슈가 정하지 않은 갈림길에서 고르지 않고 .harness/worker-question.md를 쓰고 멈춘다(결정 8-38). 그러면 status 결정필요와 질문 파일 경로만 낸다(본문은 내지 않는다).
 // 오퍼레이터가 <지정 저장소 클론>/.drafts/answer-<n>-h<N>.md에 결정을 쓰고 --answer yes로 다시 부르면 같은 워크트리·브랜치에서 이어 한다.
 // 이어 하기는 질문 기록(handoffs/h<N>/question-<n>.json, 오퍼레이터가 쓰지 못하는 곳)이 있을 때만 된다. 같은 하달 재작업 통로가 아니다. 질문은 이슈마다 MAX_QUESTIONS번까지.
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, lstatSync, statSync, realpathSync, renameSync, rmSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, lstatSync, statSync, realpathSync, renameSync, rmSync, rmdirSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { delimiter, resolve as resolvePath, isAbsolute } from 'node:path';
 import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
@@ -19,6 +19,8 @@ import { resolveModel, runnerCommand, publicOkOf, ModelBlockedError, difficultyO
 import { sessionSettings, isStopped, assertPlain, killTree, pruneDeadPids } from './launch.mjs';
 import { defaultExec } from './run-operator.mjs';
 import { launcher, createObserver, modelMatches } from './model-exec.mjs';
+import { buildAgyHome, AGY_DIRS } from './agy-home.mjs';
+import { agyRefusal, VERIFIED_FILE } from './agy-check.mjs';
 import { readSecret } from './env-file.mjs';
 import { OWNER_DECISION_HEAD, RESULT_FIELDS } from './protocol.mjs';
 
@@ -54,14 +56,25 @@ export const answerFile = (issuesClone, handoff, issue) => `${fwd(issuesClone)}/
 const EXCLUDE = ['.claude', 'CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.mcp.json', '.harness/'];
 // 실행 경로(ADR 0004): 모델 값마다 operator.config.json의 runners.<모델>.cli가 어느 CLI로 부를지 정한다(pi | agy | claude).
 // 기본 설정은 세 모델 모두 Pi다(ADR 0009, 이슈 #26). claude CLI(훅 있음)나 agy CLI(--sandbox)로 띄우는 경로도 설정으로 쓸 수 있다.
-// 격리(쓰기 범위 제한)는 CLI마다 다르다. agy는 --sandbox(터미널 제한만, 편집 도구는 못 막는다: T5), Pi는 없다(작업 폴더가 워크트리라는 것뿐).
+// 격리(쓰기 범위 제한)는 CLI마다 다르다. agy는 --sandbox와 워커별 가짜 홈의 안전장치(agy-home.mjs, T8), Pi는 없다(작업 폴더가 워크트리라는 것뿐).
 // ADR 0003이 이 저장소에 없어 워커 격리 규칙은 미확인이다. 여기 없는 CLI는 격리를 확인하지 못한 것이라 실행하지 않는다.
 const SANDBOX_BY_CLI = {
   agy: () => ['--sandbox'],
   pi: () => [],
 };
-const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy --sandbox(터미널 제한만, 파일 편집 도구는 막지 못함)', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
+const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 결정으로 보이는 명령은 묻기). 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
 const cliOf = (cfg, model) => cfg.runners[model]?.cli ?? (model === 'gemini' ? 'agy' : model === 'claude' ? 'claude' : null);
+
+// 설정 폴더(agy-home.mjs)에 무언가 들어 있거나 폴더가 아닌 것이 있으면 심긴 것이다. 빈 폴더는 이 실행기가 미리 만든 것이다. agy 워커에서만 본다.
+const agyDirsIn = (dir) => AGY_DIRS.filter((d) => { try { const st = lstatSync(`${dir}/${d}`); return !st.isDirectory() || readdirSync(`${dir}/${d}`).length > 0; } catch { return false; } });
+const removeEmptyAgyDirs = (dir) => { for (const d of AGY_DIRS) { try { rmdirSync(`${dir}/${d}`); } catch { /* 없거나 비어 있지 않으면 둔다 */ } } };
+// stream-json이어야 중간 출력이 있어 멈춤 판정(stallMs)에 걸리지 않고, 관찰기가 읽을 수 있다.
+function asStreamJson(args) {
+  const out = [...args];
+  const i = out.indexOf('--output-format');
+  if (i < 0) out.push('--output-format', 'stream-json'); else out[i + 1] = 'stream-json';
+  return out;
+}
 
 class UsageError extends Error {}
 
@@ -392,6 +405,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const spawn = deps.spawn ?? nodeSpawn;
   const git = deps.git ?? ((cwd, args, genv) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: genv ?? process.env }));
   let undo = null; // 이번 호출이 만든 워크트리·브랜치를 지우는 함수(실패 때 쓴다)
+  let agyHome = null; // agy 워커의 가짜 홈(끝나면 지운다)
   try {
     const { handoff, issue, model: requested, base: baseArg, answer: resume } = parseArgs(argv);
     let base = baseArg;
@@ -446,10 +460,19 @@ export async function main(argv, env = process.env, deps = {}) {
     if (typeof body !== 'string' || Buffer.byteLength(body) > MAX_BODY_BYTES) return fail(`이슈 #${issue}의 본문을 가져오지 못했거나 너무 큽니다.`);
 
     // 모델 선택(대체 표 순환). 공개 가능 표시(`공개 가능: 예`)는 publicOnly 모델(muse)로 대체할 때만 본다. 본문을 읽은 뒤에 고른다.
-    const availableFn = deps.available ?? defaultAvailable(env, cfg, { run, harnessDir });
+    const installed = deps.available ?? defaultAvailable(env, cfg, { run, harnessDir });
+    // 저장소가 agy 설정 폴더를 갖고 있으면 agy로 띄우지 않는다(계획의 결정 2): 대체 표의 다음 모델로 넘긴다.
+    const repoAgyDirs = git(memo, ['ls-tree', '--name-only', baseCommit, '--', ...AGY_DIRS]).split('\n').map((x) => x.trim()).filter(Boolean);
+    // 진짜 agy(설정의 명령이 agy)는 이 컴퓨터에서 확인한 버전일 때만 띄운다(결정 3). 시험용 가짜 러너는 보지 않는다.
+    const realAgy = (m) => cliOf(cfg, m) === 'agy' && cfg.runners[m]?.command?.[0] === 'agy';
+    let agyNo;
+    const agyBlocked = () => (agyNo === undefined ? (agyNo = agyRefusal(run, { ...process.env, ...env })) : agyNo);
+    const availableFn = (m) => !(repoAgyDirs.length && cliOf(cfg, m) === 'agy') && installed(m) && !(realAgy(m) && agyBlocked() !== null);
     let chosen;
     try {
       chosen = resolveModel(requested, cfg, availableFn, { publicOk: publicOkOf(body) });
+      if (chosen.replacedFrom && repoAgyDirs.length && cliOf(cfg, requested) === 'agy') chosen.reason = `대상 저장소에 ${repoAgyDirs.join(', ')} 폴더가 있어 agy로 띄우지 않습니다`;
+      else if (chosen.replacedFrom && realAgy(requested) && agyNo) chosen.reason = agyNo;
     } catch (e) {
       if (!(e instanceof ModelBlockedError)) throw e;
       // 쓸 모델이 공개 가능 표시 때문에 남지 않았다: 설정 오류가 아니라 이 이슈의 막힘이다. 워크트리를 만들지 않는다.
@@ -514,14 +537,27 @@ export async function main(argv, env = process.env, deps = {}) {
       } else {
         args.push(...sandbox(worktree));
         if (cli === 'pi') args.push('-e', PI_ASK_EXT);
-        // agy는 프롬프트를 --print 인자로만 받는다(표준 입력은 읽지 않는다).
-        if (cli === 'agy') args.push('--print', `${promptFile} 파일을 읽고 그 지시대로 작업하세요.`);
+        // agy의 가짜 홈·실행 설정·--print는 워크트리가 생긴 뒤 시도마다 붙인다(아래 agyLaunch).
         Object.assign(childEnv, { GIT_AUTHOR_NAME: 'terrarium-worker', GIT_AUTHOR_EMAIL: 'worker@localhost', GIT_COMMITTER_NAME: 'terrarium-worker', GIT_COMMITTER_EMAIL: 'worker@localhost' });
       }
       const prompt = cli === 'agy' ? '' : `${promptFile} 파일을 읽고 그 지시대로 작업하세요.\n`;
       return { chosen: ch, model, cli, runnerCfg, bin, args, childEnv, chosenModelId, prompt };
     };
     let P = prepare(chosen);
+    // agy 워커 한 번의 실행: 가짜 홈을 새로 만들고(질문 횟수도 새로) 인자와 환경 변수를 정한다.
+    const agyLaunch = () => {
+      const gitPath = (flag) => fwd(git(worktree, ['rev-parse', '--path-format=absolute', flag], P.childEnv).trim());
+      agyHome = `${run}/handoffs/${handoff}/agy-home-${issue}`;
+      const made = buildAgyHome({
+        home: agyHome, worktree, gitCommonDir: gitPath('--git-common-dir'), gitDir: gitPath('--git-dir'), branch: names.issueBranch,
+        harnessDir: fwd(fileURLToPath(new URL('..', import.meta.url))), answersDir: `${fwd(config.issuesClone)}/.drafts`, excludeFile, askEnv,
+      });
+      return {
+        args: [...asStreamJson(P.args), '--settings', made.settingsFile, '--print', `${promptFile} 파일을 읽고 그 지시대로 작업하세요.`],
+        env: { ...P.childEnv, ...made.env },
+        guard: () => made.guardFiles.map((f) => { try { return createHash('sha256').update(readFileSync(f)).digest('hex'); } catch { return '없음'; } }).join(),
+      };
+    };
     writeExcludeFile(excludeFile, userIgnoreText(git, memo, { ...process.env, ...env }));
     const gitW = (cwd, args) => git(cwd, args, P.childEnv);
 
@@ -579,6 +615,17 @@ export async function main(argv, env = process.env, deps = {}) {
       rmSync(`${worktree}/${QUESTION_REL}`, { force: true }); // 앞 시도·앞 질문의 파일은 이번 시도의 질문이 아니다
       rmSync(askFile, { force: true });
       writeFileSync(promptFile, inputText({ issue, worktree, body, failures, decisions, ownerDecisions }));
+      let launch = { args: P.args, env: P.childEnv, guard: null };
+      if (P.cli === 'agy') {
+        // 앞 시도나 앞 질문 때 심긴 설정 폴더가 있으면 띄우지 않는다: agy는 그 안의 훅을 샌드박스 밖에서 실행할 수 있다.
+        const planted = agyDirsIn(worktree);
+        if (planted.length) { breach = planted; failures.push(ONE_LINE(`시도 ${attempts} 실패: 워크트리에 ${planted.join(', ')} 폴더가 있어 agy를 띄우지 않았습니다. 다시 시도하지 않습니다.`)); break; }
+        // 시도 사이에 agy가 스스로 올라갈 수 있다: 띄우기 직전에 다시 본다.
+        const stale = realAgy(P.model) ? agyRefusal(run, { ...process.env, ...env }) : null;
+        if (stale) { failures.push(ONE_LINE(`시도 ${attempts} 실패: ${stale}`)); break; }
+        launch = agyLaunch();
+      }
+      const guardHash = launch.guard?.();
       let pid;
       let onSignal = null;
       let r;
@@ -598,7 +645,7 @@ export async function main(argv, env = process.env, deps = {}) {
       try {
         r = await runRunner({
           paused: () => existsSync(askFile),
-          bin: P.bin, args: P.args, cwd: worktree, env: P.childEnv, prompt: P.prompt, spawn, observer, kill: deps.killTree ?? killTree,
+          bin: P.bin, args: launch.args, cwd: worktree, env: launch.env, prompt: P.prompt, spawn, observer, kill: deps.killTree ?? killTree,
           timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT_MS, stallMs: deps.stallMs ?? DEFAULT_STALL_MS,
           onPid: (p, killChild) => {
             if (p === undefined) return;
@@ -630,6 +677,14 @@ export async function main(argv, env = process.env, deps = {}) {
       // 사용자가 하달 중에 자기 저장소에서 일하는 것은 정상이다: 본 폴더 변화는 실패가 아니라 경고로 남긴다(fable 조언 2).
       if (allChanged.includes(TARGET_STATUS)) targetChanged = true;
       const changed = allChanged.filter((c) => c !== TARGET_STATUS);
+      if (P.cli === 'agy') {
+        // 설정 폴더가 생겼거나(남아 있거나 커밋에 들어갔거나) 안전장치 파일이 바뀌면 위반이다.
+        let committed = [];
+        try { committed = git(worktree, ['log', '--name-only', '--pretty=format:', `${baseCommit}..refs/heads/${names.issueBranch}`], P.childEnv).split('\n').flatMap((f) => f.trim().toLowerCase().split('/')).filter((s) => AGY_DIRS.includes(s)); } catch { /* 커밋 검사는 checkResult도 한다 */ }
+        changed.push(...new Set([...agyDirsIn(worktree), ...committed]));
+        if (launch.guard() !== guardHash) changed.push('agy 안전장치 파일');
+        removeEmptyAgyDirs(worktree);
+      }
       if (changed.length) { breach = changed; reason = `작업 폴더 밖의 보호 대상이 바뀌었습니다(${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ` 외 ${changed.length - 5}개` : ''}). 다시 시도하지 않습니다.`; }
       else if (r.stalled) reason = `러너가 ${Math.round((deps.stallMs ?? DEFAULT_STALL_MS) / 60000)}분 동안 아무것도 출력하지 않아 종료했습니다(제공사 혼잡·응답 없음일 수 있음, 모델 ${P.model}).`;
       else if (o.model !== null && !modelMatches(P.model, o.model)) reason = `실제 모델(${ONE_LINE(o.model)})이 지정한 모델(${P.model})과 다릅니다.`;
@@ -684,6 +739,9 @@ export async function main(argv, env = process.env, deps = {}) {
     if (e instanceof UsageError) return fail(`인자 오류: ${e.message}`);
     if (e instanceof ConfigError) return fail(`설정 오류: ${e.message}`);
     return fail(e?.message ?? String(e));
+  } finally {
+    // 가짜 홈에는 agy의 대화 기록과 질문 상태만 있다. 남기지 않는다.
+    if (agyHome) { try { rmSync(agyHome, { recursive: true, force: true, maxRetries: 3 }); } catch { /* 잠긴 파일은 다음 실행이 덮어쓴다 */ } }
   }
 }
 
@@ -712,7 +770,7 @@ export function workerEnv(base) {
 
 // 워커 실행 전후로 작업 폴더 밖의 보호 대상을 비교한다. 막지는 못하지만, 바뀌면 그 하달을 실패로 끝낸다(다시 시도하지 않는다).
 // 대상: 실행 폴더의 설정·비밀값·역할 문서, 하네스 폴더 전체(훅·스크립트), 대상 프로젝트 본 폴더의 커밋 안 된 변경.
-const RUN_FILES = ['harness.json', 'operator.local.json', '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
+const RUN_FILES = ['harness.json', 'operator.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
 export const TARGET_STATUS = '대상 프로젝트 본 폴더(git status)';
 function hashTree(path, out, label, depth = 0) {
   let st;

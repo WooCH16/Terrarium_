@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { runPreflight, formatReport, MIN_PROVIDERS } from '../preflight.mjs';
+import { parseUsage } from '../operator/agy-check.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CFG = {
@@ -19,6 +22,8 @@ function deps({ have = ['git', 'gh', 'claude', 'agy', 'pi'], out = {}, env = {},
     calls,
     env, nodeVersion, cfg: CFG,
     findJevKey: () => (jev ? { key: 'k', source: 'test' } : null),
+    agyRefusal: () => null,
+    agyUsage: () => 'Weekly 93%, Five Hour 95%',
     launcher: (name) => (have.includes(name) ? { bin: `/bin/${name}`, args: [] } : null),
     exec: (bin, args) => {
       const key = `${bin.split('/').pop()} ${args.join(' ')}`;
@@ -103,7 +108,7 @@ test('#21: claude CLI는 코디네이터 검사와 모델 검사에서 한 번�
 });
 
 test('#21: 명령줄 사용법 오류는 종료 코드 2', () => {
-  for (const args of [['--bogus'], ['--repo'], ['--repo', 'not a repo']]) {
+  for (const args of [['--bogus'], ['--repo'], ['--repo', 'not a repo'], ['--run'], ['--run', 'no-such-folder']]) {
     const r = spawnSync(process.execPath, [join(harnessDir, 'preflight.mjs'), ...args], { encoding: 'utf8' });
     assert.equal(r.status, 2, args.join(' '));
   }
@@ -140,6 +145,48 @@ test('#26: secretEnv가 있는 모델은 비밀값이 없으면 쓸 수 없고, 
   assert.equal(res.models[0].ok, true);
   assert.ok(seenEnv.some((e) => e?.GEMINI_API_KEY === 'g-secret'));
   assert.ok(!JSON.stringify(res).includes('g-secret'));
+});
+
+test('agy 모델은 확인한 버전이고 로그인(한도를 읽을 수 있음)까지 되어야 쓸 수 있다', () => {
+  const gemini = (res) => res.models.find((m) => m.model === 'gemini');
+  const ok = gemini(runPreflight({ run: 'R' }, deps()));
+  assert.equal(ok.ok, true);
+  assert.match(ok.detail, /Weekly 93%/);
+  const seen = [];
+  const old = gemini(runPreflight({ run: 'R' }, { ...deps(), agyRefusal: (run) => { seen.push(run); return '확인한 기록이 없어 쓰지 않습니다. agy-verify'; }, agyUsage: () => assert.fail('확인 전에는 더 부르지 않는다') }));
+  assert.deepEqual(seen, ['R']);
+  assert.equal(old.ok, false);
+  assert.match(old.detail, /agy-verify/);
+  const out = gemini(runPreflight({ run: 'R' }, { ...deps(), agyUsage: () => null }));
+  assert.equal(out.ok, false);
+  assert.match(out.detail, /로그인/);
+});
+
+test('parseUsage: Gemini 한도 줄이 있어야 로그인으로 본다(종료 코드는 보지 않는다)', () => {
+  assert.equal(parseUsage('Gemini Models\tWeekly Limit Remaining\t93%\t2026-12-08T13:19:19Z\r\nGemini Models\tFive Hour Limit Remaining\t95%\tx\r\nClaude and GPT models\tWeekly Limit Remaining\t100%\tx\r\n'), 'Weekly 93%, Five Hour 95%');
+  assert.equal(parseUsage('Please sign in to continue\n'), null);
+  assert.equal(parseUsage(''), null);
+});
+
+test('--run을 주면 그 실행 폴더의 operator.local.json으로 켠 agy를 본다', () => {
+  const run = mkdtempSync(`${tmpdir()}/pf-run-`);
+  writeFileSync(`${run}/operator.local.json`, JSON.stringify({ runners: { gemini: { cli: 'agy' } } }));
+  const { cfg, ...d } = deps();
+  const res = runPreflight({ run }, { ...d, readSecret: () => null });
+  assert.equal(res.models.find((m) => m.model === 'gemini').cli, 'agy');
+  assert.equal(res.models.find((m) => m.model === 'gemini').ok, true, 'API 키 없이 쓴다');
+  rmSync(run, { recursive: true, force: true });
+});
+
+test('--run의 로컬 설정이 깨졌으면 죽지 않고 실패 항목으로 알린다', () => {
+  const run = mkdtempSync(`${tmpdir()}/pf-bad-`);
+  writeFileSync(`${run}/operator.local.json`, '{ broken');
+  const { cfg, ...d } = deps();
+  const res = runPreflight({ run }, d);
+  assert.equal(res.ok, false);
+  assert.equal(byId(res, 'config').ok, false);
+  assert.match(byId(res, 'config').detail, /로컬 설정/);
+  rmSync(run, { recursive: true, force: true });
 });
 
 // 결정 8-32: 대상 저장소의 Actions 흐름은 실패가 아니라 경고다(로컬 흐름으로 돈다).

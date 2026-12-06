@@ -1,17 +1,20 @@
 // 사전 점검(이슈 #21): 설치·실행 전에 필요한 것이 갖춰졌는지 한 번에 확인한다.
-// node harness/preflight.mjs [--repo <owner/name>] [--target-repo <owner/name>] [--json]
+// node harness/preflight.mjs [--repo <owner/name>] [--target-repo <owner/name>] [--run <실행 폴더>] [--json]
+//   --run: 그 실행 폴더의 operator.local.json(agy 켜기 등)과 agy 확인 기록으로 본다.
 //   --repo: 지정 저장소가 비공개인지도 확인한다.
 //   --target-repo: 대상 저장소(코드)에 하네스 워크플로가 main에 있는지, Actions가 PR을 만들 수 있는지 본다(결정 8-32). 경고만 낸다(로컬 흐름으로 돈다).
 //   --json: 사람이 읽는 표 대신 JSON 한 개를 낸다(데스크톱 앱 계정 화면이 읽는다).
 // 종료 코드: 0 모두 통과, 1 필수 항목 실패(쓸 수 있는 워커 모델이 없음, Jev 키 없음 포함), 2 사용법 오류.
 // 계정 로그인 여부는 CLI마다 확인 방법이 달라 여기서는 실행 가능 여부만 본다(gh는 로그인까지 본다).
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launcher } from './operator/model-exec.mjs';
 import { loadOperatorConfig } from './operator/config.mjs';
 import { findJevKey, KEY_NAME } from './operator/jev.mjs';
 import { readSecret } from './operator/env-file.mjs';
+import { agyRefusal, agyUsage } from './operator/agy-check.mjs';
 
 export const MIN_NODE_MAJOR = 22;
 // 결정 9-3(바뀜, 2026-11-19): 리뷰어가 Jev(ADR 0008)라 워커와 다른 리뷰어는 저절로 지켜진다. 워커 모델은 1곳이면 된다(대체 표를 쓰려면 2곳 이상이 낫다).
@@ -31,9 +34,15 @@ export function runPreflight(opts = {}, deps = {}) {
   const exec = deps.exec ?? defaultExec;
   const find = deps.launcher ?? ((name) => launcher(name, env));
   const nodeVersion = deps.nodeVersion ?? process.versions.node;
-  const cfg = deps.cfg ?? loadOperatorConfig(`${harnessDir}/operator/operator.config.json`);
+  const runDir = opts.run;
   const checks = [];
   const add = (c) => { checks.push({ required: true, ...c }); return c.ok; };
+  const base = `${harnessDir}/operator/operator.config.json`;
+  let cfg = deps.cfg;
+  try { cfg ??= loadOperatorConfig(base, { run: runDir }); } catch (e) {
+    add({ id: 'config', label: '워커 설정', ok: false, detail: e.message, fix: '실행 폴더의 operator.local.json을 고치거나 지우세요' });
+    cfg = loadOperatorConfig(base);
+  }
   const tryRun = (l, args, extraEnv = null) => (l ? exec(l.bin, [...l.args, ...args], 20000, extraEnv) : { status: -1, stdout: '', stderr: '', error: '찾지 못함' });
 
   const major = Number(String(nodeVersion).split('.')[0]);
@@ -146,6 +155,13 @@ export function runPreflight(opts = {}, deps = {}) {
       models.push({ model, cli, ok: bad.length === 0, detail: bad.length === 0 ? `${base.detail}, 계정 준비됨(${ids.join(', ')})` : `Pi 계정 준비 안 됨(${bad.join('; ')}). pi auth login으로 연결하세요` });
       continue;
     }
+    // agy는 이 컴퓨터에서 확인한 버전이고, 워커처럼 빈 가짜 홈에서 한도를 읽을 수 있어야(로그인) 쓴다. 모델은 부르지 않는다.
+    if (base.ok && cli === 'agy' && r.command?.[0] === 'agy') {
+      const no = (deps.agyRefusal ?? agyRefusal)(runDir, env);
+      const usage = no ? null : (deps.agyUsage ?? agyUsage)(env);
+      models.push({ model, cli, ok: usage !== null, detail: no ?? (usage === null ? `${base.detail}, 로그인 확인 안 됨(agy usage가 Gemini 한도를 내지 않음). agy를 한 번 열어 로그인하세요` : `${base.detail}, 확인한 버전, Gemini 남은 한도 ${usage}`) });
+      continue;
+    }
     models.push({ model, cli, ...base });
   }
   const providers = models.filter((m) => m.ok).length;
@@ -172,17 +188,18 @@ export function formatReport(res) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url).replace(/\\/g, '/') === process.argv[1].replace(/\\/g, '/')) {
   const argv = process.argv.slice(2);
-  const known = new Set(['--repo', '--target-repo', '--json']);
+  const known = new Set(['--repo', '--target-repo', '--run', '--json']);
   const valueOf = (name) => { const i = argv.indexOf(name); return i === -1 ? { given: false } : { given: true, v: argv[i + 1] }; };
   const badValue = ({ given, v }) => given && (!v || v.startsWith('--') || !/^[\w.-]+\/[\w.-]+$/.test(v));
   const r = valueOf('--repo');
   const t = valueOf('--target-repo');
-  const bad = argv.some((a) => a.startsWith('--') && !known.has(a)) || badValue(r) || badValue(t);
+  const d = valueOf('--run');
+  const bad = argv.some((a) => a.startsWith('--') && !known.has(a)) || badValue(r) || badValue(t) || (d.given && (!d.v || !existsSync(d.v)));
   if (bad) {
-    console.error('usage: node harness/preflight.mjs [--repo <owner/name>] [--target-repo <owner/name>] [--json]');
+    console.error('usage: node harness/preflight.mjs [--repo <owner/name>] [--target-repo <owner/name>] [--run <실행 폴더>] [--json]');
     process.exit(2);
   }
-  const res = runPreflight({ repo: r.v, targetRepo: t.v });
+  const res = runPreflight({ repo: r.v, targetRepo: t.v, run: d.v });
   console.log(argv.includes('--json') ? JSON.stringify(res, null, 2) : formatReport(res));
   process.exit(res.ok ? 0 : 1);
 }

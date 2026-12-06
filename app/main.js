@@ -22,6 +22,7 @@ import { readPrefs as readPrefsFile, writePrefs as writePrefsFile } from './lib/
 import { maySwitch } from './lib/switch.mjs';
 import { menuTemplate } from './lib/menu.mjs';
 import { checkRules, applyRules } from './lib/rules.mjs';
+import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from './lib/gemini.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fwd = (p) => String(p).replace(/\\/g, '/');
@@ -191,12 +192,15 @@ function closeSettings() {
 // ---- 계정 (#36) ----
 ipcMain.handle('preflight', async (_e, { repo } = {}) => {
   if (repo !== undefined && !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)) return { ok: false, error: '지정 저장소는 <소유자>/<이름> 모양이어야 합니다.' };
-  const args = [`${harnessDir}/preflight.mjs`, '--json', ...(repo ? ['--repo', repo] : [])];
+  // --run: 그 실행 폴더의 설정(operator.local.json)과 agy 확인 기록으로 점검한다.
+  const run = currentRunOrNull();
+  const args = [`${harnessDir}/preflight.mjs`, '--json', ...(repo ? ['--repo', repo] : []), ...(run ? ['--run', run] : [])];
   const r = await exec('node', args, { timeout: 180000, env: keys().env() });
   if (r.timedOut) return { ok: false, error: `사전 점검이 끝나지 않았습니다(${r.error}). 네트워크와 CLI 로그인 창을 확인한 뒤 다시 누르세요.` };
   if (r.error && r.status === null) return { ok: false, error: `node를 실행하지 못했습니다(${r.error}). Node 22 이상을 설치하세요.` };
   let report;
   try { report = JSON.parse(r.stdout); } catch { return { ok: false, error: (r.stderr || r.stdout).trim().slice(0, 500) }; }
+  for (const m of report.models ?? []) if (m.cli === 'agy') m.detail = appDetail(m.detail);
   // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 기억한다.
   writePrefs({ preflightOk: report.ok === true, preflightAt: new Date().toISOString() });
   if (report.ok === true) toTower('term:retry', {});
@@ -214,6 +218,18 @@ ipcMain.handle('login:open', (_e, { which }) => {
   spawn(comspec, ['/c', 'start', '', comspec, '/k', cmd], { cwd: dataDir(), detached: true, stdio: 'ignore', windowsHide: false }).unref();
   return { ok: true };
 });
+
+// ---- Gemini 워커 (Pi + API 키 | Antigravity CLI) : lib/gemini.mjs. 실행 폴더마다 다르다. ----
+const agyDeps = () => ({ harnessDir, exec, node: 'node' });
+const verifyGemini = createVerifier(agyDeps());
+const NO_RUN = { error: '실행 폴더를 고르세요.' };
+ipcMain.handle('gemini:get', (_e, { run } = {}) => (allowedRun(run) ? geminiState({ ...agyDeps(), run }) : NO_RUN));
+ipcMain.handle('gemini:set', (_e, { run, cli } = {}) => {
+  if (!allowedRun(run)) return { ok: false, ...NO_RUN };
+  try { writeGeminiCli(run, cli); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+});
+// 누를 때만 돈다(agy를 한 번 부른다).
+ipcMain.handle('gemini:verify', (_e, { run } = {}) => (allowedRun(run) ? verifyGemini(run) : { ok: false, output: NO_RUN.error }));
 
 // ---- 설치 (#38) ----
 ipcMain.handle('project:pick', async () => {
@@ -441,9 +457,13 @@ const piAuth = remember(300000, async () => {
   const [anthropic, meta] = await Promise.all([check('anthropic'), check('meta')]);
   return { anthropic, meta };
 });
+// 스모크 시험은 가짜 agy(HARNESS_AGY_BIN)를 줄 때만 묻는다.
+const agyRows = remember(60000, async () => (offline && !process.env.HARNESS_AGY_BIN ? null : agyQuota(agyDeps())));
+const usesAgy = (run) => { try { return Boolean(run) && readGeminiCli(run) === 'agy'; } catch { return false; } };
 ipcMain.handle('limits:get', async () => {
-  const [gh, pi] = await Promise.all([ghRate(), piAuth()]);
-  return buildLimits({ status: readStatusLine(), gh, pi: pi ?? {}, keys: keys().status() });
+  const agy = usesAgy(currentRunOrNull());
+  const [gh, pi, rows] = await Promise.all([ghRate(), piAuth(), agy ? agyRows() : null]);
+  return buildLimits({ status: readStatusLine(), gh, pi: pi ?? {}, keys: keys().status(), agy: agy ? { rows } : null });
 });
 
 // 5분 기억한다. 읽는 중에 또 물으면 같은 결과를 기다린다(나중에 묻는 쪽이 "로그인 안 됨"을 잠깐 받지 않게).
@@ -813,6 +833,40 @@ async function smoke(dir) {
     await sjs("document.getElementById('confirm-yes').click()");
     await wait(800);
     check('설정 [저장] → "저장하시겠습니까?" → 저장하기 → 관제탑으로 돌아온다', confirm.open && !attached() && readPrefs().designatedRepo === 'owner/smoke-issues', confirm);
+
+    // ---- 설정 화면: Gemini 워커 (가짜 agy, test/fake-agy.mjs) ----
+    openSettings('accounts');
+    await wait(900); // 다시 열면 값을 새로 읽는다
+    const gm = () => sjs("({ off: document.getElementById('gm-box').disabled, cli: document.querySelector('[name=gm-cli]:checked').value, state: document.getElementById('gm-state').textContent, verify: document.getElementById('gm-verify').disabled, scope: document.getElementById('gm-scope').textContent })");
+    const first = await until(async () => { const x = await gm(); return x.state.startsWith('상태: 꺼짐') ? x : null; }, 15000);
+    check('설정 화면의 Gemini 워커: 기본은 Pi, 고른 실행 폴더에만 적용', first && !first.off && !first.verify && first.cli === 'pi' && first.scope.includes('smoke-run'), first ?? await gm());
+    await sjs("document.querySelector('[name=gm-cli][value=agy]').click(); document.getElementById('save').click()");
+    await wait(300);
+    const detail = await sjs("document.getElementById('confirm-detail').textContent");
+    await sjs("document.getElementById('confirm-yes').click()");
+    await until(async () => (attached() ? null : true), 8000);
+    const rowsRun = readPrefs().currentRun;
+    check('agy로 바꾸고 [저장]하면 그 실행 폴더의 operator.local.json에 적힌다', /Antigravity/.test(detail) && readGeminiCli(rowsRun) === 'agy', { detail });
+    openSettings('accounts');
+    await wait(900);
+    const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
+    check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
+    await sjs("document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
+    await wait(300);
+    writeFileSync(`${dir}/08-gemini-settings.png`, (await v.webContents.capturePage()).toPNG());
+    // [agy 확인하기]: 가짜 agy는 실행에 실패하므로 확인 명령의 실패 사유가 화면에 보여야 한다(모델 호출 없음).
+    await sjs("document.getElementById('gm-verify').click()");
+    const verified = await until(async () => { const x = await sjs("({ text: document.getElementById('gm-result').textContent, verify: document.getElementById('gm-verify').disabled })"); return /실패: agy를 쓰지 않습니다/.test(x.text) && !x.verify ? x : null; }, 60000);
+    check('[agy 확인하기]는 확인 명령을 돌려 결과를 화면에 보이고 단추를 다시 켠다', Boolean(verified), verified ?? await sjs("document.getElementById('gm-result').textContent"));
+    closeSettings();
+    const limits = await js('window.terrarium.usage.limits()');
+    const g = limits.find((r) => r.name === 'Gemini');
+    check('한도 창의 Gemini 줄이 agy 남은 한도를 쓴 양으로 보인다', g?.role === 'gemini 워커 (agy)' && JSON.stringify(g.meters.map((m) => m.pct)) === '[0,6]', g);
+    const usage2 = await rectOf('button[aria-label="사용량·한도"]');
+    await click(usage2.x, usage2.y);
+    await wait(900);
+    await shot('09-gemini-limits');
+    await click(usage2.x, usage2.y);
     check('콘솔 오류가 없다', errors.length === 0, errors.slice(0, 5));
   } catch (e) {
     check('스모크가 끝까지 돌았다', false, String(e?.stack ?? e).slice(0, 600));

@@ -3,12 +3,15 @@ const T = window.terrarium;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 let currentRun = '';
-// [저장]을 눌러야 적용되는 값: 실행 폴더 선택, API 키, 지정 저장소. 그 전에는 화면에만 있다.
+// [저장]을 눌러야 적용되는 값: 실행 폴더 선택, API 키, 지정 저장소, Gemini 워커. 그 전에는 화면에만 있다.
 let savedRun = '';
 let savedRepo = '';
 const keyInputs = new Map();
+let savedGemini = 'pi'; // 고른 실행 폴더에 저장돼 있는 Gemini 워커
+const geminiChoice = () => document.querySelector('[name=gm-cli]:checked').value;
+const geminiPick = (cli) => { document.querySelector(`[name=gm-cli][value=${cli}]`).checked = true; };
 function isDirty() {
-  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || [...keyInputs.values()].some((i) => i.value !== '');
+  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || [...keyInputs.values()].some((i) => i.value !== '');
 }
 function markDirty() { $('dirty').hidden = !isDirty(); }
 
@@ -52,10 +55,56 @@ async function loadRuns(select) {
   currentRun = select ?? savedRun;
   s.value = currentRun;
   markDirty();
+  loadGemini();
 }
 // 실행 폴더를 바꾸면 코디네이터 터미널이 그 폴더로 다시 뜬다. 그래서 고르기만 하고 [저장] 때 적용한다.
-$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); refreshProgress(); });
+$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); refreshProgress(); });
 $('run-add').addEventListener('click', async () => { const r = await T.addRun(); if (r.ok) { await loadRuns(r.run); refreshProgress(); } else if (r.install) { showTab('install'); prefillInstall(r.install); } else if (r.error) alert(r.error); });
+
+// ---- Gemini 워커 (실행 폴더마다) ----
+let geminiSeq = 0;
+function geminiText(st) {
+  if (st.error) return st.error;
+  if (!st.installed) return `agy를 찾지 못했습니다. Antigravity CLI를 설치하고 한 번 열어 로그인하세요.${st.cli === 'agy' ? ' (지금은 켜짐: 다른 모델이 대신합니다)' : ''}`;
+  const text = {
+    off: st.verified === st.version ? `꺼짐 · 확인은 됨 (${st.version})` : '꺼짐',
+    unverified: '켜짐 · 확인 필요',
+    verified: `켜짐 · 확인됨 (${st.version})`,
+    changed: `켜짐 · 버전이 바뀜 (${st.verified} → ${st.version}), 다시 확인하세요`,
+  }[st.state];
+  return `상태: ${text}${st.busy ? ' · 하달이 도는 중에는 확인할 수 없습니다' : ''}`;
+}
+// keep: 확인 뒤 다시 읽을 때처럼 고른 값을 그대로 둔다.
+async function loadGemini({ keep = false } = {}) {
+  const seq = ++geminiSeq;
+  const run = currentRun;
+  $('gm-scope').textContent = run ? `— 실행 폴더 "${run.split('/').pop()}"에만 적용` : '— 실행 폴더를 고르세요';
+  if (!keep) { savedGemini = 'pi'; geminiPick('pi'); $('gm-result').hidden = true; $('gm-state').textContent = run ? '읽는 중…' : '—'; $('gm-box').disabled = true; markDirty(); }
+  if (!run) return;
+  const st = await T.gemini(run);
+  if (seq !== geminiSeq) return;
+  if (!keep && !st.error) { savedGemini = st.cli; geminiPick(st.cli); }
+  $('gm-state').textContent = geminiText(st);
+  // 설치가 안 돼 있어도 켜 둔 것은 Pi로 되돌릴 수 있어야 한다.
+  $('gm-box').disabled = Boolean(st.error) || (!st.installed && st.cli !== 'agy');
+  document.querySelector('[name=gm-cli][value=agy]').disabled = !st.installed;
+  $('gm-verify').disabled = !st.installed || st.busy;
+  markDirty();
+}
+for (const r of document.querySelectorAll('[name=gm-cli]')) r.addEventListener('change', markDirty);
+$('gm-verify').addEventListener('click', async () => {
+  const run = currentRun;
+  const out = $('gm-result');
+  $('gm-verify').disabled = true;
+  out.hidden = false;
+  out.className = 'card muted';
+  out.textContent = '확인 중… agy를 한 번 부릅니다(1분쯤). 이 창을 닫아도 계속 돕니다.';
+  const r = await T.verifyGemini(run);
+  if (run !== currentRun) return;
+  out.className = r.ok ? 'card ok' : 'card bad';
+  out.textContent = r.output;
+  await loadGemini({ keep: true });
+});
 
 // ---- 계정 ----
 $('pf-run').addEventListener('click', async () => {
@@ -73,6 +122,12 @@ $('pf-run').addEventListener('click', async () => {
     li.append(el('span', 'mark', c.ok ? '통과' : '실패'), el('span', '', ` ${c.label}`));
     if (c.detail) li.append(el('span', 'muted', ` — ${c.detail}`));
     if (!c.ok && c.fix) li.append(el('div', 'fix', c.fix));
+    list.append(li);
+  }
+  // agy는 확인한 버전·로그인에 따라 못 쓸 수 있어 모델 줄을 따로 보인다.
+  for (const m of (rep.models ?? []).filter((x) => x.cli === 'agy')) {
+    const li = el('li', m.ok ? 'ok' : 'bad');
+    li.append(el('span', 'mark', m.ok ? '통과' : '실패'), el('span', '', ` ${m.model} (agy)`), el('span', 'muted', ` — ${m.detail}`));
     list.append(li);
   }
   box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), list);
@@ -93,6 +148,7 @@ async function loadKeys() {
     input.autocomplete = 'off';
     input.addEventListener('input', markDirty);
     const msg = el('span', s.has[name] ? 'ok' : 'muted', s.has[name] ? '있음' : '없음');
+    if (name === 'GEMINI_API_KEY') msg.append(el('span', 'muted', ' · agy를 켠 폴더에서는 안 씀'));
     row.append(el('label', '', `${s.labels[name]} (${name})`), input, msg);
     box.append(row);
     keyInputs.set(name, input);
@@ -132,6 +188,7 @@ function changesText() {
   if (currentRun !== savedRun) out.push(`실행 폴더: ${currentRun ? currentRun.split('/').pop() : '(없음)'} (코디네이터 터미널이 이 폴더로 다시 뜹니다)`);
   if ($('pf-repo').value.trim() !== savedRepo) out.push(`지정 저장소: ${$('pf-repo').value.trim() || '(비움)'}`);
   for (const [name, i] of keyInputs) if (i.value !== '') out.push(`API 키: ${name}`);
+  if (geminiChoice() !== savedGemini) out.push(`Gemini 워커(${currentRun.split('/').pop()}): ${geminiChoice() === 'agy' ? 'Antigravity CLI (agy) 구독 한도' : 'Pi + API 키'}`);
   return out.length ? out.join('\n') : '바뀐 값이 없습니다.';
 }
 async function save() {
@@ -144,7 +201,11 @@ async function save() {
   }
   const repo = $('pf-repo').value.trim();
   if (repo !== savedRepo) { const r = await T.saveSettings({ designatedRepo: repo }); if (r.ok) savedRepo = repo; else errors.push(r.error); }
-  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else if (r.cancelled) { currentRun = savedRun; $('run-select').value = savedRun; } else errors.push('실행 폴더를 고르지 못했습니다.'); }
+  // Gemini 워커는 고른 실행 폴더의 값이다: 폴더 바꾸기를 취소하면 쓰지 않는다.
+  const gemini = currentRun && geminiChoice() !== savedGemini ? { run: currentRun, cli: geminiChoice() } : null;
+  let switchedBack = false;
+  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else if (r.cancelled) { currentRun = savedRun; $('run-select').value = savedRun; switchedBack = true; loadGemini(); } else errors.push('실행 폴더를 고르지 못했습니다.'); }
+  if (gemini && !switchedBack) { const r = await T.setGemini(gemini.run, gemini.cli); if (r.ok) savedGemini = gemini.cli; else errors.push(r.error); }
   if (errors.length) { await loadKeys(); markDirty(); alert(`저장하지 못한 것이 있습니다.\n${errors.join('\n')}`); return; }
   await T.closeSettings();
 }
