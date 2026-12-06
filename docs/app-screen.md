@@ -100,8 +100,8 @@
 
 ## 8. 시험
 
-- `cd app && npm test`: 기록 → 이벤트(`test/flow.test.mjs`), `/testgo` 시간표와 입력 가로채기(`test/testgo.test.mjs`), 업데이트 알림 상태(`test/updater.test.mjs`), 동시 워커 수 설정(`test/workerlimit.test.mjs`). 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
-- `cd app && npm run smoke`: 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/testgo`(짧게 15초로 돌림), 업데이트 알림 띠 등 37개를 봅니다. 결과와 그림은 `app/out/smoke/`.
+- `cd app && npm test`: `test/` 아래 시험 9개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, 목록은 `app/package.json`의 `test`)를 돕니다. 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
+- `cd app && npm run smoke`: 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 앱 버전 표시 등 52개를 봅니다. 결과와 그림은 `app/out/smoke/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.
 
 ## 9. 예전 관제탑에서 빠진 것

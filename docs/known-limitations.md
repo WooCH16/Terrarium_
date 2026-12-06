@@ -72,7 +72,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
   - 어드바이저의 자료 요청은 대개 대상 프로젝트 밖의 사실(바깥 서비스의 동작)을 묻는데, 조사 세션은 대상 프로젝트만 읽고 웹을 읽지 못한다(훅이 web-fetch를 막음). 그래서 #42·#43은 "확인 불가"로 끝났고 어드바이저는 두 번째 자료 요청을 냈다. 소유자가 웹 읽기를 허용해(2026-11-21) 조사 세션은 WebFetch·WebSearch와 web-fetch 하위 에이전트(그 안에서는 웹 읽기 도구만)를 쓴다. 진짜 실행(run-18 h17 #43, h18 #44)에서 조사 세션이 web-fetch 하위 에이전트로 Notion 도움말을 읽고 출처 주소를 붙여 답했고, 코디네이터가 그 결과 파일을 같은 조언 id(adv-notionwarn-3)로 어드바이저에게 넘겼다. 어드바이저는 문법별 공식 근거가 없다며 제안문 대신 자료를 다시 요청했다(사실이 공개돼 있지 않은 경우, 직접 가져와 보는 시험은 조사 모드로 할 수 없다). 검색 엔진(DuckDuckGo)은 봇 확인 화면으로 막혔다. 웹 페이지 글이 지시처럼 읽히는 위험은 조사 세션이 이슈 댓글과 결과 파일만 쓸 수 있다는 것으로만 막는다.
 - 어드바이저 분야 지식(결정 8-23)은 시험에서 파일 전체를 시스템 프롬프트에 넣고 풀게 해서 골랐다. 설치된 어드바이저가 맞는 분야 파일을 스스로 Read하는지는 run-18 h20에서 한 번 확인했다(보안 지시에 `security.md`만, 패널 세 자리 가운데 하나만 읽음). h21~h23에서 웹(`web.md`·`security.md`), 마케팅(`marketing.md`), 분야 없음(읽지 않음)도 맞게 골랐다. 앱·게임·디자인은 아직 진짜 실행으로 보지 않았다. 조사 모드의 비밀값 차단은 Read·Grep·Glob만 막고, 이미 커밋된 비밀값은 `git show HEAD`·`git diff <ref>`로 보일 수 있다.
 
-## 9. GitHub 지정 저장소가 꼭 있어야 한다
+## 8-2. GitHub 지정 저장소가 꼭 있어야 한다
 
 - **무엇:** 이슈, 제안문, 판정, 보고서, 기록 문서가 모두 사용자의 비공개 GitHub 저장소(지정 저장소)에 있다. 그래서 GitHub 계정, `gh` 로그인, 비공개 저장소 하나가 꼭 필요하다.
 - **완화:** `setup --create-repo`가 없는 저장소를 비공개로 만들어 준다(결정 8-28). 앱 설치 화면은 만들기 전에 묻는다.
@@ -94,10 +94,10 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 - **진짜 Actions로 한 번 돌렸다(run-19, 2026-11-22, 소유자의 비공개 시험 저장소, `docs/checks/runs.md`).** S12(이슈 PR·하달 PR·CI·트레인 머지·정리)와 S13(트레인 실패 때 `main` 그대로)이 통과했다. 아래 "확인 필요" 가운데 **확인됨**에 적은 것만 진짜로 봤다. 반려·강제 push·옛 PR 닫기처럼 재작업이 있어야 생기는 길은 그 실행에서 생기지 않아 아직 가짜 gh(`harness/test/helpers/fake-gh-actions.mjs`)로만 시험했다.
   - **확인됨:** Actions 권한 API 필드(`default_workflow_permissions`, `can_approve_pull_request_reviews`)와 그 설정. push로 시작된 실행 안의 CI를 `push-branch`가 PR 검사로 읽었다(모두 통과로 읽음). `gh workflow run`으로 시작한 트레인을 찾아 결과 줄을 읽었다(실패·통과 둘 다). HTTPS 원격 push. 트레인이 `main`을 빨리감기하면 하달 PR은 "머지됨"으로 보인다. `GITHUB_TOKEN`으로 지운 브랜치는 `push` 워크플로를 다시 돌리지 않았다. 트레인 통과 뒤 원격에는 `main`만 남았다. 트레인 실패 때는 아무 브랜치도 지우지 않았다.
   - **그 실행에서 보인 빈 곳 두 가지(고침, 2026-11-23):** (1) 트레인 실패 원인: 워크플로가 결과 줄의 `failure` 칸에 실패 단계(fetch·merge·install·test·push), 하달, 마지막으로 실패한 시도의 출력 끝(30줄·200자)을 넣고 `run-train`이 그것을 `failure`로 넘긴다(훅은 그대로 `gh run`을 막는다). (2) 원격 정리 결과: 트레인 통과 뒤 `run-train`이 원격 브랜치(`ls-remote`)와 열린 하달·이슈 PR을 직접 읽어 `remoteCleanup`에 적는다(읽기만, 종료 코드는 그대로). 가짜 gh와 bash 시험으로만 확인했다. 진짜 Actions로는 아직 안 돌렸다. 이미 워크플로를 넣은 대상 저장소는 새 틀을 다시 넣어야 `failure`가 온다(그 전에는 `failure: null`, 나머지는 전과 같다).
-  - `gh pr checks --json name,bucket,state,link`의 필드와 종료 코드(실패 1, 진행 중 8), push로 시작된 워크플로의 검사가 같은 머리 커밋의 PR 검사로 보이는지.
-  - `gh workflow run`이 실행 번호를 돌려주지 않는다고 보고 `run-name`의 요청 번호로 `gh run list`에서 찾는다. 결과는 `gh run view --log`의 `HARNESS_TRAIN_RESULT` 줄로 읽는다(실행 요약은 gh로 못 읽는다고 봤다).
-  - `GET repos/<o>/<r>/actions/permissions/workflow`의 `default_workflow_permissions`, `can_approve_pull_request_reviews` 필드 이름. 저장소 설정 "Allow GitHub Actions to create and approve pull requests".
-  - 진짜 HTTPS 원격의 push·fetch 인증: 원격 호출만 사용자의 git 설정(자격 증명 도우미)을 쓴다. 믿는 git(전역 설정 막음)으로는 인증이 안 될 수 있어서다.
+  - (run-19에서 일부 확인됨: push로 시작된 실행의 검사를 PR 검사로 읽음) `gh pr checks --json name,bucket,state,link`의 필드와 종료 코드(실패 1, 진행 중 8), push로 시작된 워크플로의 검사가 같은 머리 커밋의 PR 검사로 보이는지.
+  - (run-19에서 확인됨) `gh workflow run`이 실행 번호를 돌려주지 않는다고 보고 `run-name`의 요청 번호로 `gh run list`에서 찾는다. 결과는 `gh run view --log`의 `HARNESS_TRAIN_RESULT` 줄로 읽는다(실행 요약은 gh로 못 읽는다고 봤다).
+  - (run-19에서 확인됨) `GET repos/<o>/<r>/actions/permissions/workflow`의 `default_workflow_permissions`, `can_approve_pull_request_reviews` 필드 이름. 저장소 설정 "Allow GitHub Actions to create and approve pull requests".
+  - (run-19에서 HTTPS 원격 push는 확인됨) 진짜 HTTPS 원격의 push·fetch 인증: 원격 호출만 사용자의 git 설정(자격 증명 도우미)을 쓴다. 믿는 git(전역 설정 막음)으로는 인증이 안 될 수 있어서다.
   - (결정 8-35) 통합 브랜치를 강제 push하면 그 브랜치를 대상으로 한 이슈 PR이 어떻게 되는지(남은 이슈는 머지됨으로 보이는지), `github.event.forced` 값, `GITHUB_TOKEN`으로 지운 브랜치가 `push` 워크플로를 다시 돌리지 않는지, base 브랜치를 지우면 그 PR이 닫히는지, `git/matching-refs` 응답 모양.
 - **GitHub 머지 큐는 쓰지 않는다.** 트레인 브랜치(`train/<날짜>-<순번>`)는 `harness-train.yml`이 직접 만든다(결정 6). `main` 보호 규칙이 있으면 Actions의 `main` 빨리감기가 막힐 수 있다(사전 점검이 안내만 한다).
 - **동시 하달은 없다.** 트레인이 순서를 맡지만 하달은 지금처럼 한 번에 하나다(9절).
@@ -109,7 +109,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 - **하달 PR CI가 실패하면 그 하달의 합쳐진 이슈가 모두 `미완료`가 된다.** 어느 이슈가 깨뜨렸는지 가리지 않는다(workflow.md의 "관련 이슈"를 넓게 잡았다).
 - **옛 브랜치·PR은 Actions가 닫고 지운다(결정 8-35).** 하네스는 PR에 쓰지 않는다. 새 `h<M>/issue-<X>`가 올라오면 `harness-issue-pr.yml`이 앞선 하달(번호가 작은 하달)의 같은 이슈 PR을 "h<M>에서 다시 함"으로 닫고 그 브랜치를 지운다(그 하달에 이슈 브랜치도 열린 하달 PR도 없으면 `integration/h<N>`도). 트레인이 `main`에 들어가면 `harness-train.yml`이 그 하달들의 브랜치·남은 이슈 PR과 `train/…`을 지운다. 남은 한계: 재작업 없이 버려진 하달(트레인에 안 들어가고 새 하달도 없음)의 브랜치·PR은 남는다. 트레인이 실패하면 아무것도 지우지 않는다. 지우기 API가 실패하면 경고만 남기고 넘어간다(결과는 그대로). 진짜 GitHub에서 PR 닫기·브랜치 지우기가 어떻게 보이는지(아래 확인 필요)는 아직 보지 않았다.
 - **설치 때 실행 폴더의 대상 프로젝트 `main`이 원격 `main`과 같아야 한다.** 로컬이 앞서 있으면 그 커밋이 이슈 PR의 시작점과 `integration/h<N>`에 섞여 올라간다.
-- **CI 통과를 일찍 읽을 수 있다(확인 필요).** PR을 여는 작업만 끝나고 CI 작업의 검사가 아직 안 잡힌 순간에는 `gh pr checks`가 통과만 보일 수 있다. S12에서 검사 이름과 순서를 보고 필요하면 CI 검사가 보일 때까지 기다리게 고친다.
+- **CI 통과를 일찍 읽을 수 있다(확인 필요).** PR을 여는 작업만 끝나고 CI 작업의 검사가 아직 안 잡힌 순간에는 `gh pr checks`가 통과만 보일 수 있다. run-19의 S12는 통과했고 이 문제는 기록되지 않았다(고쳤는지는 확인하지 않았다). 다시 생기면 CI 검사가 보일 때까지 기다리게 고친다.
 - **"다른 워커 모델로 한 번 더"(workflow.md 3절)는 코드가 없다.** 재작업 한도를 넘으면 지금처럼 `거부목록`이다. 워커 모델은 Jev 라우팅이 정한다.
 - **코디네이터가 묻는 횟수(시작·끝 두 번)는 규칙과 스킬 문구로만 지킨다.** 스크립트 시험으로는 대화를 셀 수 없다.
 
