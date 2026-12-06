@@ -1,5 +1,7 @@
 'use strict';
 const WIN_W = 720, WIN_H = 460; // 코디네이터 창 기본 크기(터미널이 들어간다)
+// 한도 줄의 아이콘 이름(lib/limits.mjs의 icon)을 템플릿의 켜짐 표시로 바꾼다. 아이콘 그림은 index.html에 있다.
+const iconFlags = (n) => ({ isClaude: n === 'claude', isGemini: n === 'gemini', isGithub: n === 'github', isPi: n === 'pi', isJev: n === 'jev' });
 /**
  * 관제탑 화면 로직. 마크업은 index.html(<script type="text/x-template" id="screen">)에 있고 runtime.js가 그린다.
  * 세션 창은 메인 프로세스가 하네스 기록(guard.log, advice-log.jsonl, handoffs/)을 읽어 보내는 이벤트로만 생긴다
@@ -49,7 +51,7 @@ class Component extends DCLogic {
     // 워커 모델은 하네스가 정한다(Jev 라우팅). 화면은 보여 주기만 한다.
     this.models = [
       { k: 'claude', name: 'Claude', bg: '#c4623f' },
-      { k: 'gemini', name: 'Gemini', bg: '#1d63d8' },
+      { k: 'gemini', name: 'Antigravity', bg: '#1d63d8' },
       { k: 'muse', name: 'Muse', bg: '#a8346f' },
       { k: 'codex', name: 'Codex', bg: '#3b3fd8' }
     ];
@@ -213,12 +215,18 @@ class Component extends DCLogic {
     this.toggleSettings = togglePop('settings');
     this.closePop = () => this.setState({ pop: null });
     // 한도 창: 열 때마다 계정별 한도를 새로 읽는다(메인이 gh·pi 결과는 잠깐 기억).
+    // 위쪽 한 줄 요약도 이 값을 쓰므로 30초마다 읽어 둔다(pull).
     this.limitRows = null;
+    this.readLimits = () => { if (this.backend.usage.limits) return this.backend.usage.limits().then((r) => { this.limitRows = r || []; this.refresh(); }); return Promise.resolve(); };
     this.toggleLimits = () => {
       const open = this.state.pop !== 'limits';
       this.setState({ pop: open ? 'limits' : null });
-      if (open && this.backend.usage.limits) this.backend.usage.limits().then((r) => { this.limitRows = r || []; this.refresh(); });
+      if (open) this.readLimits();
     };
+    this.refreshLimits = () => this.readLimits();
+    // 한도 창 탭(간략·상세)과, 간략 탭에서 펼친 계정 줄
+    this.setLimTab = (tab) => () => this.setState({ limTab: tab });
+    this.toggleLimRow = (name) => () => this.setState({ limOpen: Object.assign({}, this.state.limOpen, { [name]: !(this.state.limOpen || {})[name] }) });
     this.updInstall = () => { if (this.backend.update) this.backend.update.install(); };
     // 실행 폴더의 규칙이 옛 버전이면 알린다. [적용]을 누를 때만 갱신한다.
     this.checkRules = () => this.backend.rules.status().then((r) => { if (r) this.setState({ rules: r }); });
@@ -644,6 +652,7 @@ class Component extends DCLogic {
       be.app.info().then((v) => { this.co = v; this.refresh(); });
       be.usage.get().then((v) => { this.usage = v; this.refresh(); });
       be.account.get().then((v) => { this.account = v; this.refresh(); });
+      this.readLimits();
     };
     pull();
     this.pullTimer = setInterval(pull, 30000);
@@ -890,13 +899,17 @@ class Component extends DCLogic {
       })),
       browseFolder: this.browseFolder,
       co: this.co, account: this.account,
-      usageRows: this.usage.meters || [],
-      usageTop: (() => {
-        const m = (this.usage.meters || [])[0];
-        const len = 2 * Math.PI * 9;
-        if (!m) return { pct: '–', resetText: '첫 답 뒤 표시', title: this.usage.note || '사용량을 아직 읽지 못했습니다', dash: '0 ' + len.toFixed(1) };
-        const on = Math.max(0, Math.min(100, m.pct)) / 100 * len;
-        return { pct: m.pct, resetText: m.resetText, title: m.label + ' ' + m.pct + '% · ' + m.resetText, dash: on.toFixed(1) + ' ' + (len - on).toFixed(1) };
+      // 한 줄 요약(위쪽 단추, 설정 팝업): 아이콘 + 대표 %. 대표 %를 못 읽은 계정은 "–%" 대신 "–".
+      limitsTop: (() => {
+        const rows = this.limitRows;
+        if (rows === null) return { chips: [], empty: true, emptyText: '읽는 중…', title: '사용량을 읽는 중입니다' };
+        const chips = rows.filter((r) => r.chip).map((r) => ({
+          name: r.name, ...iconFlags(r.icon),
+          text: r.pct === null ? '–' : r.pct + '%',
+          color: r.pct !== null && r.pct >= 90 ? '#f07a73' : '#e8e6e1',
+          title: r.name + (r.pct === null ? ' ' + r.brief : ' ' + r.pct + '%' + (r.remain ? ' · 초기화까지 ' + r.remain : ''))
+        }));
+        return { chips, empty: chips.length === 0, emptyText: '읽을 수 있는 한도 없음', title: chips.map((c) => c.title).join(' / ') || '사용량' };
       })(),
       usageNote: this.usage.note || '',
       openSettings: this.openSettings, goHome: this.goHome,
@@ -929,12 +942,29 @@ class Component extends DCLogic {
       })(),
       pop: { folder: s.pop === 'folder', settings: s.pop === 'settings', limits: s.pop === 'limits' },
       toggleLimits: this.toggleLimits,
-      limitRows: (this.limitRows || []).map((r) => ({
-        name: r.name, role: r.role, state: r.state, note: r.note, hasNote: Boolean(r.note),
-        stateColor: r.state === '연결됨' || r.state === '키 있음' ? '#5fd0b5' : (r.state === '모름' ? '#8a877f' : '#f07a73'),
-        meters: r.meters
-      })),
+      limitRows: (this.limitRows || []).map((r) => {
+        const open = Boolean((s.limOpen || {})[r.name]);
+        return {
+          name: r.name, role: r.role, state: r.state, note: r.note, hasNote: Boolean(r.note),
+          stateColor: r.state === '연결됨' || r.state === '키 있음' ? '#5fd0b5' : (r.state === '모름' ? '#8a877f' : '#f07a73'),
+          meters: r.meters, ...iconFlags(r.icon),
+          // 간략 탭의 한 줄: 대표 %가 있으면 굵게, 없으면 짧은 이유를 흐리게
+          remain: r.remain ? r.remain : '',
+          right: r.pct === null ? r.brief : r.pct + '%',
+          rightColor: r.pct === null ? '#8a877f' : (r.pct >= 90 ? '#f07a73' : '#e8e6e1'),
+          rightWeight: r.pct === null ? 400 : 700,
+          rightSize: r.pct === null ? 11 : 13,
+          open, openDeg: open ? 90 : 0, toggle: this.toggleLimRow(r.name)
+        };
+      }),
       limitsLoading: this.limitRows === null,
+      limBrief: (s.limTab || 'brief') === 'brief',
+      limDetail: s.limTab === 'detail',
+      limBriefBg: (s.limTab || 'brief') === 'brief' ? '#3a3b46' : 'transparent',
+      limDetailBg: s.limTab === 'detail' ? '#3a3b46' : 'transparent',
+      limBriefColor: (s.limTab || 'brief') === 'brief' ? '#e8e6e1' : '#a8a59c',
+      limDetailColor: s.limTab === 'detail' ? '#e8e6e1' : '#a8a59c',
+      setLimBrief: this.setLimTab('brief'), setLimDetail: this.setLimTab('detail'), refreshLimits: this.refreshLimits,
       popL: Math.round(s.lpX + s.lpW + 8), popR: Math.round(s.rpR + s.rpW + 8),
       toggleFolder: this.toggleFolder, toggleSettings: this.toggleSettings, closePop: this.closePop,
       lpX: Math.round(s.lpX), lpY: Math.round(s.lpY), lpW: Math.round(s.lpW),

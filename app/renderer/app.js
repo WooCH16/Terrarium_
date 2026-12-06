@@ -127,7 +127,7 @@ $('pf-run').addEventListener('click', async () => {
   // agy는 확인한 버전·로그인에 따라 못 쓸 수 있어 모델 줄을 따로 보인다.
   for (const m of (rep.models ?? []).filter((x) => x.cli === 'agy')) {
     const li = el('li', m.ok ? 'ok' : 'bad');
-    li.append(el('span', 'mark', m.ok ? '통과' : '실패'), el('span', '', ` ${m.model} (agy)`), el('span', 'muted', ` — ${m.detail}`));
+    li.append(el('span', 'mark', m.ok ? '통과' : '실패'), el('span', '', ` ${m.model === 'gemini' ? 'Antigravity' : m.model} (agy)`), el('span', 'muted', ` — ${m.detail}`));
     list.append(li);
   }
   box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), list);
@@ -188,7 +188,7 @@ function changesText() {
   if (currentRun !== savedRun) out.push(`실행 폴더: ${currentRun ? currentRun.split('/').pop() : '(없음)'} (코디네이터 터미널이 이 폴더로 다시 뜹니다)`);
   if ($('pf-repo').value.trim() !== savedRepo) out.push(`지정 저장소: ${$('pf-repo').value.trim() || '(비움)'}`);
   for (const [name, i] of keyInputs) if (i.value !== '') out.push(`API 키: ${name}`);
-  if (geminiChoice() !== savedGemini) out.push(`Gemini 워커(${currentRun.split('/').pop()}): ${geminiChoice() === 'agy' ? 'Antigravity CLI (agy) 구독 한도' : 'Pi + API 키'}`);
+  if (geminiChoice() !== savedGemini) out.push(`Antigravity 워커(${currentRun.split('/').pop()}): ${geminiChoice() === 'agy' ? 'agy 구독 한도' : 'Pi + Gemini API 키'}`);
   return out.length ? out.join('\n') : '바뀐 값이 없습니다.';
 }
 async function save() {

@@ -15,6 +15,8 @@ import { loadOperatorConfig } from './operator/config.mjs';
 import { findJevKey, KEY_NAME } from './operator/jev.mjs';
 import { readSecret } from './operator/env-file.mjs';
 import { agyRefusal, agyUsage } from './operator/agy-check.mjs';
+// 화면과 보고에 보이는 모델 이름. 설정·기록의 값(gemini)은 그대로 두고 보일 때만 바꾼다.
+const shown = (model) => (model === 'gemini' ? 'Antigravity' : model);
 
 export const MIN_NODE_MAJOR = 22;
 // 결정 9-3(바뀜, 2026-11-19): 리뷰어가 Jev(ADR 0008)라 워커와 다른 리뷰어는 저절로 지켜진다. 워커 모델은 1곳이면 된다(대체 표를 쓰려면 2곳 이상이 낫다).
@@ -159,7 +161,7 @@ export function runPreflight(opts = {}, deps = {}) {
     if (base.ok && cli === 'agy' && r.command?.[0] === 'agy') {
       const no = (deps.agyRefusal ?? agyRefusal)(runDir, env);
       const usage = no ? null : (deps.agyUsage ?? agyUsage)(env);
-      models.push({ model, cli, ok: usage !== null, detail: no ?? (usage === null ? `${base.detail}, 로그인 확인 안 됨(agy usage가 Gemini 한도를 내지 않음). agy를 한 번 열어 로그인하세요` : `${base.detail}, 확인한 버전, Gemini 남은 한도 ${usage}`) });
+      models.push({ model, cli, ok: usage !== null, detail: no ?? (usage === null ? `${base.detail}, 로그인 확인 안 됨(agy usage가 한도를 내지 않음). agy를 한 번 열어 로그인하세요` : `${base.detail}, 확인한 버전, 남은 한도 ${usage}`) });
       continue;
     }
     models.push({ model, cli, ...base });
@@ -167,8 +169,8 @@ export function runPreflight(opts = {}, deps = {}) {
   const providers = models.filter((m) => m.ok).length;
   add({
     id: 'providers', label: `쓸 수 있는 워커 모델 ${MIN_PROVIDERS}곳 이상`, ok: providers >= MIN_PROVIDERS,
-    detail: `${providers}곳: ${models.filter((m) => m.ok).map((m) => m.model).join(', ') || '없음'}`,
-    fix: `워커를 띄울 모델이 ${MIN_PROVIDERS}곳 이상 필요합니다. ${models.filter((m) => !m.ok).map((m) => `${m.model}(${m.cli ?? '?'})`).join(', ')} 중 하나 이상을 설치·로그인하세요`,
+    detail: `${providers}곳: ${models.filter((m) => m.ok).map((m) => shown(m.model)).join(', ') || '없음'}`,
+    fix: `워커를 띄울 모델이 ${MIN_PROVIDERS}곳 이상 필요합니다. ${models.filter((m) => !m.ok).map((m) => `${shown(m.model)}(${m.cli ?? '?'})`).join(', ')} 중 하나 이상을 설치·로그인하세요`,
   });
 
   return { ok: checks.every((c) => c.ok || !c.required), checks, models, providers };
@@ -181,7 +183,7 @@ export function formatReport(res) {
     if (!c.ok && c.fix) out.push(`      할 일: ${c.fix}`);
   }
   out.push('', '모델(워커·리뷰어):');
-  for (const m of res.models) out.push(`  ${m.ok ? '있음' : '없음'}  ${m.model} (${m.cli ?? '?'})  — ${m.detail}`);
+  for (const m of res.models) out.push(`  ${m.ok ? '있음' : '없음'}  ${shown(m.model)} (${m.cli ?? '?'})  — ${m.detail}`);
   out.push('', res.ok ? '사전 점검 통과' : '사전 점검 실패: 위의 "할 일"을 마친 뒤 다시 돌리세요');
   return out.join('\n');
 }

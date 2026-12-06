@@ -41,6 +41,7 @@ test('#21: 모두 갖추면 통과하고, 모델 3곳을 센다', () => {
   assert.equal(res.providers, 3);
   assert.deepEqual(res.models.map((m) => [m.model, m.ok]), [['claude', true], ['gemini', true], ['muse', true]]);
   assert.equal(byId(res, 'repo'), undefined, '--repo 없으면 저장소 검사를 하지 않는다');
+  assert.match(formatReport(res), /Antigravity \(pi\)|Antigravity \(agy\)/, '화면에는 gemini 대신 Antigravity로 보인다');
 });
 
 test(`#21: 쓸 수 있는 워커 모델이 ${MIN_PROVIDERS}곳 미만이면 실패하고 무엇을 설치할지 알린다(결정 9-3, 바뀜: 1곳)`, () => {
@@ -53,7 +54,7 @@ test(`#21: 쓸 수 있는 워커 모델이 ${MIN_PROVIDERS}곳 미만이면 실�
   const p = byId(res, 'providers');
   assert.equal(p.ok, false);
   assert.match(p.detail, /^0곳: 없음$/);
-  assert.match(p.fix, /gemini\(agy\)/);
+  assert.match(p.fix, /Antigravity\(agy\)/);
   assert.match(p.fix, /muse\(pi\)/);
   assert.match(formatReport(res), /사전 점검 실패/);
 });
