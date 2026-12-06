@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-06 (Windows)
+
+릴리스 노트: [docs/releases/v0.3.5.md](docs/releases/v0.3.5.md).
+
 ### 더함 (하네스·앱)
 
 - gemini 워커를 Antigravity CLI(`agy`, 구독 한도)로 띄우도록 실행 폴더마다 고를 수 있습니다(ADR 0014). 기본은 그대로 Pi와 API 키입니다. 앱의 설정 → 계정에서 켜고 [agy 확인하기]로 확인한 버전만 씁니다. 사전 점검과 관제탑 한도 창이 `agy`의 상태와 남은 한도를 보입니다.
