@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-06 (Windows)
+ 노트: [docs/releases/v0.3.11.md](docs/releases/v0.3.11.md).
+
+### 바뀜 (앱)
+
+- 왼쪽 위의 [처음 화면] 단추를 없앴습니다.
+
 ## [0.3.10] - 2026-12-06 (Windows)
 
 릴리스 노트: [docs/releases/v0.3.10.md](docs/releases/v0.3.10.md).
