@@ -5,14 +5,16 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launcher } from './model-exec.mjs';
+import { workerEnv } from './worker-env.mjs';
 
 export const VERIFIED_FILE = 'agy-verified.json';
 
 // cwd를 임시 폴더로 둔다: 버전을 묻는 실행이 작업 중인 폴더를 건드리지 않게.
+// 환경 변수는 워커와 같은 허용 목록만 넘긴다(키·토큰이 agy에 보이지 않게).
 function run(args, env, extraEnv) {
   const l = launcher('agy', env);
   if (!l) return null;
-  const r = spawnSync(l.bin, [...l.args, ...args], { encoding: 'utf8', timeout: 30_000, windowsHide: true, cwd: tmpdir(), env: { ...process.env, ...env, ...extraEnv } });
+  const r = spawnSync(l.bin, [...l.args, ...args], { encoding: 'utf8', timeout: 30_000, windowsHide: true, cwd: tmpdir(), env: { ...workerEnv({ ...process.env, ...env }), ...extraEnv } });
   return r.error || r.status !== 0 ? null : r.stdout;
 }
 
