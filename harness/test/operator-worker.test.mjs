@@ -1010,3 +1010,40 @@ test('결정 8-44: 사용자 결정이 없으면 워커 입력에 그 절이 없
   assert.equal((await exec(s, ARGS)).code, 0);
   assert.doesNotMatch(s.attempts()[0].input, /^## 소유자 결정$/m);
 });
+
+// ---------- 동시 실행 한도(worker-slots.mjs): 한도에 닿으면 실패하지 않고 기다린다 ----------
+test('동시 실행 한도: 한도(1)에 닿으면 대기를 알리고, 자리가 나면 끝까지 진행하며 표를 놓는다', T, async () => {
+  const s = setup();
+  writeFileSync(`${s.run}/worker-limit.json`, JSON.stringify({ maxWorkers: 1 }));
+  const slots = `${s.run}/worker-slots`;
+  mkdirSync(slots, { recursive: true });
+  const other = `${slots}/000000000000001-${String(process.pid).padStart(8, '0')}-other0.json`;
+  writeFileSync(other, JSON.stringify({ pid: process.pid }));
+  let done = null;
+  const p = exec(s, ARGS, { slots: { pollMs: 20, sampleMs: 50 } }).then((r) => { done = r; });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(done, null, '이미 한 워커가 한도를 채우고 있어 기다린다');
+  assert.equal(s.attempts().length, 0, '기다리는 동안 러너를 띄우지 않는다');
+  rmSync(other);
+  await p;
+  assert.equal(done.code, 0);
+  assert.equal(done.err.filter((l) => /^대기: /.test(l)).length, 1, '대기는 한 번만 알린다');
+  assert.equal(s.attempts().length, 1);
+  assert.deepEqual(readdirSync(slots), [], '끝나면 표가 남지 않는다');
+});
+
+test('동시 실행 한도: 기다리는 중에 중단 표시가 서면 러너를 띄우지 않고 종료 코드 3', T, async () => {
+  const s = setup();
+  writeFileSync(`${s.run}/worker-limit.json`, JSON.stringify({ maxWorkers: 1 }));
+  const slots = `${s.run}/worker-slots`;
+  mkdirSync(slots, { recursive: true });
+  writeFileSync(`${slots}/000000000000001-${String(process.pid).padStart(8, '0')}-other0.json`, JSON.stringify({ pid: process.pid }));
+  let done = null;
+  const p = exec(s, ARGS, { slots: { pollMs: 20 } }).then((r) => { done = r; });
+  await new Promise((r) => setTimeout(r, 150));
+  writeFileSync(`${s.run}/handoffs/h1/stopped.json`, JSON.stringify({ at: new Date().toISOString() }));
+  await p;
+  assert.equal(done.code, 3);
+  assert.equal(s.attempts().length, 0);
+  assert.equal(readdirSync(slots).length, 1, '내 표는 놓고 남의 표만 남는다');
+});

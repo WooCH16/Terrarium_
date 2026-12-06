@@ -22,6 +22,7 @@ import { launcher, createObserver, modelMatches } from './model-exec.mjs';
 import { buildAgyHome, AGY_DIRS } from './agy-home.mjs';
 import { agyRefusal, VERIFIED_FILE } from './agy-check.mjs';
 import { workerEnv } from './worker-env.mjs';
+import { acquireSlot, createSampler, currentLimit, recordSample, claimCount } from './worker-slots.mjs';
 import { readSecret } from './env-file.mjs';
 import { OWNER_DECISION_HEAD, RESULT_FIELDS } from './protocol.mjs';
 
@@ -407,6 +408,10 @@ export async function main(argv, env = process.env, deps = {}) {
   const git = deps.git ?? ((cwd, args, genv) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: genv ?? process.env }));
   let undo = null; // 이번 호출이 만든 워크트리·브랜치를 지우는 함수(실패 때 쓴다)
   let agyHome = null; // agy 워커의 가짜 홈(끝나면 지운다)
+  let slot = null; // 동시 실행 한도의 자리(worker-slots.mjs). 끝나면 놓고, 돌던 동안의 자원 사용을 학습 기록에 남긴다
+  let sampler = null;
+  let slotRun = null;
+  let samplerTimer = null;
   try {
     const { handoff, issue, model: requested, base: baseArg, answer: resume } = parseArgs(argv);
     let base = baseArg;
@@ -419,6 +424,20 @@ export async function main(argv, env = process.env, deps = {}) {
     if (!existsSync(`${run}/handoffs/${handoff}`)) return fail(`하달 ${handoff} 폴더가 없습니다.`);
     const stopped = 3;
     if (isStopped(run, handoff)) return stopped;
+
+    // 동시 실행 한도: 자동(기본)이거나 사용자가 정한 값. 한도에 닿으면 실패하지 않고 자리가 날 때까지 기다린다. deps.slots: null이면 쓰지 않음(시험), 객체면 덮어쓰기.
+    if (deps.slots !== null) {
+      slot = await acquireSlot({
+        run, isStopped: () => isStopped(run, handoff), limit: (running) => currentLimit(run, running),
+        onWait: ({ ahead, limit }) => writeErr(`대기: 워커 한도(${limit}개)에 닿아 자리가 날 때까지 기다립니다(앞 ${ahead}개).`),
+        ...(deps.slots ?? {}),
+      });
+      if (!slot) return stopped;
+      slotRun = run;
+      sampler = createSampler({ runningAtStart: slot.running, runningNow: () => claimCount(run) });
+      samplerTimer = setInterval(() => { try { sampler.tick(); } catch { /* 잴 수 없으면 학습만 건너뛴다 */ } }, deps.slots?.sampleMs ?? 5000);
+      samplerTimer.unref?.();
+    }
 
     const memo = fwd(config.targetProject);
     const names = handoffNames(handoff, issue, run);
@@ -741,6 +760,9 @@ export async function main(argv, env = process.env, deps = {}) {
     if (e instanceof ConfigError) return fail(`설정 오류: ${e.message}`);
     return fail(e?.message ?? String(e));
   } finally {
+    if (samplerTimer) clearInterval(samplerTimer);
+    if (sampler) { try { const s = sampler.stop(); if (s) recordSample(slotRun, s); } catch { /* 학습 기록 실패는 결과를 바꾸지 않는다 */ } }
+    if (slot) slot.release();
     // 가짜 홈에는 agy의 대화 기록과 질문 상태만 있다. 남기지 않는다.
     if (agyHome) { try { rmSync(agyHome, { recursive: true, force: true, maxRetries: 3 }); } catch { /* 잠긴 파일은 다음 실행이 덮어쓴다 */ } }
   }

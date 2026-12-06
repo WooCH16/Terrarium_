@@ -48,6 +48,9 @@ contextBridge.exposeInMainWorld('terrarium', {
     onStatus: (fn) => listen('update:status', fn),
   },
   appVersion: () => ipcRenderer.invoke('app:version'),
+  // 동시 워커 수(실행 폴더마다): 상태 읽기, 자동 또는 1~6 저장
+  workerLimit: (run) => ipcRenderer.invoke('workers:limit', { run }),
+  setWorkerLimit: (run, value) => ipcRenderer.invoke('workers:limit:set', { run, value }),
   usage: { get: () => ipcRenderer.invoke('usage:get'), limits: () => ipcRenderer.invoke('limits:get') },
   account: { get: () => ipcRenderer.invoke('account:get') },
   folders: {
