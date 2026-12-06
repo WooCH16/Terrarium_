@@ -681,7 +681,7 @@ async function smoke(dir) {
     await click(usageBtn.x, usageBtn.y);
     await wait(600);
     const lim = await js(`(() => { const d = document.querySelector('[role="dialog"][aria-label="한도"]'); return d ? { text: d.innerText, bars: d.querySelectorAll('[style*="background: #2a2926"]').length } : null; })()`);
-    check('사용량 단추를 누르면 계정별 한도 창(Claude·GitHub·Pi·Gemini·Jev)이 열리고, 못 읽은 계정은 막대 없이 이유만', Boolean(lim) && ['Claude', 'GitHub', 'Pi · Anthropic', 'Pi · Meta', 'Gemini', 'Jev(TypeSafe)'].every((n) => lim.text.includes(n)) && lim.bars === 0 && /첫 답/.test(lim.text), lim);
+    check('사용량 단추를 누르면 계정별 한도 창(Claude·GitHub·Pi·Antigravity·Jev)이 열리고, 못 읽은 계정은 막대 없이 이유만', Boolean(lim) && ['Claude', 'GitHub', 'Pi · Anthropic', 'Pi · Meta', 'Antigravity', 'Jev(TypeSafe)'].every((n) => lim.text.includes(n)) && lim.bars === 0 && /첫 답/.test(lim.text), lim);
     await shot('02b-limits');
     // 간략 탭이 기본: 계정마다 한 줄. 상세 탭이나 줄을 펼치면 이유·안내가 보인다. 위쪽 단추는 아이콘+% 한 줄 요약이다.
     const pressJs = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); return Boolean(e); })()`);
@@ -853,7 +853,7 @@ async function smoke(dir) {
     await wait(900); // 다시 열면 값을 새로 읽는다
     const gm = () => sjs("({ off: document.getElementById('gm-box').disabled, cli: document.querySelector('[name=gm-cli]:checked').value, state: document.getElementById('gm-state').textContent, verify: document.getElementById('gm-verify').disabled, scope: document.getElementById('gm-scope').textContent })");
     const first = await until(async () => { const x = await gm(); return x.state.startsWith('상태: 꺼짐') ? x : null; }, 15000);
-    check('설정 화면의 Gemini 워커: 기본은 Pi, 고른 실행 폴더에만 적용', first && !first.off && !first.verify && first.cli === 'pi' && first.scope.includes('smoke-run'), first ?? await gm());
+    check('설정 화면의 Antigravity 워커: 기본은 Pi, 고른 실행 폴더에만 적용', first && !first.off && !first.verify && first.cli === 'pi' && first.scope.includes('smoke-run'), first ?? await gm());
     await sjs("document.querySelector('[name=gm-cli][value=agy]').click(); document.getElementById('save').click()");
     await wait(300);
     const detail = await sjs("document.getElementById('confirm-detail').textContent");
@@ -874,8 +874,8 @@ async function smoke(dir) {
     check('[agy 확인하기]는 확인 명령을 돌려 결과를 화면에 보이고 단추를 다시 켠다', Boolean(verified), verified ?? await sjs("document.getElementById('gm-result').textContent"));
     closeSettings();
     const limits = await js('window.terrarium.usage.limits()');
-    const g = limits.find((r) => r.name === 'Gemini');
-    check('한도 창의 Gemini 줄이 agy 남은 한도를 쓴 양으로 보인다', g?.role === 'gemini 워커 (agy)' && JSON.stringify(g.meters.map((m) => m.pct)) === '[0,6]', g);
+    const g = limits.find((r) => r.name === 'Antigravity');
+    check('한도 창의 Antigravity 줄이 agy 남은 한도를 쓴 양으로 보인다', g?.role === 'Gemini 모델 (agy)' && JSON.stringify(g.meters.map((m) => m.pct)) === '[0,6]', g);
     const usage2 = await rectOf('button[aria-label="사용량·한도"]');
     await click(usage2.x, usage2.y);
     await wait(900);

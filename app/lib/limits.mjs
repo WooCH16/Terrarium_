@@ -2,8 +2,8 @@
 // - Claude(코디네이터): statusline의 5시간·주간 한도와 컨텍스트(구독 계정에서, 첫 답 뒤에만 옴)
 // - GitHub: `gh api rate_limit`의 REST API 남은 횟수
 // - Pi(anthropic, meta): `pi auth check --json`의 연결 상태. Pi는 한도를 알려 주지 않는다
-// - Gemini·Jev 키: 보관 여부. 두 API 모두 남은 한도를 묻는 길이 없다(Jev는 429로만 알림)
-// - 실행 폴더가 agy면 Gemini 줄은 `agy usage`의 남은 비율(모델 호출 없음). 막대는 Claude처럼 쓴 양이다.
+// - Antigravity(gemini 워커)의 Pi용 Gemini API 키·Jev 키: 보관 여부. 두 API 모두 남은 한도를 묻는 길이 없다(Jev는 429로만 알림)
+// - 실행 폴더가 agy면 Antigravity 줄은 `agy usage`의 남은 비율(모델 호출 없음). 막대는 Claude처럼 쓴 양이다.
 // 값은 모두 읽기만 한 것이다. 키 값은 다루지 않는다(있음/없음만).
 //
 // 줄마다 한 줄 요약(위쪽 단추, 간략 탭)용 값이 붙는다: icon(아이콘 이름), chip(위쪽 한 줄에 넣을지),
@@ -53,7 +53,7 @@ function agyRow(rows, now) {
     return [meter(label, Math.max(0, Math.min(100, 100 - r.remaining)), future ? `resets ${when(at / 1000)}` : '', color, future ? at : null, now)];
   });
   const state = meters.length ? '연결됨' : '모름';
-  return summarize({ name: 'Gemini', role: 'gemini 워커 (agy)', state, meters, note: meters.length ? '' : 'agy 한도를 읽지 못했습니다. agy를 한 번 열어 로그인하세요' }, { icon: 'gemini', chip: true, brief: quiet(state) });
+  return summarize({ name: 'Antigravity', role: 'Gemini 모델 (agy)', state, meters, note: meters.length ? '' : 'agy 한도를 읽지 못했습니다. agy를 한 번 열어 로그인하세요' }, { icon: 'gemini', chip: true, brief: quiet(state) });
 }
 
 export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy = null, now = Date.now() } = {}) {
@@ -87,7 +87,7 @@ export function buildLimits({ status = null, gh = null, pi = {}, keys = {}, agy 
   if (agy) rows.push(agyRow(agy.rows, now));
   else {
     const state = keys.GEMINI_API_KEY ? '키 있음' : '키 없음';
-    rows.push(summarize({ name: 'Gemini', role: 'gemini 워커', state, meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' }, { icon: 'gemini', brief: quiet(state) }));
+    rows.push(summarize({ name: 'Antigravity', role: 'Gemini API 키 (Pi)', state, meters: [], note: keys.GEMINI_API_KEY ? NO_LIMIT : '설정 → 계정에서 키를 넣습니다' }, { icon: 'gemini', brief: quiet(state) }));
   }
   const jev = keys.TYPESAFE_API_KEY ? '키 있음' : '키 없음';
   rows.push(summarize({ name: 'Jev(TypeSafe)', role: '리뷰어·라우팅', state: jev, meters: [], note: keys.TYPESAFE_API_KEY ? `${NO_LIMIT}(넘으면 429로 알림)` : '설정 → 계정에서 키를 넣습니다' }, { icon: 'jev', brief: quiet(jev) }));

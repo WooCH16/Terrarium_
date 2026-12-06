@@ -51,7 +51,7 @@ class Component extends DCLogic {
     // 워커 모델은 하네스가 정한다(Jev 라우팅). 화면은 보여 주기만 한다.
     this.models = [
       { k: 'claude', name: 'Claude', bg: '#c4623f' },
-      { k: 'gemini', name: 'Gemini', bg: '#1d63d8' },
+      { k: 'gemini', name: 'Antigravity', bg: '#1d63d8' },
       { k: 'muse', name: 'Muse', bg: '#a8346f' },
       { k: 'codex', name: 'Codex', bg: '#3b3fd8' }
     ];
