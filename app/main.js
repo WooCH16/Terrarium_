@@ -641,10 +641,6 @@ async function smoke(dir) {
     await wait(150);
     d = await debug();
     check('코디네이터 창을 머리줄로 끌어 옮긴다', d.win.dx - before.dx > 30 && !d.dragging, d.win);
-    const home = await rectOf('nav button[title^="화면 위치"]');
-    await click(home.x, home.y);
-    d = await debug();
-    check('[처음 화면]이 창 위치를 되돌린다', d.win.dx === 0 && d.win.dy === 0, d.win);
     // 휠로 축소해도 터미널은 1배(글자 선명, 마우스 선택 위치 맞음)
     const canvasPt = { x: 40, y: 200 };
     wc.sendInputEvent({ type: 'mouseWheel', x: canvasPt.x, y: canvasPt.y, deltaX: 0, deltaY: -240, canScroll: true });

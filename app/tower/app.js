@@ -245,12 +245,6 @@ class Component extends DCLogic {
     // 설정 화면(계정 키·사전 점검, 실행 폴더 설치, 진행 기록)은 본창 위에 겹쳐 뜬다.
     const settings = (tab) => () => { this.setState({ pop: null }); this.backend.terminal.openSettings(tab); };
     this.openSettings = settings('accounts');
-    this.goHome = () => {
-      this.camTarget = null;
-      this.cam = { x: 0, y: 0, z: 1 };
-      this.setState({ dx: 0, dy: 0, w: WIN_W, h: WIN_H, pop: null });
-      if (this.defs.length) this.fitTree();
-    };
     this.rs = { n: begin('n'), s: begin('s'), e: begin('e'), w: begin('w'), ne: begin('ne'), nw: begin('nw'), se: begin('se'), sw: begin('sw') };
     this.dragMove = (e) => {
       const d = this.drag; if (!d) return;
@@ -914,7 +908,7 @@ class Component extends DCLogic {
         return { chips, empty: chips.length === 0, emptyText: '읽을 수 있는 한도 없음', title: chips.map((c) => c.title).join(' / ') || '사용량' };
       })(),
       usageNote: this.usage.note || '',
-      openSettings: this.openSettings, goHome: this.goHome,
+      openSettings: this.openSettings,
       upd: (() => {
         const u = s.upd || { state: 'idle' };
         const v = u.version ? '(' + u.version + ')' : '';
