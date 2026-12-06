@@ -683,6 +683,20 @@ async function smoke(dir) {
     const lim = await js(`(() => { const d = document.querySelector('[role="dialog"][aria-label="한도"]'); return d ? { text: d.innerText, bars: d.querySelectorAll('[style*="background: #2a2926"]').length } : null; })()`);
     check('사용량 단추를 누르면 계정별 한도 창(Claude·GitHub·Pi·Gemini·Jev)이 열리고, 못 읽은 계정은 막대 없이 이유만', Boolean(lim) && ['Claude', 'GitHub', 'Pi · Anthropic', 'Pi · Meta', 'Gemini', 'Jev(TypeSafe)'].every((n) => lim.text.includes(n)) && lim.bars === 0 && /첫 답/.test(lim.text), lim);
     await shot('02b-limits');
+    // 간략 탭이 기본: 계정마다 한 줄. 상세 탭이나 줄을 펼치면 이유·안내가 보인다. 위쪽 단추는 아이콘+% 한 줄 요약이다.
+    const pressJs = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (e) e.click(); return Boolean(e); })()`);
+    const dlgText = () => js(`(document.querySelector('[role="dialog"][aria-label="한도"]') || { innerText: '' }).innerText`);
+    const briefOnly = !/첫 답을 하면/.test(lim?.text ?? '');
+    await pressJs('button[role="tab"][aria-label="상세"]');
+    await wait(250);
+    const detailText = await dlgText();
+    await pressJs('button[role="tab"][aria-label="간략"]');
+    await pressJs('button[aria-label="Claude 자세히"]');
+    await wait(250);
+    const openedText = await dlgText();
+    await pressJs('button[aria-label="Claude 자세히"]');
+    const pillText = await js(`document.querySelector('button[aria-label="사용량·한도"]').parentElement.innerText`);
+    check('한도 창은 간략 탭이 기본이고, 상세 탭이나 줄 펼치기로 계정별 이유가 보인다. 위쪽 단추는 한 줄 요약', briefOnly && /첫 답을 하면/.test(detailText) && /첫 답을 하면/.test(openedText) && /사용/.test(pillText ?? ''), { briefOnly, detail: detailText?.slice(0, 80), opened: openedText?.slice(0, 80), pill: pillText });
     await click(usageBtn.x, usageBtn.y);
     await wait(200);
     // 터미널 링크(OSC 8): 누르면 영어 confirm 창 없이 기본 브라우저로 넘긴다(http만이 아닌 로컬 개발 서버도).
