@@ -214,7 +214,7 @@
   - 명령은 `node --test`, `npm test`, `npm run test`, git 일부만 된다(`profiles.mjs`의 `workerBash`). Node가 아닌 프로젝트의 시험(예: `pytest`)은 돌리지 못한다.
   - `ask_operator` 도구와 "실행 전 허용 묻기"가 없다. 작업 폴더의 `package.json`에 의존성을 더하는 쓰기는 묻지 않고 통과한다. 질문 파일(`.harness/worker-question.md`)로 멈추는 방식은 코드에 있다.
 - **원인:** 기본 워커를 Pi로 바꾼 뒤(ADR 0009) 새 기능은 Pi 쪽에 더해졌다.
-- **해결방안:** 첫째는 고쳤다(`stream-json`, 줄 단위 관찰기). 둘째·셋째를 넓히는 것은 권한을 푸는 일이라 소유자에게 묻는다(답 없음, **남음**).
+- **해결방안:** 첫째는 고쳤다(`stream-json`, 줄 단위 관찰기). 둘째·셋째를 넓히는 것은 권한을 푸는 일이라 소유자에게 묻는다. 2026-12-08에 파이썬 시험 두 명령만 허용했다(결정 8-60, 아래 덧붙임). 나머지는 **남음**.
 - **이유:** 처음에는 코드만 읽었다.
 - **확인:** 기본 설정의 워커 1번이 작은 Node 프로젝트에서 시험·커밋을 끝냈다(`harness/e2e/claude-worker.mjs`). 이어 붙인 셸 명령과 `git ls-files`는 거부됐고 워커가 돌아서 끝냈다. 파이썬 대상에서는 `python -m unittest`가 거부됐고 워커가 질문을 남기고 멈췄다(`결정필요`, 1번).
 - **덧붙임(2026-12-08, 둘째의 파이썬 부분 해결, 결정 8-60):** `python -m unittest`·`python -m pytest`를 허용했다. 같은 파이썬 대상의 워커 1번이 시험을 구현 전(실패)·후(4개 통과)로 돌리고 `완료`했다. `pytest`는 이 PC에 없어 훅 판정을 단위 시험으로만 봤다. 다른 언어와 셋째는 남음.
@@ -229,7 +229,7 @@
 - **문제 내용:** `node scripts/test.mjs --fast`를 PowerShell 탭에서 돌리자 `workflows.test.mjs`의 4개가 실패했다. 같은 커밋을 Git Bash에서 돌리면 실패가 없다.
 - **원인:** 시험이 `bash`를 이름으로 띄우고, PowerShell에서는 `C:\Windows\System32\bash.exe`(WSL)가 먼저 잡힌다.
 - **해결방안:** 정하지 않음. Windows에서는 Git Bash에서 돌린다.
-- **이유:** `Get-Command bash -All`의 첫 항목이 `system32`였다. WSL `bash`에서 왜 실패하는지(경로 모양 등)는 파고들지 않았다.
+- **이유:** PowerShell에서 그 파일만 돌려도 같은 4개가 실패했고, `Get-Command bash -All`의 첫 항목이 `system32`였다. WSL `bash`에서 왜 실패하는지(경로 모양 등)는 파고들지 않았다.
 
 ## 남은 일 (아직 해결하지 않음)
 
