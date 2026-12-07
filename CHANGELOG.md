@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-07 (Windows)
+ 노트: [docs/releases/v0.3.14.md](docs/releases/v0.3.14.md).
+
+### 바뀜 (앱)
+
+- 앱 아이콘을 새 아이콘(`app/assets/icon.ico`·`app/tower/icon.png`)으로 바꿨다. 창, 설치 파일, 설치된 exe에 적용된다.
+
 ## [0.3.13] - 2026-12-07 (Windows)
  노트: [docs/releases/v0.3.13.md](docs/releases/v0.3.13.md).
 

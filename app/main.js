@@ -92,7 +92,7 @@ function towerSize() {
 }
 function towerWindow({ show = true } = {}) {
   const w = new BrowserWindow({
-    ...towerSize(), center: true, show, title: 'Terrarium', backgroundColor: '#0e0d0b',
+    ...towerSize(), center: true, show, title: 'Terrarium', icon: join(here, 'tower', 'icon.png'), backgroundColor: '#0e0d0b',
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#0e0d0b', symbolColor: '#a8a59c', height: TITLE_H },
     webPreferences: { ...webPreferences(), backgroundThrottling: false },
   });
