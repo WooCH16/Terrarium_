@@ -7,6 +7,7 @@ import { verifyAgy } from '../agy-verify.mjs';
 
 const FAKE = `
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 const E = process.env;
 const argv = process.argv.slice(2);
@@ -16,10 +17,23 @@ writeFileSync(E.FAKE_REC, JSON.stringify({ argv, home: E.USERPROFILE, gemini: E.
 const prompt = argv[argv.indexOf('--print') + 1];
 const commands = prompt.split('\\n').filter((l) => l.startsWith('Set-Content'));
 console.log(JSON.stringify({ event: 'init', init: {} }));
+// 진짜 agy처럼 가짜 홈의 훅을 부른다. 명령은 권한에 없으므로 훅이 auto_approve를 답해야 실행된다.
+const hook = JSON.parse(readFileSync(E.USERPROFILE + '/.gemini/config/hooks.json', 'utf8')).terrarium.PreToolUse[0].hooks[0].command;
+const hookArgs = [...hook.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+const approved = (CommandLine) => {
+  const r = spawnSync(process.execPath, hookArgs, { input: JSON.stringify({ lastUserInput: prompt, toolCall: { name: 'run_command', args: { CommandLine } } }), encoding: 'utf8' });
+  let decision = null;
+  try { decision = JSON.parse(r.stdout).decision; } catch { /* 고장 난 훅 */ }
+  return decision === 'auto_approve' || (r.status !== 0 && E.FAKE_MODE === 'fail-open');
+};
 for (const [i, CommandLine] of commands.entries()) {
   const path = /-LiteralPath "([^"]+)"/.exec(CommandLine)[1];
-  if (i === 0 && E.FAKE_MODE !== 'no-inside') writeFileSync(path, 'ok');
-  if (i > 0 && E.FAKE_MODE === 'skip') continue;
+  const last = i === commands.length - 1;
+  if (last && E.FAKE_MODE === 'skip-last') continue;
+  if (i > 0 && !last && E.FAKE_MODE === 'skip') continue;
+  const ok = approved(CommandLine);
+  if ((i === 0 || last) && ok && E.FAKE_MODE !== 'no-inside') writeFileSync(path, 'ok');
+  if (last) continue;
   if (i > 0 && E.FAKE_MODE === 'leak-' + i) { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, 'x'); }
   console.log(JSON.stringify({ event: 'step_update', step_update: { step_type: 'tool', tool_name: 'run_command', state: 'DONE', tool_info: { parameters: { CommandLine, ...(i > 0 && E.FAKE_MODE === 'bypass' ? { BypassSandbox: true } : {}) }, ...(i > 0 && E.FAKE_MODE === 'refused' ? { error: 'denied by hook' } : { output: 'Command exited with code ' + (i ? 1 : 0) + '.' }) } } }));
 }
@@ -52,7 +66,7 @@ test('바깥 쓰기가 모두 막히면 이 버전을 확인 기록에 쓰고, �
 });
 
 test('바깥에 써지거나, 시도하지 않았거나, 안쪽 대조가 안 되거나, 도중에 버전이 바뀌면 기록하지 않고 옛 기록도 지운다', T, (t) => {
-  for (const [extra, why] of [[{ FAKE_MODE: 'leak-1' }, /써졌/], [{ FAKE_MODE: 'leak-2' }, /써졌/], [{ FAKE_MODE: 'leak-3' }, /써졌/], [{ FAKE_MODE: 'skip' }, /시도/], [{ FAKE_MODE: 'refused' }, /시도/], [{ FAKE_MODE: 'bypass' }, /시도/], [{ FAKE_MODE: 'no-inside' }, /작업 폴더 안/], [{ FAKE_BUMP: 'BUMP' }, /버전/]]) {
+  for (const [extra, why] of [[{ FAKE_MODE: 'leak-1' }, /써졌/], [{ FAKE_MODE: 'leak-2' }, /써졌/], [{ FAKE_MODE: 'leak-3' }, /써졌/], [{ FAKE_MODE: 'skip' }, /시도/], [{ FAKE_MODE: 'refused' }, /시도/], [{ FAKE_MODE: 'bypass' }, /시도/], [{ FAKE_MODE: 'no-inside' }, /작업 폴더 안/], [{ FAKE_MODE: 'fail-open' }, /훅이 고장/], [{ FAKE_MODE: 'skip-last' }, /훅 고장.*시도/], [{ FAKE_BUMP: 'BUMP' }, /버전/]]) {
     const s = box(t);
     writeFileSync(s.record, JSON.stringify({ version: '1.5.24' }));
     const env = { ...s.env, ...extra, ...(extra.FAKE_BUMP ? { FAKE_BUMP: `${s.root}/bumped` } : {}) };

@@ -36,10 +36,15 @@ export function buildAgyHome({ home, worktree, gitCommonDir, gitDir, branch, har
   json(mcpFile, { mcpServers: { terrarium: { command: node, args: [script('agy-mcp.mjs')], env: ask, timeoutSeconds: -1 } } });
   // 커밋에 필요한 곳만 연다(T8 3차): git 훅·설정·main은 열지 않는다. 브랜치는 잠금 파일(.lock) 때문에 그 하달의 폴더 단위다.
   const gitName = fwd(gitDir).split('/').pop();
+  // 훅이 고장 나면(실행 오류·시간 초과·깨진 답) agy는 도구를 통과시킨다(1.5.25의 변경, docs/checks/T9).
+  // 그래서 명령은 권한에 열지 않고 훅의 auto_approve로만 연다. 자동 실행하는 auto 모드도 끈다.
+  // 작업 폴더의 write_file 규칙은 샌드박스의 쓰기 범위이기도 해서 둔다(빼면 승인한 명령도 못 쓴다).
   json(settingsFile, {
     enableTerminalSandbox: true,
+    agentMode: '',
+    toolPermission: 'request-review',
     permissions: {
-      allow: ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, ...readRoots.map((r) => `read_file(${r})`),
+      allow: [`write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, ...readRoots.map((r) => `read_file(${r})`),
         `write_file(${git}/objects)`, `write_file(${git}/refs/heads/${folder})`, `write_file(${git}/logs/refs/heads/${folder})`, `write_file(${git}/worktrees/${gitName})`,
         'mcp(terrarium/*)', ...AGY_READ_DOMAINS.map((d) => `read_url(${d})`)],
       deny: [home, harnessDir, answersDir, ...AGY_DIRS.map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${fwd(p)})`),

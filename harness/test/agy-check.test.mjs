@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { agyVersion, agyUsage } from '../operator/agy-check.mjs';
+import { agyVersion, agyUsage, verifiedVersion, writeVerified } from '../operator/agy-check.mjs';
 
 const FAKE = `
 import { writeFileSync, appendFileSync } from 'node:fs';
@@ -27,6 +27,15 @@ function box(t) {
   const seen = () => readFileSync(`${root}/rec.jsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   return { env, seen };
 }
+
+test('확인 항목이 바뀌기 전의 기록은 확인한 것으로 보지 않는다', (t) => {
+  const run = mkdtempSync(`${tmpdir()}/agy-record-`).replace(/\\/g, '/');
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  writeFileSync(`${run}/agy-verified.json`, JSON.stringify({ version: '1.5.25', at: '2026-12-05T00:00:00Z' }));
+  assert.equal(verifiedVersion(run), null);
+  writeVerified(run, '1.5.25', '2026-12-07T00:00:00Z');
+  assert.equal(verifiedVersion(run), '1.5.25');
+});
 
 test('버전을 읽는 agy는 키 환경 변수를 받지 않는다', (t) => {
   const s = box(t);

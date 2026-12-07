@@ -116,12 +116,13 @@ The default is Pi with `GEMINI_API_KEY`. If you want, each run folder can switch
 2. **Turn on and verify (app):** in Settings → 계정 (Accounts), under `Antigravity 워커` (Antigravity worker), choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` once (uses your subscription limits).
 3. **Turn on and verify (CLI):** put `{"runners":{"gemini":{"cli":"agy"}}}` in the run folder's `operator.local.json` (keep any existing values), run `node harness/agy-verify.mjs --run <run folder>`, then `node harness/preflight.mjs --run <run folder>`.
 
-When `agy` updates itself, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
+When `agy` updates itself, or an app update changes what the check looks at, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
 
 **Remaining limitations** (details in [ADR 0014](docs/adr/0014-gemini-worker-agy.md), Korean)
 
 - Protection relies on `agy`'s sandbox. Its documentation says it works only on Windows 11 24H2 or later (from the August 2026 update). We verified `agy` 1.5.24 on one PC only (on 1.5.25 we ran only the check command and one worker).
 - Unlike Pi workers, it reads the target repository's `AGENTS.md` and `GEMINI.md`.
+- `agy` 1.5.25 lets tools through when the safety hook itself fails. Commands now run only if the hook approves them, but in that case file writes inside the work folder, web search and subagents are still not blocked ([T9](docs/checks/T9-agy-hook-failure.md), Korean).
 - We have not checked what files the worker's shell can read, or whether network addresses that are not allowed are blocked. Do not use it on repositories you do not trust.
 - A worker can write to other issue branches of the same handoff, and anywhere under `%TEMP%`.
 - [agy 확인하기] (Verify agy) has not yet been tried with a real `agy` from the installed app.

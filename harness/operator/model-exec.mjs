@@ -148,6 +148,8 @@ function agyObserver() {
         // 흔적: agy가 돌려준 대화 ID와 agy 로그의 모델 줄. 둘 다 있어야 agy를 실제로 거친 것으로 본다.
         trace: logged && conv && ok ? `agy: conversation_id=${conv}, log model="${logged}"` : null,
         error: ok ? null : String(result?.error ?? result?.status ?? 'agy가 결과 줄 없이 끝났습니다.').slice(0, 300),
+        // 권한 자동 거부는 SUCCESS로 끝난다. 훅의 deny는 여기에 들지 않는다(docs/checks/T9).
+        denied: Array.isArray(result?.denied_actions) ? result.denied_actions.map((d) => String(d?.action ?? '?')) : [],
       };
     },
   };

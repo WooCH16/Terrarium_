@@ -64,7 +64,7 @@ const SANDBOX_BY_CLI = {
   agy: () => ['--sandbox'],
   pi: () => [],
 };
-const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 결정으로 보이는 명령은 묻기). 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
+const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
 const cliOf = (cfg, model) => cfg.runners[model]?.cli ?? (model === 'gemini' ? 'agy' : model === 'claude' ? 'claude' : null);
 
 // 설정 폴더(agy-home.mjs)에 무언가 들어 있거나 폴더가 아닌 것이 있으면 심긴 것이다. 빈 폴더는 이 실행기가 미리 만든 것이다. agy 워커에서만 본다.
@@ -717,6 +717,7 @@ export async function main(argv, env = process.env, deps = {}) {
         else if (q) reason = q.reason;
         else reason = checkResult({ worktree, issue, baseCommit, branchRef: `refs/heads/${names.issueBranch}`, git: (cwd, a) => git(cwd, a, { ...P.childEnv, GIT_NO_REPLACE_OBJECTS: '1' }) });
       }
+      if (reason !== null && o.denied?.length) reason = `${reason} agy가 권한이 없는 도구를 거부했습니다(${ONE_LINE(o.denied.join(', ')).slice(0, 80)}). 안전장치 훅이 답하지 못했을 수 있습니다.`;
       // 러너가 제공사 오류를 내고 끝났으면(예: Google 503을 다시 시도하다 포기, run-8) 그 오류를 이유에 붙인다.
       const providerError = reason !== null && !r.stalled && o.error ? ONE_LINE(o.error).slice(0, 160) : null;
       if (providerError) reason = `${reason} 제공사 오류: ${providerError}`;
