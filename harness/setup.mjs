@@ -17,7 +17,7 @@
 // 지정 저장소가 PRIVATE가 아니면(--no-clone, --refresh 제외) 아무것도 쓰지 않고 종료 코드 2로 끝난다.
 // --repo가 owner/name 형식이 아니거나, --refresh에서 기존 harness.json의 지정 저장소와 다르면 아무것도 쓰지 않고 종료 코드 1로 끝난다.
 // HARNESS_GH_BIN은 시험용이다(gh 대신 쓸 실행 파일 또는 .mjs 스크립트).
-import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
+import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync, cpSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
@@ -212,6 +212,16 @@ for (const role of ['coordinator', 'advisor']) {
     for (const rel of readdirSync(d, { recursive: true }).map((p) => p.replaceAll('\\', '/')).filter((p) => p.endsWith('.md')).sort()) roleFiles.set(`.claude/skills/${name}/${rel}`, fill(readFileSync(`${d}/${rel}`, 'utf8')));
   }
 }
+// 외부 스킬(harness/third-party/skills, 고지는 THIRD_PARTY_NOTICES.md): 코디네이터의 프로젝트 스킬로 설치한다.
+// 원본을 고치지 않으려고 자리표시자 치환·검사는 하지 않고, LICENSE를 포함한 모든 파일을 그대로 복사한다.
+const thirdPartyDir = `${harnessDir}/third-party/skills`;
+const thirdPartyFiles = new Map();
+if (existsSync(thirdPartyDir)) {
+  for (const name of readdirSync(thirdPartyDir).filter((n) => existsSync(`${thirdPartyDir}/${n}/SKILL.md`)).sort()) {
+    const d = `${thirdPartyDir}/${name}`;
+    for (const rel of readdirSync(d, { recursive: true }).map((p) => p.replaceAll('\\', '/')).filter((p) => statSync(`${d}/${p}`).isFile()).sort()) thirdPartyFiles.set(`.claude/skills/${name}/${rel}`, readFileSync(`${d}/${rel}`, 'utf8'));
+  }
+}
 roleFiles.set('.claude/settings.json', JSON.stringify({
   permissions: { allow: ['Bash', 'Write', 'Edit', 'Read', 'Glob', 'Grep', 'Agent', 'TodoWrite', 'Skill', 'CronCreate', 'CronList', 'CronDelete'] },
   hooks: {
@@ -233,6 +243,8 @@ roleFiles.set('harness.json', JSON.stringify(config, null, 2));
 for (const [name, text] of roleFiles) {
   if (PLACEHOLDER.test(text)) stop(`${name}에 채우지 못한 자리표시자가 남아 있어 아무것도 쓰지 않고 멈춘다: ${text.match(PLACEHOLDER)[0]}`);
 }
+
+for (const [name, text] of thirdPartyFiles) roleFiles.set(name, text);
 
 // 다시 쓰면 내용이 달라지는 파일(줄바꿈 차이는 같은 것으로 본다)
 const same = (name, text) => { try { return readFileSync(`${run}/${name}`, 'utf8').replace(/\r\n/g, '\n') === text.replace(/\r\n/g, '\n'); } catch { return false; } };
