@@ -193,8 +193,23 @@
 ### 31. 기본 Claude 워커가 Pi를 거쳐, 요금제 한도가 아닌 사용 크레딧에서 청구될 수 있음 (남음, 2026-12-07, 청구 내역 확인 전)
 - **문제 내용:** 기본 설정의 claude 워커는 `pi --model anthropic/…`이고, Pi의 Anthropic 로그인(OAuth)을 쓴다([ADR 0009](../adr/0009-workers-via-pi.md)). Pi는 이 방식이 요금제 한도가 아니라 추가 사용량에서 토큰당 청구된다고 경고한다.
 - **원인:** Anthropic 도움말은 다른 회사 도구에는 API 키를 권하고, 구독자의 사용을 허용하더라도 [사용 크레딧에서 차감할 권리를 둔다](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account). [다른 문서](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)의 2026-06-15 안내는 "지금은" 한도에서 차감한다고 해서, 실제 청구 방식은 문서만으로 정해지지 않는다.
-- **해결방안:** 정하지 않음(제안: claude 워커를 Claude Code CLI로 바꾼다. 같은 두 번째 문서가 `claude -p`는 요금제 한도라고 밝힌다).
+- **해결방안:** claude 워커를 Claude Code CLI로 바꾼다(소유자 결정 8-59, **구현 전**). 같은 두 번째 문서가 `claude -p`는 요금제 한도라고 밝힌다. 바꾸는 데 걸리는 것은 33.
 - **이유:** 설정, ADR, 도움말, Pi의 안내문을 읽었다. 계정의 청구 내역은 보지 않았다.
+
+### 32. 사용자의 플러그인과 훅이 하네스의 Claude 세션에 들어옴 (남음, 2026-12-07)
+- **문제 내용:** claude CLI 워커와 같은 깃발(`--setting-sources user`, `--strict-mcp-config`, `--no-session-persistence`)로 `claude -p`를 한 번 부르자, 사용자가 켜 둔 플러그인이 함께 불렸다: `SessionStart` 훅 7개 실행, 한 플러그인의 지시 약 3,600자 주입, 플러그인 13개, 스킬 159개, 도구 28개.
+- **원인:** 워커(`run-worker.mjs`)와 오퍼레이터(`launch.mjs`)가 사용자 설정을 읽는다. 대상 저장소의 설정은 믿지 않으려고 고른 값인데, 사용자 설정에는 플러그인과 훅이 들어 있다. 코디네이터는 `project,local`을 쓴다(`app/lib/terminal.mjs`).
+- **해결방안:** 정하지 않음. 막는 방법은 시험하지 않았다.
+- **이유:** 플러그인의 지시는 하네스의 역할 지침과 어긋날 수 있고, 같은 하네스가 PC마다 다르게 동작한다. 확인한 범위: 워커와 같은 깃발의 호출 1번(가드의 `--settings`는 빼고, 하네스를 거치지 않음). 오퍼레이터는 코드만 읽었다. 지금 기본 워커는 Pi라서 오퍼레이터가 먼저 해당된다.
+
+### 33. Claude Code 워커로 바꾸기 전에 걸리는 것 (남음, 2026-12-07, 코드 읽음)
+- **문제 내용:** claude CLI 워커 경로는 있지만 지금 Pi 워커와 같지 않다.
+  - 출력 형식이 `json`이라 끝에만 출력한다. `run-worker`는 15분 동안 출력이 없으면 죽이고 대체 모델로 넘긴다(`DEFAULT_STALL_MS`). `stream-json`으로 바꾸는 `asStreamJson`은 `agy`에만 쓰고, `claudeObserver`(`model-exec.mjs`)는 JSON 한 덩어리만 읽는다.
+  - 명령은 `node --test`, `npm test`, `npm run test`, git 일부만 된다(`profiles.mjs`의 `workerBash`). Node가 아닌 프로젝트의 시험(예: `pytest`)은 돌리지 못한다.
+  - `ask_operator` 도구와 "실행 전 허용 묻기"가 없다. 작업 폴더의 `package.json`에 의존성을 더하는 쓰기는 묻지 않고 통과한다. 질문 파일(`.harness/worker-question.md`)로 멈추는 방식은 코드에 있다.
+- **원인:** 기본 워커를 Pi로 바꾼 뒤(ADR 0009) 새 기능은 Pi 쪽에 더해졌다.
+- **해결방안:** 첫째는 전환 작업에서 고친다. 둘째·셋째를 넓히는 것은 권한을 푸는 일이라 소유자에게 묻는다(답 없음).
+- **이유:** 코드만 읽었다. 실제 워커를 claude CLI로 돌리지 않았다.
 
 ## 남은 일 (아직 해결하지 않음)
 
@@ -207,3 +222,5 @@
 | Claude 역할의 훅이 고장 나면 통과하는 설정(30, 시험 전) | 남음 |
 | Pi를 거치는 Claude 워커의 청구 방식(31) | 확인 전 |
 | `agy` 훅이 고장 나면 파일 쓰기·웹 검색·하위 에이전트는 실행됨(29). 명령 쪽 수정은 릴리스 전 | 남음 |
+| 사용자의 플러그인·훅이 하네스의 Claude 세션에 들어옴(32) | 남음 |
+| Claude Code 워커 전환(결정 8-59)과 그 경로의 제한(33) | 남음 |

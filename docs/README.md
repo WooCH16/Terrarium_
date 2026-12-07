@@ -15,7 +15,7 @@
 | [checks/owner-decisions.md](checks/owner-decisions.md) | 소유자 결정 목록(번호 8-x, 9-x). ADR과 함께 현재 기준 |
 | [checks/](checks/) | 구현 task의 확인 결과, 실제 실행 기록(`runs.md`), 시나리오 점검표(`T13-scenarios.md`), 앱 작업 기록(`app-screen-replace.md`), 거부 기록 정리(`denials.md`: 훅·개발 세션·`/goal`), 그 밖의 점검 기록(`T*`·`B1`·`failures.md`·`problem-log.md`) |
 | [releases/](releases/) | 버전별 릴리스 노트. 변경 요약은 루트의 [CHANGELOG](../CHANGELOG.md) |
-| [plan-ci-merge-queue.md](plan-ci-merge-queue.md), [plan-auto-repo.md](plan-auto-repo.md), [plan-worker-escalation.md](plan-worker-escalation.md), [plan-agy-worker.md](plan-agy-worker.md) | 계획 문서(맨 위에 승인·구현 상태가 있음) |
+| [plan-ci-merge-queue.md](plan-ci-merge-queue.md), [plan-auto-repo.md](plan-auto-repo.md), [plan-worker-escalation.md](plan-worker-escalation.md), [plan-agy-worker.md](plan-agy-worker.md), [plan-multi-model.md](plan-multi-model.md) | 계획 문서(맨 위에 승인·구현 상태가 있음) |
 | [pi-워커-리뷰어.md](pi-워커-리뷰어.md) | Pi 사용 결정의 근거와 시험 계획 |
 | [../harness/coordinator/AGENT.md](../harness/coordinator/AGENT.md) | 코디네이터 역할 지침 (실행 문서, `setup.mjs`가 실행 폴더의 `CLAUDE.md`로 복사) |
 | [../harness/README.md](../harness/README.md) | 하네스 사용 설명 |
