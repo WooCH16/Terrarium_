@@ -21,6 +21,15 @@ const shown = (model) => (model === 'gemini' ? 'Antigravity' : model);
 export const MIN_NODE_MAJOR = 22;
 // 결정 9-3(바뀜, 2026-11-19): 리뷰어가 Jev(ADR 0008)라 워커와 다른 리뷰어는 저절로 지켜진다. 워커 모델은 1곳이면 된다(대체 표를 쓰려면 2곳 이상이 낫다).
 export const MIN_PROVIDERS = 1;
+// 안전장치 훅의 onFailure: "block"을 아는 첫 Claude Code(문제 기록 30).
+export const MIN_CLAUDE_VERSION = '2.1.295';
+// 글에서 처음 보이는 x.y.z를 자리마다 숫자로 비교한다. 버전을 읽지 못하면 아니오.
+function versionAtLeast(text, min) {
+  const got = /(\d+)\.(\d+)\.(\d+)/.exec(String(text));
+  if (!got) return false;
+  const diff = min.split('.').map((n, i) => Number(got[i + 1]) - Number(n)).find((d) => d !== 0);
+  return diff === undefined || diff > 0;
+}
 
 const harnessDir = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 
@@ -117,7 +126,10 @@ export function runPreflight(opts = {}, deps = {}) {
   }
   const claude = find('claude');
   const claudeV = tryRun(claude, ['--version']);
-  add({ id: 'claude', label: 'Claude Code(claude), 코디네이터·오퍼레이터용', ok: claudeV.status === 0, detail: claudeV.status === 0 ? `${firstLine(claudeV.stdout)} (${claude.args[0] ?? claude.bin})` : (claudeV.error ?? firstLine(claudeV.stderr)), fix: 'Claude Code를 설치하고 claude 로 로그인하세요' });
+  const claudeRuns = claudeV.status === 0;
+  const claudeOk = claudeRuns && versionAtLeast(claudeV.stdout, MIN_CLAUDE_VERSION);
+  const claudeOld = claudeRuns && !claudeOk ? `${MIN_CLAUDE_VERSION} 이상이 필요합니다` : null;
+  add({ id: 'claude', label: `Claude Code(claude) ${MIN_CLAUDE_VERSION} 이상, 코디네이터·오퍼레이터·claude 워커용`, ok: claudeOk, detail: claudeRuns ? `${firstLine(claudeV.stdout)} (${claude.args[0] ?? claude.bin})${claudeOld ? `, ${claudeOld}` : ''}` : (claudeV.error ?? firstLine(claudeV.stderr)), fix: `Claude Code ${MIN_CLAUDE_VERSION} 이상을 설치(claude update)하고 claude 로 로그인하세요` });
 
   // 리뷰어·라우팅 모델 Jev(이슈 #44)의 키. 값은 보지 않고 있는지와 출처만 알린다.
   const jevKey = (deps.findJevKey ?? findJevKey)({ env, harnessDir });
@@ -137,7 +149,8 @@ export function runPreflight(opts = {}, deps = {}) {
     if (!seen.has(cli)) {
       const l = cli === 'claude' ? claude : find(cli);
       const v = cli === 'claude' ? claudeV : tryRun(l, ['--version']);
-      seen.set(cli, { ok: v.status === 0, detail: v.status === 0 ? firstLine(v.stdout) || '실행됨' : (v.error ?? (firstLine(v.stderr) || `종료 코드 ${v.status}`)) });
+      const old = cli === 'claude' ? claudeOld : null;
+      seen.set(cli, { ok: v.status === 0 && !old, detail: v.status === 0 ? [firstLine(v.stdout) || '실행됨', old].filter(Boolean).join(', ') : (v.error ?? (firstLine(v.stderr) || `종료 코드 ${v.status}`)) });
     }
     const base = seen.get(cli);
     // Pi는 모델마다 제공사 자격 증명이 따로다(이슈 #26: 세 모델 모두 Pi). 실행은 되어도 그 모델의 계정이 준비되지 않았으면 쓸 수 없다.
