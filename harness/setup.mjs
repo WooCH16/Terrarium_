@@ -227,7 +227,8 @@ roleFiles.set('.claude/settings.json', JSON.stringify({
   hooks: {
     PreToolUse: [{
       matcher: '*',
-      hooks: [{ type: 'command', command: `node "${harnessDir}/guard.mjs" --config "${run}/harness.json"` }],
+      // 가드가 시작하지 못하거나 시간을 넘겨도 도구가 통과하지 않게 한다(문제 기록 30).
+      hooks: [{ type: 'command', command: `node "${harnessDir}/guard.mjs" --config "${run}/harness.json"`, onFailure: 'block' }],
     }],
     // 컴팩션이 끝나면 압축 후 검증을 하라는 알림과 보존 노트 경로를 대화에 넣는다(소유자 결정 8-20, run-18).
     SessionStart: [{

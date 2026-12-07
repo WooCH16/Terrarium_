@@ -137,6 +137,8 @@ test('sessionSettings(work): 훅 명령, env, 슬래시 경로', () => {
   const s = sessionSettings({ mode: 'work', handoff: 'h1', run: 'C:\\x\\run', harnessDir: 'C:\\x\\harness' });
   const cmd = s.hooks.PreToolUse[0].hooks[0].command;
   assert.equal(s.hooks.PreToolUse[0].matcher, '*');
+  // 가드가 죽거나 시간을 넘겨도 도구가 통과하지 않는다(문제 기록 30).
+  assert.equal(s.hooks.PreToolUse[0].hooks[0].onFailure, 'block');
   assert.equal(cmd.split('--role operator-work').length, 2);
   assert.equal(cmd.split('--handoff h1').length, 2);
   assert.ok(!cmd.includes('--issue'));

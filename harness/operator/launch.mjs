@@ -101,7 +101,8 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
   if (baseHandoff) command += ` --base-handoff ${baseHandoff}`;
   const who = worker ? 'worker' : 'operator';
   return {
-    hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] },
+    // 가드가 시작하지 못하거나 시간을 넘기면 Claude Code의 기본값은 통과다. 막는다(문제 기록 30, 최소 버전은 preflight.mjs).
+    hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command, onFailure: 'block' }] }] },
     claudeMdExcludes: claudeMdExcludes(worker ? worktree : mode === 'advise' ? adviseCwd(run, handoff) : sessionCwd(run, handoff)),
     env: {
       HARNESS_REQUIRE_ROLE: '1',

@@ -361,6 +361,7 @@ test('sessionSettings(worker): worktree 필요, 절대 경로만, 위험한 문�
   const base = { mode: 'worker', handoff: 'h1', run: '/r', harnessDir: '/h', issue: 7 };
   const ok = sessionSettings({ ...base, worktree: '/r/worktrees/h1/issue-7' });
   assert.ok(ok.hooks.PreToolUse[0].hooks[0].command.includes('--role worker'));
+  assert.equal(ok.hooks.PreToolUse[0].hooks[0].onFailure, 'block');
   assert.equal(ok.env.HARNESS_REQUIRE_ROLE, '1');
   assert.throws(() => sessionSettings(base), /worktree|작업 폴더|워크트리/);
   assert.throws(() => sessionSettings({ ...base, worktree: 'rel/path' }), /절대/);
