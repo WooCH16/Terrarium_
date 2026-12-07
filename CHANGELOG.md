@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-07 (Windows)
+ 노트: [docs/releases/v0.3.13.md](docs/releases/v0.3.13.md).
+
 ### 바뀜 (하네스)
 
 - 외부 스킬 5개(systematic-debugging, test-driven-development, verification-before-completion, ponytail, task-observer)를 원본 그대로 원본 `LICENSE`와 함께 `harness/third-party/skills/`에 넣었다. `setup.mjs`가 코디네이터의 `.claude/skills/`에 설치한다(모델이 설명을 보고 쓸지 정하며, 규칙으로 강제하지 않는다). 워커·오퍼레이터에는 주지 않는다.
