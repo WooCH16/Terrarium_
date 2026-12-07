@@ -57,7 +57,7 @@ export const answerFile = (issuesClone, handoff, issue) => `${fwd(issuesClone)}/
 // 워크트리에서 커밋·병합되면 안 되는 이름(프로젝트 설정·지침 파일)과 워커 입출력 폴더.
 const EXCLUDE = ['.claude', 'CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.mcp.json', '.harness/'];
 // 실행 경로(ADR 0004): 모델 값마다 operator.config.json의 runners.<모델>.cli가 어느 CLI로 부를지 정한다(pi | agy | claude).
-// 기본 설정은 세 모델 모두 Pi다(ADR 0009, 이슈 #26). claude CLI(훅 있음)나 agy CLI(--sandbox)로 띄우는 경로도 설정으로 쓸 수 있다.
+// 기본 설정: claude는 Claude Code(훅 있음, ADR 0015), gemini·muse는 Pi(ADR 0009, 이슈 #26). agy CLI(--sandbox)나 Pi 경유 claude도 설정으로 쓸 수 있다.
 // 격리(쓰기 범위 제한)는 CLI마다 다르다. agy는 --sandbox와 워커별 가짜 홈의 안전장치(agy-home.mjs, T8), Pi는 없다(작업 폴더가 워크트리라는 것뿐).
 // ADR 0003이 이 저장소에 없어 워커 격리 규칙은 미확인이다. 여기 없는 CLI는 격리를 확인하지 못한 것이라 실행하지 않는다.
 const SANDBOX_BY_CLI = {
@@ -551,8 +551,11 @@ export async function main(argv, env = process.env, deps = {}) {
           bin = script ? process.execPath : configured;
           args = script ? [configured, ...args] : args;
         }
+        // 끝에만 출력하는 설정(옛 --output-format json)은 멈춤 판정에 죽는다. claude -p의 stream-json은 --verbose가 있어야 뜬다.
+        args = asStreamJson(args);
+        if (!args.includes('--verbose')) args.push('--verbose');
         // 워크트리의 프로젝트·로컬 설정은 믿지 않는다: 명시한 설정 파일과 사용자 설정만 쓴다.
-        args.push('--settings', settingsFile, '--setting-sources', 'user', '--allowedTools', TOOLS, '--strict-mcp-config', '--no-session-persistence');
+        args.push('--settings', settingsFile,'--setting-sources', 'user', '--allowedTools', TOOLS, '--strict-mcp-config', '--no-session-persistence');
         Object.assign(childEnv, settings.env);
       } else {
         args.push(...sandbox(worktree));

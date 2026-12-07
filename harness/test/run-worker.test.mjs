@@ -54,7 +54,8 @@ if (E.FAKE_KIND === 'pi') {
   if (li > -1) writeFileSync(argv[li + 1], 'I1 printmode.go:208] Print mode: starting (promptLength=9, model="' + model + '", conversationID="")\\n');
   console.log([{ event: 'init', conversation_id: 'conv-9', init: { model } }, { event: 'step_update', step_update: { step_type: 'agent_response' } }, { event: 'result', result: { conversation_id: 'conv-9', status: 'SUCCESS', response: 'done' } }].map((o) => JSON.stringify(o)).join('\\n'));
 } else if (E.FAKE_KIND === 'claude') {
-  console.log(JSON.stringify({ result: 'done', is_error: false, modelUsage: model ? { [model]: {} } : {} }));
+  // 실제 stream-json의 줄 모양(helpers/claude-stream.jsonl)을 따른다.
+  console.log([{ type: 'system', subtype: 'init', ...(model ? { model } : {}) }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } }, { type: 'result', subtype: 'success', result: 'done', is_error: false, modelUsage: model ? { [model]: {} } : {} }].map((o) => JSON.stringify(o)).join('\\n'));
 }
 `;
 
@@ -98,7 +99,7 @@ const K = {
 
 test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 띄운다', T, async () => {
   const expected = {
-    claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5'] },
+    claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5', '--output-format', 'stream-json', '--verbose'] },
     gemini: { cli: 'agy', via: 'direct', temporary: undefined, modelId: 'gemini-4-hydrogen-medium', actual: 'gemini-4-hydrogen-medium', argHas: ['--model', 'gemini-4-hydrogen-medium', '--sandbox'] },
     muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3-contributor', actual: 'meta/muse-spark-1.3-contributor', argHas: ['--model', 'meta/muse-spark-1.3-contributor', '--mode', 'json'] },
   };
@@ -106,7 +107,7 @@ test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 
     const s = setup();
     const r = await s.exec(model, { env: K[model] });
     const e = expected[model];
-    assert.equal(r.code, 0, `${model}: ${r.err.join()}`);
+    assert.equal(r.code, 0, `${model}: ${r.err.join()} ${JSON.stringify(r.rec?.failures)}`);
     assert.equal(r.rec.status, '완료');
     assert.equal(r.rec.requestedModel, model);
     assert.equal(r.rec.model, model);

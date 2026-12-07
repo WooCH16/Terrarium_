@@ -86,29 +86,43 @@ function piObserver() {
   };
 }
 
-function jsonObserver(read) {
+// claude: stream-json을 줄 단위로 읽는다. init 줄에 모델, 마지막 result 줄에 결과가 있다. 훅 출력 줄에는 아무 글이나 담기므로 줄마다 JSON으로 풀어 type 칸으로 가른다.
+// 옛 --output-format json(한 덩어리, type 칸이 없을 수 있음)은 결과 줄 하나로 본다.
+function claudeObserver() {
   let buf = '';
+  let initModel = null;
+  let result = null;
+  const line = (l) => {
+    let ev;
+    try { ev = JSON.parse(l); } catch { return; }
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.type === 'system' && ev.subtype === 'init') { if (typeof ev.model === 'string' && ev.model) initModel = ev.model; }
+    else if (ev.type === 'result' || (ev.type === undefined && ('result' in ev || 'modelUsage' in ev))) result = ev;
+  };
   return {
-    write(chunk) { if (buf.length < MAX_OUT) buf += chunk; },
-    finish(extra = {}) {
-      let o;
-      try { o = JSON.parse(buf); } catch { return { text: '', model: null, trace: null, error: '출력이 JSON이 아닙니다.' }; }
-      return read(o, extra);
+    write(chunk) {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      if (buf.length > MAX_OUT) buf = '';
+    },
+    finish() {
+      if (buf) line(buf);
+      buf = '';
+      const keys = result?.modelUsage && typeof result.modelUsage === 'object' ? Object.keys(result.modelUsage) : [];
+      const used = keys.length ? keys.join(',') : null;
+      const failed = result && (result.is_error || String(result.subtype ?? '').startsWith('error'));
+      let error = null;
+      if (!result) error = 'claude가 결과 줄 없이 끝났습니다.';
+      else if (failed) error = String(result.result || result.errors?.join('; ') || result.subtype || 'claude 오류').slice(0, 300);
+      return {
+        text: typeof result?.result === 'string' ? result.result : '',
+        model: used ?? initModel,
+        trace: used ? `claude: modelUsage=${used}` : initModel ? `claude: init.model=${initModel}` : null,
+        error,
+      };
     },
   };
-}
-
-function claudeObserver() {
-  return jsonObserver((o) => {
-    const keys = o?.modelUsage && typeof o.modelUsage === 'object' ? Object.keys(o.modelUsage) : [];
-    const model = keys.length ? keys.join(',') : null;
-    return {
-      text: typeof o?.result === 'string' ? o.result : '',
-      model,
-      trace: model ? `claude: modelUsage=${model}` : null,
-      error: o?.is_error ? String(o.result ?? 'claude 오류').slice(0, 300) : null,
-    };
-  });
 }
 
 // agy: stream-json을 줄 단위로 읽는다(긴 작업의 중간 출력이 있어야 멈춤 판정에 걸리지 않는다). init 줄에 모델, 마지막 result 줄에 결과가 있다.
