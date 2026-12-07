@@ -150,7 +150,7 @@ node scripts/check.js          # CI 검사
 
 ## 라이선스
 
-[MIT](LICENSE).
+[MIT](LICENSE). 하네스에는 각자의 라이선스(MIT, CC-BY-4.0)를 따르는 외부 에이전트 스킬 몇 개도 들어 있습니다. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 보세요.
 
 ## 문서
 

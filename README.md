@@ -150,7 +150,7 @@ node scripts/check.js          # CI checks
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). The harness also bundles a few third-party agent skills under their own licenses (MIT, CC-BY-4.0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Documentation
 
