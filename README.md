@@ -1,5 +1,7 @@
 https://github.com/user-attachments/assets/51b5a980-d97b-46d3-b984-6d4dc0a4acc1
 
+<p align="center"><img src="app/tower/icon.png" width="160" alt="Terrarium icon"></p>
+
 # Terrarium
 
 [한국어](README.ko.md)
