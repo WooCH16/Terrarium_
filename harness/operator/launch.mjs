@@ -109,6 +109,9 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
       // 세션 cwd는 실행 폴더 밖이라 스크립트(run-worker, merge-adapter-* 등)가 실행 폴더를 이 값으로만 찾는다.
       ...(worker ? {} : { HARNESS_RUN_DIR: fwd(run) }),
       CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '1',
+      // 워커만(결정 8-61): 사용자 설정의 advisorModel이 들어와 다른 모델을 부르지 않게 한다(서버 쪽 도구라 훅이 못 막는다).
+      // pyc를 쓰지 않는 것은 파이썬 시험의 __pycache__가 git add -A로 커밋되지 않게 한다.
+      ...(worker ? { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1', PYTHONDONTWRITEBYTECODE: '1' } : {}),
       GIT_AUTHOR_NAME: `terrarium-${who}`,
       GIT_AUTHOR_EMAIL: `${who}@localhost`,
       GIT_COMMITTER_NAME: `terrarium-${who}`,

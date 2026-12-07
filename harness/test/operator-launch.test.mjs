@@ -157,6 +157,18 @@ test('sessionSettings(research): --issue가 한 번 들어간다', () => {
   assert.ok(cmd.includes('--role operator-research --handoff h3 --issue 9'));
 });
 
+test('sessionSettings: 워커만 어드바이저 도구를 끄고 pyc를 쓰지 않는다(결정 8-61)', () => {
+  const w = sessionSettings({ mode: 'worker', handoff: 'h1', run: '/r', harnessDir: '/h', issue: 7, worktree: '/r/wt' });
+  assert.equal(w.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL, '1');
+  // 파이썬 시험이 만드는 __pycache__가 git add -A로 커밋되지 않게 한다.
+  assert.equal(w.env.PYTHONDONTWRITEBYTECODE, '1');
+  for (const [mode, issue] of [['work'], ['research', 9], ['reflect']]) {
+    const s = sessionSettings({ mode, handoff: 'h1', run: '/r', harnessDir: '/h', issue });
+    assert.ok(!('CLAUDE_CODE_DISABLE_ADVISOR_TOOL' in s.env), mode);
+    assert.ok(!('PYTHONDONTWRITEBYTECODE' in s.env), mode);
+  }
+});
+
 test('sessionSettings는 잘못된 모드·하달을 한국어 사유로 거부한다', () => {
   assert.throws(() => sessionSettings({ mode: 'x', handoff: 'h1', run: '/r', harnessDir: '/h' }), /모드/);
   assert.throws(() => sessionSettings({ mode: 'work', handoff: 'h0', run: '/r', harnessDir: '/h' }), /하달/);
