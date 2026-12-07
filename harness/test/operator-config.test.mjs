@@ -108,12 +108,13 @@ test('ci.cacheKey, ci.excludeTests가 문자열 배열이 아니면 ConfigError'
 
 test('runners의 선택 키(cli, via, modelId, temporary)를 검사한다', () => {
   const c = loadOperatorConfig(defaultFile);
-  // 이슈 #26(소유자 결정): 세 모델 모두 Pi로 띄운다. 임시 표시(F5·F6)는 없앴다.
-  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => [c.runners[m].cli, c.runners[m].via, c.runners[m].temporary ?? null]), [['pi', 'pi', null], ['pi', 'pi', null], ['pi', 'pi', null]]);
-  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => c.runners[m].modelId), ['anthropic/claude-sonnet-5-5', 'google/gemini-4-hydrogen:medium', 'meta/muse-spark-1.3-contributor']);
+  // 결정 8-59: claude는 Claude Code로 직접 띄운다. gemini·muse는 이슈 #26의 Pi 그대로. 임시 표시(F5·F6)는 없앴다.
+  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => [c.runners[m].cli, c.runners[m].via, c.runners[m].temporary ?? null]), [['claude', 'direct', null], ['pi', 'pi', null], ['pi', 'pi', null]]);
+  assert.deepEqual(c.runners.claude.command, ['claude', '-p', '--model', 'claude-sonnet-5-5', '--output-format', 'stream-json', '--verbose']);
+  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => c.runners[m].modelId), ['claude-sonnet-5-5', 'google/gemini-4-hydrogen:medium', 'meta/muse-spark-1.3-contributor']);
   assert.deepEqual(c.runners.gemini.secretEnv, ['GEMINI_API_KEY']);
   // 소유자 결정 8-16: claude는 난이도별로 haiku(쉬움)·sonnet(어려움). 난이도를 모르면 기본 modelId(sonnet).
-  assert.deepEqual(c.runners.claude.tiers, { 쉬움: 'anthropic/claude-haiku-5-5', 어려움: 'anthropic/claude-sonnet-5-5' });
+  assert.deepEqual(c.runners.claude.tiers, { 쉬움: 'claude-haiku-5-5', 어려움: 'claude-sonnet-5-5' });
   assert.deepEqual(Object.keys(c.jev.routing.difficulty), ['쉬움', '어려움']);
   rejects((x) => { x.runners.claude.tiers = { 보통: 'a' }; });
   rejects((x) => { x.runners.claude.tiers = {}; });
