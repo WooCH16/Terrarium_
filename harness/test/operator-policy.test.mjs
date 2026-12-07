@@ -495,6 +495,44 @@ test('worker bash: node/npm forms', () => {
   for (const c of [`node --test ${memo}/a.test.mjs`, 'node --test ../issue-8/a.test.mjs', 'node --test ..', `node --test ${run}/x`]) wDeny(wbash(c), /워크트리 안 경로/, c);
 });
 
+// 파이썬 시험 두 모듈만 연다(결정 8-60).
+test('worker bash: python test modules allowed', () => {
+  for (const c of ['python -m unittest', 'python -m unittest -v', 'python -m unittest discover', 'python -m unittest discover -s tests',
+    'python -m unittest discover -s tests -t . -v', 'python -m unittest discover tests -q -f -b', 'python -m unittest tests.test_add', 'python -m unittest tests/test_add.py',
+    'python -m pytest', 'python -m pytest -q', 'python -m pytest -v -vv -x -s --tb=short', 'python -m pytest tests', `python -m pytest ${wt7}/tests/test_add.py`,
+    'python -m pytest tests/test_add.py::test_add', 'python -m pytest tests/test_add.py::TestAdd::test_zero']) {
+    assert.equal(wbash(c).allow, true, c + ' ' + wbash(c).reason);
+  }
+});
+
+test('worker bash: other python forms denied', () => {
+  for (const c of ['python', 'python -m', 'python -m pip install x', 'python -m http.server', 'python -m unittest.mock', 'python -m pytest_x', 'python -mpytest',
+    'python -I -m pytest', 'python -m PYTEST', 'python3 -m pytest', 'py -m pytest', 'pytest', 'Python -m pytest']) {
+    wDeny(wbash(c), /워커는 정해진/, c);
+  }
+});
+
+test('worker bash: python options outside the table are denied', () => {
+  // --basetemp는 폴더를 지우고, --pastebin은 출력을 밖으로 보내고, @파일은 인자를 파일에서 읽는다.
+  for (const opt of ['--basetemp=x', '--basetemp x', '--pastebin=all', '-p x', '-pfoo', '-c x.ini', '--rootdir=..', '-o a=b', '--junitxml=x', '--log-file=x',
+    '--confcutdir=..', '--pyargs x', '-k x', '--tb=x', '--tb', '@args.txt', '--', '-', '-qx', '""']) {
+    wDeny(wbash(`python -m pytest ${opt}`), /python은 정해진 모양/, opt);
+  }
+  for (const rest of ['-s tests', '-t .', '-p x', '-k a', '-x', '@args.txt', 'discover -p "t*.py"', 'discover -s', 'discover -s -v', 'discover -s @a', 'discover --top-level-directory=..',
+    'discover -s.', '-v discover -s tests']) {
+    wDeny(wbash(`python -m unittest ${rest}`), /python은 정해진 모양/, rest);
+  }
+});
+
+test('worker bash: python paths stay inside the worktree', () => {
+  for (const c of ['python -m pytest ..', `python -m pytest ${memo}/tests`, 'python -m pytest ../issue-8', `python -m pytest ${memo}/a.py::test_a`, 'python -m pytest ::x',
+    'python -m pytest C:../x', 'python -m pytest ~/x', "python -m pytest 'tests/*.py'", 'python -m unittest discover -s ..', `python -m unittest discover -t ${run}`,
+    'python -m unittest discover ../issue-8', 'python -m unittest ../issue-8/x.py', `python -m unittest ${memo}/x.py`]) {
+    wDeny(wbash(c), /워크트리 안 경로/, c);
+  }
+  for (const command of ['python -m pytest', 'python -m unittest']) wDeny(wdec(wop('Bash', { command }, { cwd: memo })), /안에서만 실행한다/, command);
+});
+
 test('worker bash: chaining, substitution, redirects denied', () => {
   for (const c of ['git status; rm x', 'git status && git push', 'git status | cat', 'git status > x', 'npm test || x', 'git status `x`', 'git status $(x)',
     'node --test & x', 'git status\nrm x', 'git commit -m "a$(x)"', 'git commit -m a\\ b']) {
