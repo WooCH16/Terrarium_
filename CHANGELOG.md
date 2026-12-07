@@ -6,7 +6,8 @@
 
 ### 바뀜 (하네스)
 
-- claude 워커를 Pi가 아니라 **Claude Code**(`claude -p`)로 띄운다([ADR 0015](docs/adr/0015-claude-worker-claude-code.md)). 하네스 훅이 걸리는 대신 명령이 `node --test`, `npm test`, `npm run test`, git 일부로 좁아진다. **Node가 아닌 프로젝트의 시험은 claude 워커가 돌리지 못하고**, `ask_operator`와 실행 전 허용 묻기가 없다. claude 워커에는 Pi의 Anthropic 로그인이 더는 필요 없다.
+- claude 워커를 Pi가 아니라 **Claude Code**(`claude -p`)로 띄운다([ADR 0015](docs/adr/0015-claude-worker-claude-code.md)). 하네스 훅이 걸리는 대신 명령이 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부로 좁아진다. **Node·파이썬이 아닌 프로젝트의 시험은 claude 워커가 돌리지 못하고**, `ask_operator`와 실행 전 허용 묻기가 없다. claude 워커에는 Pi의 Anthropic 로그인이 더는 필요 없다.
+- 워커 세션에서 Claude Code의 어드바이저 도구를 끈다. 사용자 설정의 `advisorModel`이 워커에 들어와 다른 모델을 부르던 것을 막는다. 오퍼레이터와 코디네이터는 그대로다.
 - 사전 점검이 Claude Code **2.1.295 이상**을 요구한다. 옛 버전이면 `claude update`로 올린다.
 
 ### 바뀜 (앱)

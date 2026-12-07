@@ -63,7 +63,7 @@
 1. 출력을 `stream-json`으로 바꾸고 `claudeObserver`가 줄 단위로 읽게 한다(문제 기록 33). `agy` 쪽의 `asStreamJson`(`run-worker.mjs`)이 참고가 된다.
 2. 기본 설정의 claude 러너를 `cli: "claude"`, `via: "direct"`로 바꾸고 모델 ID에서 `anthropic/`을 뺀다(난이도 칸 포함).
 3. 훅에 `"onFailure": "block"`을 넣고(`operator/launch.mjs`, `setup.mjs`) 사전 점검에 Claude Code 최소 버전 2.1.295를 넣는다(문제 기록 30). `onFailure` 없는 대조 실행을 먼저 해서 고장 난 훅이 통과하는 것을 본다.
-4. 실제 워커를 한 번 끝까지 돌린다. 평범한 이슈가 허용 명령 때문에 끝나지 않으면 멈추고 소유자에게 묻는다. 허용 범위는 이 작업에서 넓히지 않는다.
+4. 실제 워커를 한 번 끝까지 돌린다. 평범한 이슈가 허용 명령 때문에 끝나지 않으면 멈추고 소유자에게 묻는다. 허용 범위는 이 작업에서 넓히지 않는다. (실제로 멈춰서 물었고, 2026-12-08에 파이썬 시험 두 명령을 허용했다: 결정 8-60. 워커의 어드바이저 도구는 껐다: 8-61.)
 5. 시험, 앱의 Pi 로그인 안내, README, 새 ADR(0009의 claude 부분 대체), CHANGELOG.
 
 **확인한 출력 모양** (Claude Code 2.1.337, `claude -p --output-format stream-json --verbose`, 실제 호출 1번): `system`(`hook_started`·`hook_response`) → `system`/`init`(`model`, `apiKeySource`) → `assistant` → `rate_limit_event` → `result`(`result`, `is_error`, `modelUsage`, `permission_denials`). `--verbose` 없이는 모델을 부르기 전에 오류로 끝난다. API 키 없이 계정 로그인으로 돌았다(`apiKeySource: none`).

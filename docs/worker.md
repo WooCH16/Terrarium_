@@ -23,7 +23,7 @@
 - **명령:** `node run-worker.mjs --handoff h<N> --issue <n> --model <claude|gemini|muse> [--base main | --answer yes] [--detach yes]`
 - **동시 실행 자리(0.3.8):** 시작할 때 동시 워커 수 한도 안에서 자리를 받는다. 한도(자동 또는 사용자 값 1~6)에 닿으면 실패하지 않고 먼저 온 순서로 자리가 날 때까지 기다리며(멈춤 요청이 오면 끝낸다), 기다린 시간은 시도 시간 한도에 세지 않는다. 끝나면 자리를 놓고 워커 1개당 메모리·CPU를 `worker-resources.json`에 학습한다. 파일은 모두 실행 폴더의 `worker-limit.json`, `worker-resources.json`, `worker-slots/`이고 코드는 `operator/worker-slots.mjs`다.
 - **워크트리:** 스크립트가 이슈 브랜치 `h<N>/issue-<n>`의 워크트리를 `worktrees/h<N>/issue-<n>`에 만든다.
-- **모델(ADR 0009, 0015):** claude는 Claude Code(`claude -p`)로 띄운다. `claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `claude-haiku-5-5`(결정 8-16). 하네스 훅이 걸려 명령은 `node --test`, `npm test`, `npm run test`, git 일부만 되고, 사용자의 플러그인·훅이 함께 불린다(문제 기록 32). gemini(`google/gemini-4-hydrogen:medium`)와 muse(`meta/muse-spark-1.3-contributor`)는 Pi로 띄운다. 실행 폴더 설정으로 gemini를 `agy`(Antigravity CLI)로 띄울 수 있다(ADR 0014). 그때의 격리·안전장치·남는 위험은 ADR 0014를 본다(아래 Pi 설명은 해당하지 않는다).
+- **모델(ADR 0009, 0015):** claude는 Claude Code(`claude -p`)로 띄운다. `claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `claude-haiku-5-5`(결정 8-16). 하네스 훅이 걸려 명령은 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부만 되고(결정 8-60), 사용자의 플러그인·훅이 함께 불린다(문제 기록 32). Claude Code의 어드바이저 도구는 끈다(결정 8-61). gemini(`google/gemini-4-hydrogen:medium`)와 muse(`meta/muse-spark-1.3-contributor`)는 Pi로 띄운다. 실행 폴더 설정으로 gemini를 `agy`(Antigravity CLI)로 띄울 수 있다(ADR 0014). 그때의 격리·안전장치·남는 위험은 ADR 0014를 본다(아래 Pi 설명은 해당하지 않는다).
 - **누가 모델을 정하나:** 라우팅(`route-issue.mjs`, Jev)이 이슈마다 워커 모델·유형·난이도를 정하고, 코디네이터가 이슈 본문에 옮긴다(ADR 0008).
 - **비밀값:** 러너마다 `runners.<모델>.secretEnv`에 이름만 적는다(gemini: `GEMINI_API_KEY`). 스크립트가 환경 변수 → 실행 폴더 `.env` → 하네스 저장소 `.env`에서 읽어 그 러너에만 넘긴다.
 
