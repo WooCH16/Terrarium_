@@ -153,7 +153,7 @@ export function runPreflight(opts = {}, deps = {}) {
       seen.set(cli, { ok: v.status === 0 && !old, detail: v.status === 0 ? [firstLine(v.stdout) || '실행됨', old].filter(Boolean).join(', ') : (v.error ?? (firstLine(v.stderr) || `종료 코드 ${v.status}`)) });
     }
     const base = seen.get(cli);
-    // Pi는 모델마다 제공사 자격 증명이 따로다(이슈 #26: 세 모델 모두 Pi). 실행은 되어도 그 모델의 계정이 준비되지 않았으면 쓸 수 없다.
+    // Pi는 모델마다 제공사 자격 증명이 따로다(이슈 #26). 실행은 되어도 그 모델의 계정이 준비되지 않았으면 쓸 수 없다.
     // 비밀값(runners.<m>.secretEnv, 예: GEMINI_API_KEY)은 환경 변수나 .env에서 읽어 확인 명령에만 넘긴다. 값은 결과에 넣지 않는다.
     const secrets = {};
     const missing = [];

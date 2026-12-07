@@ -13,7 +13,7 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 | 코디네이터 | 사용자와 대화하고, 요구를 정리하고, 작업을 이슈로 쪼개 하달하고, 결과를 대조해 보고합니다 | Claude Code 세션(실행 폴더의 `CLAUDE.md`) |
 | 어드바이저 | 대상 프로젝트를 읽고 작업 분해 제안문을 씁니다. 조언만 합니다 | 코디네이터의 하위 에이전트 |
 | 오퍼레이터 | 이슈를 받아 워커에게 맡기고, 결과를 합치고, 보고서를 씁니다 | 별도 Claude Code 세션 |
-| 워커 | 실제 작업을 합니다. 작업마다 워크트리 하나를 씁니다 | Pi(claude·gemini·muse). gemini는 [설정으로 `agy`](#3-선택-gemini-워커를-구독-한도로-agy)도 가능 |
+| 워커 | 실제 작업을 합니다. 작업마다 워크트리 하나를 씁니다 | claude는 Claude Code, gemini·muse는 Pi. gemini는 [설정으로 `agy`](#3-선택-gemini-워커를-구독-한도로-agy)도 가능 |
 | 리뷰어 | 제안문과 보고서를 허용/거부합니다. 이슈마다 워커 모델·유형·난이도도 고릅니다(라우팅) | Jev(TypeSafe System One API). 판단은 Jev, 결정은 스크립트 |
 
 결과는 오퍼레이터 보고서 → 리뷰어 허용/거부 → 코디네이터 완료 기준 대조 → 사용자 보고 순서로 올라옵니다. 사용자가 반영을 결정해야만 대상 프로젝트의 `main`이 바뀝니다. 대상 프로젝트에 GitHub 원격과 하네스 워크플로가 있으면 이슈 PR·하달 PR·CI·머지 트레인은 그 저장소의 GitHub Actions가 하고(하네스는 브랜치를 올리고 결과를 읽기만, 트레인은 승인 뒤에만), 원격이 없으면 지금처럼 로컬 흐름(`run-reflect`)으로 돕니다(결정 8-32, [docs/adr/workflow.md](docs/adr/workflow.md)). 자세한 정의는 [docs/00-definition.md](docs/00-definition.md)를 봅니다.
@@ -22,7 +22,7 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 
 - **프로토콜이 한국어입니다.** 역할 문서, 이슈 양식, 판정 댓글이 한국어이고 스크립트가 그 글자를 읽습니다(`harness/operator/protocol.mjs`).
 - **Windows에서 시험했습니다.** 다른 운영체제는 시험하지 않았습니다.
-- **필요한 계정:** GitHub(`gh` 로그인, 비공개 지정 저장소), Claude Code 로그인, 워커 모델 1곳 이상(Pi의 Anthropic 로그인이나 Gemini API 키 등), TypeSafe Jev 키(`TYPESAFE_API_KEY`).
+- **필요한 계정:** GitHub(`gh` 로그인, 비공개 지정 저장소), Claude Code 로그인, 워커 모델 1곳 이상(Claude Code 로그인만으로 claude 워커가 됩니다. Gemini API 키 등을 더하면 대체 모델이 생깁니다), TypeSafe Jev 키(`TYPESAFE_API_KEY`).
 - 받기 전에 [알려진 한계](docs/known-limitations.md)를 읽으세요. Pi 워커에는 OS 샌드박스가 없고, 같은 `gh` 계정으로 판정을 꾸밀 수 있습니다.
 
 ## 먼저 필요한 것: 비공개 지정 저장소
@@ -47,7 +47,7 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 | 진행 확인 | [설정]의 진행 탭(이슈·하달·판정, 읽기 전용) | GitHub 이슈와 실행 폴더의 기록 파일 |
 | 맞는 경우 | 터미널 없이 설치해서 쓸 때 | 하네스를 고치거나 시험할 때, 앱을 설치하지 않을 때 |
 
-두 버전 모두 Node 22 이상, git, [GitHub CLI](https://cli.github.com/)(`gh auth login`), [Claude Code](https://claude.com/claude-code)(로그인), Pi(`npm install -g @earendil-works/pi-coding-agent`, `pi auth login anthropic`, muse 워커는 `pi auth login meta`)가 있어야 합니다. 지정 저장소는 비공개여야 합니다.
+두 버전 모두 Node 22 이상, git, [GitHub CLI](https://cli.github.com/)(`gh auth login`), [Claude Code](https://claude.com/claude-code) 2.1.295 이상(로그인)이 있어야 합니다. gemini나 muse 워커를 쓰려면 Pi(`npm install -g @earendil-works/pi-coding-agent`, muse 워커는 `pi auth login meta`)도 설치합니다. 지정 저장소는 비공개여야 합니다.
 
 같은 실행 폴더를 두 버전에서 번갈아 열 수 있습니다. 터미널에서 만든 실행 폴더는 관제탑 왼쪽 위 실행 폴더 단추의 **다른 폴더 열기…**(또는 설정 창 위쪽의 **열기…**)로 고르면 됩니다. 다만 한 실행 폴더에 코디네이터를 둘 띄우지는 마세요. 앱과 터미널에서 동시에 열면 하달이 겹칩니다.
 

@@ -284,7 +284,7 @@
 
 | 항목 | 시작값 |
 |---|---|
-| 허용 모델 목록과 모델별 실행 명령 | ~~`claude`(처음에는 이것만 `[보충]`), `codex`, `gemini`, `muse`~~ **`claude`, `gemini`, `muse`(대체됨 → ADR 0004 결정 A).** 모델별 실행 경로는 `runners`: 세 모델 모두 Pi(ADR 0009). 실행 폴더 설정으로 `gemini`만 `agy` 직접으로 바꿀 수 있다(ADR 0014) |
+| 허용 모델 목록과 모델별 실행 명령 | ~~`claude`(처음에는 이것만 `[보충]`), `codex`, `gemini`, `muse`~~ **`claude`, `gemini`, `muse`(대체됨 → ADR 0004 결정 A).** 모델별 실행 경로는 `runners`: claude는 Claude Code(ADR 0015), gemini·muse는 Pi(ADR 0009). 실행 폴더 설정으로 `gemini`만 `agy` 직접으로 바꿀 수 있다(ADR 0014) |
 | 모델 대체 표 | 허용 목록 안에서만. 순환형 `claude` → `gemini` → `muse` → `claude`(소유자 결정 5-3). `muse`는 `publicOnly`라 `공개 가능: 예`인 이슈만 대체로 들어간다(5.1절). 실행 폴더의 `operator.local.json`으로 끌 수 있다(ADR 0007) |
 | 워커 재시도 횟수 | 2 |
 | 거부 한도 | 이슈당 5 |

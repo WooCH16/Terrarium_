@@ -1,7 +1,7 @@
 // 워커·리뷰어 실행의 공통 모듈(ADR 0004). 모델 값(claude, gemini, muse)마다 "어떤 CLI로 어떻게 부르는가"를 한 곳에 둔다.
 // - 실행 경로는 operator.config.json의 runners.<모델>에 있다: command(기본 명령), cli(pi | agy | claude), via(pi | direct), modelId, temporary.
-//   기본 설정은 세 모델 모두 cli:"pi"다(ADR 0009, 이슈 #26). 이 파일의 관찰기(observer)는 cli별로 이미 있다.
-// - via:"direct"(claude·agy CLI를 직접 부름)는 설정으로 여전히 쓸 수 있다. claude CLI로 띄우면 하네스 훅이 걸린다.
+//   기본 설정: claude는 Claude Code(cli:"claude", via:"direct", ADR 0015), gemini·muse는 Pi(ADR 0009). 관찰기(observer)는 cli별로 있다.
+// - claude CLI로 띄우면 하네스 훅이 걸린다. agy 직접 호출과 Pi 경유 claude는 설정으로 쓸 수 있다.
 import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, resolve as resolvePath } from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';

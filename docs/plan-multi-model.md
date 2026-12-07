@@ -1,6 +1,6 @@
 # 계획: 모델 종류에 구애받지 않는 하네스
 
-**상태: 검토 중(2026-12-07).** 목표와 방향은 소유자가 말했고(결정 8-54 ~ 8-59), 전체 설계는 아직 승인받지 않았다. 구현한 것은 `agy` 워커의 구멍 하나를 막은 것뿐이다(`8db5e8e`, 릴리스 전). 작업 브랜치는 `WooCH16/multi-model`이다.
+**상태: 검토 중(2026-12-07).** 목표와 방향은 소유자가 말했고(결정 8-54 ~ 8-59), 전체 설계는 아직 승인받지 않았다. 구현한 것은 `agy` 워커의 구멍 하나(`8db5e8e`)와 claude 워커의 Claude Code 전환([ADR 0015](adr/0015-claude-worker-claude-code.md))이다. 둘 다 릴리스 전. 작업 브랜치는 `WooCH16/multi-model`이다.
 
 ## 목표 (소유자 말 그대로)
 
@@ -42,7 +42,7 @@
 
 | 모델 | 윗 역할의 실행 도구 | 상태 |
 |---|---|---|
-| Claude | Claude Code (claude 워커도) | 워커는 아직 Pi. 구현 전 |
+| Claude | Claude Code (claude 워커도) | 워커 전환함([ADR 0015](adr/0015-claude-worker-claude-code.md)), 릴리스 전 |
 | Gemini | `agy` | 훅 고장 때 파일 쓰기·웹 검색·하위 에이전트가 열려 있어 **윗 역할에 쓸 근거가 아직 없다**([T9](checks/T9-agy-hook-failure.md)) |
 | 그 밖 | Pi | 샌드박스가 없고, 처리기가 아무 답도 안 하면 통과한다. 윗 역할로 돌려 본 적 없음 |
 
@@ -58,7 +58,7 @@
 
 ## 다음 일
 
-### 가. Claude 워커를 Claude Code로 (결정 8-59, 시작 전)
+### 가. Claude 워커를 Claude Code로 (결정 8-59, 2026-12-07 구현, 릴리스 전)
 
 1. 출력을 `stream-json`으로 바꾸고 `claudeObserver`가 줄 단위로 읽게 한다(문제 기록 33). `agy` 쪽의 `asStreamJson`(`run-worker.mjs`)이 참고가 된다.
 2. 기본 설정의 claude 러너를 `cli: "claude"`, `via: "direct"`로 바꾸고 모델 ID에서 `anthropic/`을 뺀다(난이도 칸 포함).
@@ -66,7 +66,7 @@
 4. 실제 워커를 한 번 끝까지 돌린다. 평범한 이슈가 허용 명령 때문에 끝나지 않으면 멈추고 소유자에게 묻는다. 허용 범위는 이 작업에서 넓히지 않는다.
 5. 시험, 앱의 Pi 로그인 안내, README, 새 ADR(0009의 claude 부분 대체), CHANGELOG.
 
-**확인한 출력 모양** (Claude Code 2.1.337, `claude -p --output-format stream-json --verbose`, 실제 호출 1번): `system`(`hook_started`·`hook_response`) → `system`/`init`(`model`, `apiKeySource`) → `assistant` → `rate_limit_event` → `result`(`result`, `is_error`, `modelUsage`, `permission_denials`). `--verbose` 없이는 시험하지 않았다. API 키 없이 계정 로그인으로 돌았다(`apiKeySource: none`).
+**확인한 출력 모양** (Claude Code 2.1.337, `claude -p --output-format stream-json --verbose`, 실제 호출 1번): `system`(`hook_started`·`hook_response`) → `system`/`init`(`model`, `apiKeySource`) → `assistant` → `rate_limit_event` → `result`(`result`, `is_error`, `modelUsage`, `permission_denials`). `--verbose` 없이는 모델을 부르기 전에 오류로 끝난다. API 키 없이 계정 로그인으로 돌았다(`apiKeySource: none`).
 
 ### 나. 남은 구멍 (제안, 시험 안 함)
 

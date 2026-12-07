@@ -13,7 +13,7 @@ Terrarium is a personal harness that splits work across layered Claude Code agen
 | Coordinator | Talks with you, clarifies the request, splits work into GitHub issues, hands them off, checks results against the completion criteria, and reports back | A Claude Code session (the run folder's `CLAUDE.md`) |
 | Advisor | Reads the target project and writes a proposal for how to split the work. Advises only | A subagent of the coordinator |
 | Operator | Takes issues, hands them to workers, merges results, writes the result report | A separate Claude Code session |
-| Worker | Does the actual change, one git worktree per task | Pi (claude, gemini, or muse models). Gemini can [optionally use `agy`](#3-optional-run-the-gemini-worker-on-your-subscription-agy) |
+| Worker | Does the actual change, one git worktree per task | Claude Code for claude; Pi for gemini and muse. Gemini can [optionally use `agy`](#3-optional-run-the-gemini-worker-on-your-subscription-agy) |
 | Reviewer | Allows or rejects proposals and result reports. Also routes each issue to a worker model, type, and difficulty | Jev (TypeSafe System One API). Jev judges; the scripts decide |
 
 Results flow upward: operator report → reviewer verdict → coordinator check against the criteria → report to you. The target project's `main` changes only after you decide to apply the results. If the target project has a GitHub remote and the harness workflows, its GitHub Actions run the issue PRs, handoff PRs, CI, and the merge train (the harness only pushes branches and reads the results, and starts the train only after you approve); without a remote the harness keeps the local flow (`run-reflect`) (decision 8-32, [docs/adr/workflow.md](docs/adr/workflow.md), Korean). See [docs/00-definition.md](docs/00-definition.md) (Korean) for the full definition.
@@ -22,7 +22,7 @@ Results flow upward: operator report → reviewer verdict → coordinator check 
 
 - **The protocol is Korean.** Role documents, issue templates, and verdict comments are in Korean, and the scripts parse that text (`harness/operator/protocol.mjs`). The coordinator answers in Korean.
 - **Tested on Windows only.** Other operating systems are untested.
-- **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (for example Pi's Anthropic login or a Gemini API key), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
+- **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (your Claude Code login already gives you the claude worker; add a Gemini API key or similar to have a fallback model), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
 - Read the [known limitations](docs/known-limitations.md) (Korean) first. Pi workers have no OS sandbox, and anyone using the same `gh` account can forge a verdict.
 
 ## What you need first: a private designated repository
@@ -47,7 +47,7 @@ There are two ways to use the harness. Either way, the coordinator is the same i
 | Checking progress | The Progress tab in [설정] (issues, handoffs, verdicts; read-only) | GitHub issues and the record files in the run folder |
 | Good for | Installing and using it without a terminal | Changing or testing the harness, or not installing the app |
 
-Both need Node 22 or later, git, [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code) (logged in), and Pi (`npm install -g @earendil-works/pi-coding-agent`, then `pi auth login anthropic`, and `pi auth login meta` for the muse worker). The designated repository must be private.
+Both need Node 22 or later, git, [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code) 2.1.295 or later (logged in). For the gemini or muse workers, also install Pi (`npm install -g @earendil-works/pi-coding-agent`, and `pi auth login meta` for the muse worker). The designated repository must be private.
 
 You can open the same run folder from either one. To open a run folder made in the terminal, use **다른 폴더 열기…** (Open another folder) in the run folder button at the tower's top left (or **열기…** at the top of the settings window). Do not run two coordinators on one run folder at once: opening it in the app and the terminal together makes handoffs collide.
 

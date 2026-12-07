@@ -118,7 +118,7 @@ function setup({ allowed = ['claude'], runners = {}, fallback } = {}) {
   const target = `${root}/target`;
   mkdirSync(`${run}/handoffs/h1`, { recursive: true });
   mkdirSync(`${harnessDir}/operator`, { recursive: true });
-  const cfg = withMixedRunners(JSON.parse(readFileSync(`${realHarness}/operator/operator.config.json`, 'utf8'))); // 기본은 세 모델 모두 Pi(ADR 0009). 이 파일은 claude CLI 경로를 시험한다
+  const cfg = withMixedRunners(JSON.parse(readFileSync(`${realHarness}/operator/operator.config.json`, 'utf8'))); // 기본값은 ADR 0015·0009. 이 파일은 claude CLI 경로를 시험한다
   cfg.allowedModels = allowed;
   Object.assign(cfg.runners, runners);
   // 라우팅 설명(이슈 #44)은 허용 목록 안의 모델만 둘 수 있다. 시험이 바꾼 허용 목록에 맞춘다.

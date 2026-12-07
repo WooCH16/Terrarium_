@@ -67,7 +67,7 @@ function setup() {
   const target = `${root}/target`;
   mkdirSync(`${run}/handoffs/h1`, { recursive: true });
   mkdirSync(`${harnessDir}/operator`, { recursive: true });
-  // 실제 기본 설정에서 claude·gemini 러너만 CLI가 섞인 시험용 모양으로 바꾼다(기본은 세 모델 모두 Pi, ADR 0009). 기본값 자체는 operator-config 시험이 본다.
+  // 실제 기본 설정에서 claude·gemini 러너만 CLI가 섞인 시험용 모양으로 바꾼다(기본값은 ADR 0015·0009). 기본값 자체는 operator-config 시험이 본다.
   writeFileSync(`${harnessDir}/operator/operator.config.json`, JSON.stringify(withMixedRunners(JSON.parse(readFileSync(`${harnessReal}/operator/operator.config.json`, 'utf8')))));
   mkdirSync(target, { recursive: true });
   git(target, 'init', '-q', '-b', 'main');

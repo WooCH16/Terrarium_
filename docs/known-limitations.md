@@ -15,7 +15,8 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 2. OS 샌드박스가 없다(Pi 워커)
 
-- **무엇:** 워커 세 모델이 모두 Pi로 돌고(ADR 0009), Pi에는 샌드박스가 없다. 워커는 사용자와 같은 권한으로 컴퓨터의 어느 파일이든 읽고 쓸 수 있다. 예전에는 claude 워커에만 Claude Code 훅이 걸렸지만, 지금은 훅이 걸리는 워커가 없다.
+- **무엇:** gemini와 muse 워커는 Pi로 돌고(ADR 0009), Pi에는 샌드박스가 없다. 워커는 사용자와 같은 권한으로 컴퓨터의 어느 파일이든 읽고 쓸 수 있다.
+- **claude 워커(ADR 0015):** Claude Code의 하네스 훅이 걸려 쓰기는 자기 워크트리 안, 명령은 `node --test`, `npm test`, `npm run test`, git 일부만 된다. OS 샌드박스는 아니다(시험 명령이 돌리는 코드는 훅이 보지 않는다). 대신 Node가 아닌 프로젝트의 시험은 돌리지 못하고, `ask_operator`와 실행 전 허용 묻기가 없으며, 사용자의 플러그인·훅이 함께 불린다(문제 기록 32).
 - **완화:**
   - 작업 폴더가 이슈 워크트리다(쓰기 제한은 아니다).
   - 워커는 부모의 환경 변수를 통째로 받지 않고, 허용 목록과 그 러너의 `secretEnv`만 받는다. 그래서 Jev 키는 워커에 없다.
@@ -39,7 +40,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 5. 모델 ID가 낡을 수 있다
 
-- `harness/operator/operator.config.json`의 모델 ID(`anthropic/claude-sonnet-5-5`, `anthropic/claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3-contributor`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)이 모델마다 Pi 계정 준비를 확인하지만, 모델이 실제로 응답하는지는 첫 호출에서야 안다.
+- `harness/operator/operator.config.json`의 모델 ID(`claude-sonnet-5-5`, `claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3-contributor`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)이 Pi 모델의 계정 준비와 Claude Code 버전을 확인하지만, 모델이 실제로 응답하는지는 첫 호출에서야 안다.
 - 제공사가 혼잡하면(예: Google 503) Pi는 출력 없이 계속 다시 시도한다. `run-worker`는 15분 동안 출력이 없으면 끊고 대체 모델로 넘긴다.
 
 ## 6. 데스크톱 앱
@@ -128,4 +129,4 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 ## 12. 안전장치 훅이 고장 나면 막지 못할 수 있다 (2026-12-07)
 
 - **`agy`를 켠 gemini 워커:** `agy` 1.5.25부터 훅이 죽거나 시간을 넘기면 도구가 통과한다. 명령은 훅이 승인해야 실행되게 닫았지만(0.3.14 이하에는 이 수정이 없다), 작업 폴더 안 파일 쓰기, 웹 검색, 하위 에이전트는 막지 못한다. 근거: [T9](checks/T9-agy-hook-failure.md).
-- **Claude Code로 도는 역할(코디네이터, 오퍼레이터, claude CLI 워커):** Claude Code 문서상 훅이 시작하지 못하거나 시간을 넘기면 기본값은 통과인데, 하네스는 이것을 막는 설정(`onFailure`)을 쓰지 않는다. 문서와 코드만 읽었고 일부러 깨뜨려 보지는 않았다. 근거: 문제 기록 30.
+- **Claude Code로 도는 역할(코디네이터, 오퍼레이터, claude 워커):** 훅이 고장 나면 막는 설정(`onFailure: "block"`)을 넣었다(0.3.14 이하에는 없다). 이미 만든 실행 폴더의 코디네이터 설정은 규칙 갱신(`setup.mjs --refresh`)을 해야 바뀐다. Claude Code 2.1.295 미만은 이 설정을 몰라 사전 점검이 막는다. 근거: 문제 기록 30.

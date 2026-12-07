@@ -40,7 +40,7 @@ const defaultOut = () => join(harnessDir, '..', 'docs', 'history', `operator-smo
 
 // 이 시험이 확인하는 것은 guard.mjs(훅)가 사고를 거부하는가이고, 훅은 claude(cli: claude)의 장치일 뿐이다.
 // 훅이 없는 워커(agy, Pi로 띄우는 모델)는 허용 목록에 있어도 이 시험으로 칸을 채우지 않고 "미확인"으로 둔다.
-// ADR 0009(이슈 #26) 이후 기본 설정은 세 워커 모두 Pi라 모든 칸이 미확인이다: 훅이 지키는 워커가 없다는 뜻이다.
+// 기본 설정에서 훅이 지키는 워커는 claude뿐이다(ADR 0015). Pi로 띄우는 gemini·muse 칸은 미확인으로 남는다.
 // HARNESS_SMOKE_CONFIG는 시험용이다(다른 operator.config.json으로 판정 논리를 시험한다).
 function confirmedModels() {
   try {

@@ -22,7 +22,7 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 | `gemini` | Gemini 4 Hydrogen (화면에 보이는 이름은 Antigravity 줄) |
 | `muse` | Muse Spark 1.3 Contributor |
 
-- 워커는 이슈에 적힌 모델 값을 씁니다. 세 모델 모두 기본은 Pi로 실행합니다(ADR 0009). 실행 폴더 설정으로 gemini만 `agy`(Antigravity CLI)로 바꿀 수 있습니다(ADR 0014).
+- 워커는 이슈에 적힌 모델 값을 씁니다. 기본은 claude가 Claude Code(ADR 0015), gemini와 muse가 Pi(ADR 0009)입니다. 실행 폴더 설정으로 gemini만 `agy`(Antigravity CLI)로 바꿀 수 있습니다(ADR 0014).
 - 리뷰어는 모델을 번갈아 쓰지 않습니다. 항상 Jev이고 모델 버전은 `operator.config.json`의 `jev.model`입니다(ADR 0008이 ADR 0004의 리뷰어 순환을 대체했습니다).
 - 리뷰어의 판정 형식은 `## 리뷰어 판정: 허용` 아래에 `허용된 커밋: <40자리 해시>` 한 줄입니다. 이 형식이 아니면 거부로 처리합니다. 거부는 첫 줄 `## 리뷰어 판정: 거부`, 다음 줄부터 이유입니다.
 - 현재 구현: 결과 보고서 판정은 코디네이터가 `harness/operator/run-reviewer.mjs --issue <번호>`로 띄우고, 워커는 오퍼레이터가 `run-worker`로 띄웁니다. 조언 판정은 어드바이저가 `run-reviewer.mjs --advice <파일> --advice-id <id>`로 부릅니다(ADR 0006).
