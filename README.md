@@ -1,4 +1,5 @@
 https://github.com/user-attachments/assets/51b5a980-d97b-46d3-b984-6d4dc0a4acc1
+<img width="1024" height="1024" alt="terrariumicon" src="https://github.com/user-attachments/assets/43f3bc75-8ee3-4805-8524-9a25b5bcc18e" />
 
 # Terrarium
 
