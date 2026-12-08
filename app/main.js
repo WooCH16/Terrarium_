@@ -509,7 +509,7 @@ ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   const run = prefs.currentRun;
   if (!allowedRun(run)) return { ok: false, error: '실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
   const preflight = preflightState(prefs, app.getVersion());
-  if (preflight === 'stale') return { ok: false, error: '앱 버전이 바뀌어 사전 점검을 다시 통과해야 합니다. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다.' };
+  if (preflight === 'stale') return { ok: false, error: '앱 버전이 바뀌어 사전 점검을 다시 통과해야 합니다. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다.' };
   if (preflight !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
   const c = await claudeBin();
   if (!c) return { ok: false, error: 'Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요.' };
