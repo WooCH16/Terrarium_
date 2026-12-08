@@ -20,6 +20,7 @@ import { safeLink } from './lib/links.mjs';
 import { exec } from './lib/exec.mjs';
 import { readPrefs as readPrefsFile, writePrefs as writePrefsFile, preflightRecord, preflightState } from './lib/prefs.mjs';
 import { maySwitch } from './lib/switch.mjs';
+import { createRecheck } from './lib/recheck.mjs';
 import { menuTemplate } from './lib/menu.mjs';
 import { checkRules, applyRules } from './lib/rules.mjs';
 import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from './lib/gemini.mjs';
@@ -190,8 +191,9 @@ function closeSettings() {
 }
 
 // ---- 계정 (#36) ----
-ipcMain.handle('preflight', async (_e, { repo } = {}) => {
-  if (repo !== undefined && !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)) return { ok: false, error: '지정 저장소는 <소유자>/<이름> 모양이어야 합니다.' };
+const REPO_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+// [사전 점검] 단추와 업데이트 뒤 자동 재검사(lib/recheck.mjs)가 같이 쓴다. 결과를 적는 것은 부른 쪽이다.
+async function runPreflight(repo) {
   // --run: 그 실행 폴더의 설정(operator.local.json)과 agy 확인 기록으로 점검한다.
   const run = currentRunOrNull();
   const args = [`${harnessDir}/preflight.mjs`, '--json', ...(repo ? ['--repo', repo] : []), ...(run ? ['--run', run] : [])];
@@ -201,10 +203,24 @@ ipcMain.handle('preflight', async (_e, { repo } = {}) => {
   let report;
   try { report = JSON.parse(r.stdout); } catch { return { ok: false, error: (r.stderr || r.stdout).trim().slice(0, 500) }; }
   for (const m of report.models ?? []) if (m.cli === 'agy') m.detail = appDetail(m.detail);
-  // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 앱 버전과 함께 기억한다.
-  writePrefs(preflightRecord(report.ok === true, app.getVersion()));
-  if (report.ok === true) toTower('term:retry', {});
   return { ok: true, report };
+}
+ipcMain.handle('preflight', async (_e, { repo } = {}) => {
+  if (repo !== undefined && !REPO_NAME.test(repo)) return { ok: false, error: '지정 저장소는 <소유자>/<이름> 모양이어야 합니다.' };
+  const r = await runPreflight(repo);
+  if (!r.ok) return r;
+  // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 앱 버전과 함께 기억한다.
+  writePrefs(preflightRecord(r.report.ok === true, app.getVersion()));
+  if (r.report.ok === true) toTower('term:retry', {});
+  return r;
+});
+const recheckPreflight = createRecheck({
+  version: app.getVersion(),
+  read: () => readPrefs(),
+  write: (patch) => writePrefs(patch),
+  // 설정 화면의 지정 저장소 칸에 채워지는 값을 그대로 넘긴다([사전 점검]을 누른 것과 같게).
+  run: () => { const repo = readPrefs().designatedRepo ?? ''; return runPreflight(REPO_NAME.test(repo) ? repo : undefined); },
+  notify: () => toTower('term:data', '\r\n앱이 업데이트되어 사전 점검을 다시 합니다. 1분쯤 걸릴 수 있습니다…\r\n'),
 });
 ipcMain.handle('keys:status', () => ({ names: KEY_NAMES, labels: KEY_LABELS, has: keys().status(), encryption: safeStorage.isEncryptionAvailable?.() }));
 ipcMain.handle('keys:set', (_e, { name, value }) => { try { keys().set(name, value); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } });
@@ -481,7 +497,7 @@ ipcMain.handle('account:get', async () => {
     email: login ? 'GitHub 계정(gh)' : '설정 → 계정에서 gh 로그인',
     repo: repo || '없음',
     run: run ? basename(run) : '없음',
-    preflight: { passed: '통과', stale: '다시 필요(업데이트됨, 설정 → 계정)', needed: '필요(설정 → 계정)' }[preflight],
+    preflight: { passed: '통과', stale: '업데이트됨(자동으로 다시 점검)', needed: '필요(설정 → 계정)' }[preflight],
     note: '',
   };
 });
@@ -505,14 +521,19 @@ ipcMain.handle('rules:apply', async () => {
 });
 ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   if (term?.pty) return { ok: true, running: true };
+  const noRun = { ok: false, error: '실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
+  if (!currentRunOrNull()) return noRun;
+  const failed = await recheckPreflight();
+  if (failed) return { ok: false, error: failed };
+  // 재검사를 기다리는 동안 실행 폴더가 바뀌었을 수 있어 여기서부터 설정을 읽는다.
   const prefs = readPrefs();
   const run = prefs.currentRun;
-  if (!allowedRun(run)) return { ok: false, error: '실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
-  const preflight = preflightState(prefs, app.getVersion());
-  if (preflight === 'stale') return { ok: false, error: '앱 버전이 바뀌어 사전 점검을 다시 통과해야 합니다. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다.' };
-  if (preflight !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
+  if (!allowedRun(run)) return noRun;
+  if (preflightState(prefs, app.getVersion()) !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
   const c = await claudeBin();
   if (!c) return { ok: false, error: 'Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요.' };
+  // 같은 재검사를 기다린 두 호출이 코디네이터를 둘 띄우지 않게, 기다림이 끝난 여기서 다시 본다.
+  if (term?.pty) return { ok: true, running: true };
   // 키는 환경 변수로만 넘긴다. 오퍼레이터를 띄울 claude 실행 파일도 알려 준다(.cmd 셔틀은 못 쓴다).
   const env = { ...coordinatorEnv(process.env), ...keys().env(), ...(c.args.length === 0 ? { HARNESS_CLAUDE_BIN: c.bin } : {}) };
   const resume = fresh ? undefined : prefs.sessions?.[run];

@@ -14,6 +14,7 @@ import { STATES, DECISION_LABEL } from '../../harness/operator/protocol.mjs';
 import { KeyStore } from '../lib/keys.mjs';
 import { exec } from '../lib/exec.mjs';
 import { readPrefs, writePrefs, preflightRecord, preflightState } from '../lib/prefs.mjs';
+import { createRecheck } from '../lib/recheck.mjs';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'terrarium-robust-'));
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -185,4 +186,62 @@ test('사전 점검 통과는 통과한 앱 버전에서만 통한다: 업데이
   assert.equal(preflightState({ preflightOk: true, preflightAt: '2026-11-01T00:00:00Z' }, '0.3.15'), 'stale');
   writePrefs(file, preflightRecord(false, '0.3.15'));
   assert.equal(preflightState(readPrefs(file), '0.3.15'), 'needed', '이번 버전에서 실패');
+});
+
+// 0.3.14 이하가 남긴 통과 기록(버전 없음)에서 시작하는 재검사. result: 사전 점검을 돌린 결과
+function recheckOver(prefs, result) {
+  const store = { ...prefs };
+  const calls = { run: 0, notify: 0 };
+  const recheck = createRecheck({
+    version: '0.3.15',
+    read: () => store,
+    write: (patch) => Object.assign(store, patch),
+    run: async () => { calls.run += 1; return result; },
+    notify: () => { calls.notify += 1; },
+  });
+  return { recheck, store, calls };
+}
+const oldPass = { preflightOk: true };
+const passReport = { ok: true, report: { ok: true, checks: [] } };
+
+test('업데이트 뒤: 지난 통과 기록이면 사전 점검을 스스로 돌리고 통과를 새 버전으로 적는다', async () => {
+  const { recheck, store, calls } = recheckOver(oldPass, passReport);
+  assert.equal(await recheck(), null);
+  assert.equal(preflightState(store, '0.3.15'), 'passed');
+  assert.deepEqual(calls, { run: 1, notify: 1 });
+});
+
+test('업데이트 뒤: 이 버전에서 통과했거나 통과한 적이 없으면 돌리지 않는다', async () => {
+  for (const prefs of [preflightRecord(true, '0.3.15'), preflightRecord(false, '0.3.14'), {}]) {
+    const { recheck, calls } = recheckOver(prefs, passReport);
+    assert.equal(await recheck(), null);
+    assert.deepEqual(calls, { run: 0, notify: 0 });
+  }
+});
+
+test('업데이트 뒤: 점검에 실패하면 필수 실패 항목을 알리고 실패로 적는다', async () => {
+  const checks = [
+    { label: 'gh 로그인', ok: false, required: true, fix: 'gh auth login 을 실행하세요' },
+    { label: 'git', ok: true, required: true },
+    { label: '대상 원격', ok: false, required: false },
+  ];
+  const { recheck, store } = recheckOver(oldPass, { ok: true, report: { ok: false, checks } });
+  const error = await recheck();
+  assert.match(error, /gh 로그인.*gh auth login 을 실행하세요/);
+  assert.doesNotMatch(error, /대상 원격|git —/);
+  assert.equal(preflightState(store, '0.3.15'), 'needed');
+});
+
+test('업데이트 뒤: 점검을 돌리지 못하면 적지 않아 다음 시작에 다시 한다', async () => {
+  const { recheck, store, calls } = recheckOver(oldPass, { ok: false, error: 'node를 실행하지 못했습니다' });
+  assert.match(await recheck(), /node를 실행하지 못했습니다/);
+  assert.equal(preflightState(store, '0.3.15'), 'stale');
+  await recheck();
+  assert.equal(calls.run, 2);
+});
+
+test('업데이트 뒤: 점검 중에 또 불러도 점검은 한 번이고, 부른 쪽마다 안내를 받는다', async () => {
+  const { recheck, calls } = recheckOver(oldPass, passReport);
+  assert.deepEqual(await Promise.all([recheck(), recheck()]), [null, null]);
+  assert.deepEqual(calls, { run: 1, notify: 2 });
 });
