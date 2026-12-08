@@ -13,7 +13,7 @@ import { STATE_LABELS } from '../lib/status.mjs';
 import { STATES, DECISION_LABEL } from '../../harness/operator/protocol.mjs';
 import { KeyStore } from '../lib/keys.mjs';
 import { exec } from '../lib/exec.mjs';
-import { readPrefs, writePrefs } from '../lib/prefs.mjs';
+import { readPrefs, writePrefs, preflightRecord, preflightState } from '../lib/prefs.mjs';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'terrarium-robust-'));
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -173,4 +173,16 @@ test('관제탑: 화면 미리보기 동안에만 설명 띠를 켠다', () => {
   assert.equal(c.preview, true);
   c.onEvent({ type: 'run.started', runId: 'blank-2', text: '' });
   assert.equal(c.preview, false);
+});
+
+test('사전 점검 통과는 통과한 앱 버전에서만 통한다: 업데이트하면 다시 해야 한다', () => {
+  const file = join(temp(), 'prefs.json');
+  assert.equal(preflightState(readPrefs(file), '0.3.15'), 'needed', '한 번도 안 함');
+  writePrefs(file, preflightRecord(true, '0.3.14'));
+  assert.equal(preflightState(readPrefs(file), '0.3.14'), 'passed');
+  assert.equal(preflightState(readPrefs(file), '0.3.15'), 'stale');
+  // 버전을 적지 않던 앱(0.3.14 이하)이 남긴 통과 기록
+  assert.equal(preflightState({ preflightOk: true, preflightAt: '2026-11-01T00:00:00Z' }, '0.3.15'), 'stale');
+  writePrefs(file, preflightRecord(false, '0.3.15'));
+  assert.equal(preflightState(readPrefs(file), '0.3.15'), 'needed', '이번 버전에서 실패');
 });

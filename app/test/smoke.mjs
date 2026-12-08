@@ -24,7 +24,8 @@ const run = join(tmp, 'smoke-run').replace(/\\/g, '/');
 mkdirSync(userData, { recursive: true });
 mkdirSync(`${run}/handoffs`, { recursive: true });
 writeFileSync(`${run}/harness.json`, JSON.stringify({ harnessDir, designatedRepo: 'owner/smoke-issues', projectName: 'memo', runDir: run }, null, 2));
-writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ currentRun: run, extraRuns: [run], preflightOk: true }));
+const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'));
+writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ currentRun: run, extraRuns: [run], preflightOk: true, preflightApp: version }));
 
 const electron = createRequire(import.meta.url)('electron');
 const r = spawnSync(electron, ['.'], {

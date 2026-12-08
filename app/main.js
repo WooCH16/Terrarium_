@@ -18,7 +18,7 @@ import { UpdateNotifier } from './lib/updater.mjs';
 import { buildLimits } from './lib/limits.mjs';
 import { safeLink } from './lib/links.mjs';
 import { exec } from './lib/exec.mjs';
-import { readPrefs as readPrefsFile, writePrefs as writePrefsFile } from './lib/prefs.mjs';
+import { readPrefs as readPrefsFile, writePrefs as writePrefsFile, preflightRecord, preflightState } from './lib/prefs.mjs';
 import { maySwitch } from './lib/switch.mjs';
 import { menuTemplate } from './lib/menu.mjs';
 import { checkRules, applyRules } from './lib/rules.mjs';
@@ -201,8 +201,8 @@ ipcMain.handle('preflight', async (_e, { repo } = {}) => {
   let report;
   try { report = JSON.parse(r.stdout); } catch { return { ok: false, error: (r.stderr || r.stdout).trim().slice(0, 500) }; }
   for (const m of report.models ?? []) if (m.cli === 'agy') m.detail = appDetail(m.detail);
-  // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 기억한다.
-  writePrefs({ preflightOk: report.ok === true, preflightAt: new Date().toISOString() });
+  // 대화 시작 잠금(#36): 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 사전 점검이 실패한다. 마지막 결과를 앱 버전과 함께 기억한다.
+  writePrefs(preflightRecord(report.ok === true, app.getVersion()));
   if (report.ok === true) toTower('term:retry', {});
   return { ok: true, report };
 });
@@ -475,13 +475,13 @@ ipcMain.handle('account:get', async () => {
   let repo = '';
   try { repo = run ? JSON.parse(readFileSync(`${run}/harness.json`, 'utf8')).designatedRepo ?? '' : ''; } catch { /* 없음 */ }
   const login = await githubLogin();
-  const p = readPrefs();
+  const preflight = preflightState(readPrefs(), app.getVersion());
   return {
     name: login ?? 'GitHub 로그인 안 됨',
     email: login ? 'GitHub 계정(gh)' : '설정 → 계정에서 gh 로그인',
     repo: repo || '없음',
     run: run ? basename(run) : '없음',
-    preflight: p.preflightOk === true ? '통과' : '필요(설정 → 계정)',
+    preflight: { passed: '통과', stale: '다시 필요(업데이트됨, 설정 → 계정)', needed: '필요(설정 → 계정)' }[preflight],
     note: '',
   };
 });
@@ -508,7 +508,9 @@ ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   const prefs = readPrefs();
   const run = prefs.currentRun;
   if (!allowedRun(run)) return { ok: false, error: '실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
-  if (prefs.preflightOk !== true) return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
+  const preflight = preflightState(prefs, app.getVersion());
+  if (preflight === 'stale') return { ok: false, error: '앱 버전이 바뀌어 사전 점검을 다시 통과해야 합니다. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다.' };
+  if (preflight !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
   const c = await claudeBin();
   if (!c) return { ok: false, error: 'Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요.' };
   // 키는 환경 변수로만 넘긴다. 오퍼레이터를 띄울 claude 실행 파일도 알려 준다(.cmd 셔틀은 못 쓴다).
