@@ -29,6 +29,7 @@ function deps({ have = ['git', 'gh', 'claude', 'agy', 'pi'], out = {}, env = {},
       const key = `${bin.split('/').pop()} ${args.join(' ')}`;
       calls.push(key);
       if (key in out) return out[key];
+      if (key === 'claude --version') return { status: 0, stdout: '2.1.337 (Claude Code)\n', stderr: '' };
       return { status: 0, stdout: `${key} ok\n`, stderr: '' };
     },
   };
@@ -100,6 +101,18 @@ test('#21: HARNESS_CLAUDE_BIN이 .cmd이면 실패하고 .exe면 통과한다(Wi
   assert.match(byId(bad, 'claude-bin').fix, /claude\.exe/);
   assert.equal(byId(runPreflight({}, deps({ env: { HARNESS_CLAUDE_BIN: 'C:/npm/claude.exe' } })), 'claude-bin').ok, true);
   assert.equal(byId(runPreflight({}, deps()), 'claude-bin'), undefined);
+});
+
+test('안전장치 훅의 onFailure를 아는 Claude Code(2.1.295) 이상이어야 한다', () => {
+  const at = (stdout) => runPreflight({}, deps({ out: { 'claude --version': { status: 0, stdout, stderr: '' } } }));
+  for (const v of ['2.1.295', '2.1.1000', '2.2.0', '3.0.0']) assert.equal(byId(at(`${v} (Claude Code)\n`), 'claude').ok, true, v);
+  for (const out of ['2.1.294 (Claude Code)\n', '2.1.30 (Claude Code)\n', '1.9.999 (Claude Code)\n', 'unknown\n']) {
+    const res = at(out);
+    assert.equal(byId(res, 'claude').ok, false, out);
+    assert.match(byId(res, 'claude').fix, /2\.1\.295/);
+    assert.equal(res.models.find((m) => m.model === 'claude').ok, false, 'claude 워커도 쓸 수 없다');
+    assert.equal(res.models.find((m) => m.model === 'muse').ok, true);
+  }
 });
 
 test('#21: claude CLI는 코디네이터 검사와 모델 검사에서 한 번만 실행한다', () => {

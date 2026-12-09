@@ -57,14 +57,14 @@ export const answerFile = (issuesClone, handoff, issue) => `${fwd(issuesClone)}/
 // 워크트리에서 커밋·병합되면 안 되는 이름(프로젝트 설정·지침 파일)과 워커 입출력 폴더.
 const EXCLUDE = ['.claude', 'CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.mcp.json', '.harness/'];
 // 실행 경로(ADR 0004): 모델 값마다 operator.config.json의 runners.<모델>.cli가 어느 CLI로 부를지 정한다(pi | agy | claude).
-// 기본 설정은 세 모델 모두 Pi다(ADR 0009, 이슈 #26). claude CLI(훅 있음)나 agy CLI(--sandbox)로 띄우는 경로도 설정으로 쓸 수 있다.
+// 기본 설정: claude는 Claude Code(훅 있음, ADR 0015), gemini·muse는 Pi(ADR 0009, 이슈 #26). agy CLI(--sandbox)나 Pi 경유 claude도 설정으로 쓸 수 있다.
 // 격리(쓰기 범위 제한)는 CLI마다 다르다. agy는 --sandbox와 워커별 가짜 홈의 안전장치(agy-home.mjs, T8), Pi는 없다(작업 폴더가 워크트리라는 것뿐).
 // ADR 0003이 이 저장소에 없어 워커 격리 규칙은 미확인이다. 여기 없는 CLI는 격리를 확인하지 못한 것이라 실행하지 않는다.
 const SANDBOX_BY_CLI = {
   agy: () => ['--sandbox'],
   pi: () => [],
 };
-const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 결정으로 보이는 명령은 묻기). 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
+const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
 const cliOf = (cfg, model) => cfg.runners[model]?.cli ?? (model === 'gemini' ? 'agy' : model === 'claude' ? 'claude' : null);
 
 // 설정 폴더(agy-home.mjs)에 무언가 들어 있거나 폴더가 아닌 것이 있으면 심긴 것이다. 빈 폴더는 이 실행기가 미리 만든 것이다. agy 워커에서만 본다.
@@ -551,8 +551,11 @@ export async function main(argv, env = process.env, deps = {}) {
           bin = script ? process.execPath : configured;
           args = script ? [configured, ...args] : args;
         }
+        // 끝에만 출력하는 설정(옛 --output-format json)은 멈춤 판정에 죽는다. claude -p의 stream-json은 --verbose가 있어야 뜬다.
+        args = asStreamJson(args);
+        if (!args.includes('--verbose')) args.push('--verbose');
         // 워크트리의 프로젝트·로컬 설정은 믿지 않는다: 명시한 설정 파일과 사용자 설정만 쓴다.
-        args.push('--settings', settingsFile, '--setting-sources', 'user', '--allowedTools', TOOLS, '--strict-mcp-config', '--no-session-persistence');
+        args.push('--settings', settingsFile,'--setting-sources', 'user', '--allowedTools', TOOLS, '--strict-mcp-config', '--no-session-persistence');
         Object.assign(childEnv, settings.env);
       } else {
         args.push(...sandbox(worktree));
@@ -717,6 +720,7 @@ export async function main(argv, env = process.env, deps = {}) {
         else if (q) reason = q.reason;
         else reason = checkResult({ worktree, issue, baseCommit, branchRef: `refs/heads/${names.issueBranch}`, git: (cwd, a) => git(cwd, a, { ...P.childEnv, GIT_NO_REPLACE_OBJECTS: '1' }) });
       }
+      if (reason !== null && o.denied?.length) reason = `${reason} agy가 권한이 없는 도구를 거부했습니다(${ONE_LINE(o.denied.join(', ')).slice(0, 80)}). 안전장치 훅이 답하지 못했을 수 있습니다.`;
       // 러너가 제공사 오류를 내고 끝났으면(예: Google 503을 다시 시도하다 포기, run-8) 그 오류를 이유에 붙인다.
       const providerError = reason !== null && !r.stalled && o.error ? ONE_LINE(o.error).slice(0, 160) : null;
       if (providerError) reason = `${reason} 제공사 오류: ${providerError}`;

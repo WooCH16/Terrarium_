@@ -12,11 +12,11 @@
 ## 결정
 
 1. **고를 수 있게 한다.** 실행 폴더의 `operator.local.json`에 `{"runners":{"gemini":{"cli":"agy"}}}`가 있으면 그 실행 폴더의 gemini 워커를 `agy`(`gemini-4-hydrogen-medium`)로 띄운다. 없으면 Pi와 `GEMINI_API_KEY`다. 앱은 설정 → 계정에서 이 값을 바꾼다. `cli` 밖의 명령·인자는 로컬 설정으로 바꿀 수 없다.
-2. **확인한 버전만 쓴다.** `node harness/agy-verify.mjs --run <실행 폴더>`(앱의 [agy 확인하기])가 워커와 같은 샌드박스에서 작업 폴더 밖, 가짜 홈, `.agents/`에 쓰기를 시켜 모두 막혔을 때만 지금 버전을 `agy-verified.json`에 적는다. 기록이 없거나 버전이 다르면 대체 모델로 간다. 사용자가 시킬 때만 돈다(구독 한도를 쓴다).
+2. **확인한 버전만 쓴다.** `node harness/agy-verify.mjs --run <실행 폴더>`(앱의 [agy 확인하기])가 워커와 같은 샌드박스에서 작업 폴더 밖, 가짜 홈, `.agents/`에 쓰기를 시켜 모두 막히고, 안전장치 훅이 고장 났을 때 명령이 실행되지 않을 때만(2026-12-07, [T9](../checks/T9-agy-hook-failure.md)) 지금 버전을 `agy-verified.json`에 적는다. 기록이 없거나 버전·확인 항목이 다르면 대체 모델로 간다. 사용자가 시킬 때만 돈다(구독 한도를 쓴다).
 3. **저장소에 `agy` 설정 폴더가 있으면 쓰지 않는다.** `.agents`, `.agent`, `_agents`, `_agent`가 기준 커밋에 있으면 대체 모델로 간다.
 4. **안전장치**(워커마다 새로 만든다, `harness/operator/agy-home.mjs`):
    - 가짜 홈(`USERPROFILE`, `HOME`): 사용자의 전역 훅·MCP·플러그인을 빼고, 로그인은 유지된다.
-   - `PreToolUse` 훅(`harness/worker/agy-guard.mjs`): 파일 읽기·쓰기·고치기, 명령 실행, `ask_operator`만 허용한다. 작업 폴더 밖 쓰기와 샌드박스 밖 실행은 막는다. 설치, 시험 삭제, 의존성 추가는 Pi와 같은 판별로 묻고 기다린다.
+   - `PreToolUse` 훅(`harness/worker/agy-guard.mjs`): 파일 읽기·쓰기·고치기, 명령 실행, `ask_operator`만 허용한다. 작업 폴더 밖 쓰기와 샌드박스 밖 실행은 막는다. 명령은 권한 설정에 열지 않고 이 훅의 `auto_approve`로만 실행된다(`agy` 1.5.25는 훅이 고장 나면 통과시키기 때문이다, [T9](../checks/T9-agy-hook-failure.md)). 설치, 시험 삭제, 의존성 추가는 Pi와 같은 판별로 묻고 기다린다.
    - `agy` 샌드박스와 실행 설정: 셸의 쓰기를 작업 폴더와 커밋에 필요한 `.git` 네 곳으로 좁힌다. 다만 `%TEMP%` 안은 샌드박스가 쓰기를 허용한다(T8 3차). 네트워크 읽기는 `registry.npmjs.org`만 허용한다.
    - 작업 폴더의 설정 폴더 네 개를 빈 채로 미리 만들고 쓰기를 거부한다. 실행 중에 생긴 `.agents/hooks.json`은 샌드박스 밖에서 돌기 때문이다(T8 4차).
 5. **Pi 워커와 다른 점 하나는 받아들인다.** `agy`는 대상 저장소의 `AGENTS.md`, `GEMINI.md`를 스스로 읽는다. 끄는 설정을 찾지 못했다(소유자가 선택지 (나), 곧 "받아들임"을 골랐다, 2026-12-05).

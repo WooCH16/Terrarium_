@@ -250,10 +250,17 @@ export function decideOperatorWork(input, config, deps, h) {
 // ---- 워커 ----
 // 쓰기 범위는 config.worktree(절대 경로) 하나다. 없으면 cwd로 대신하지 않고 모두 거부한다(실패 시 닫힘).
 // 알려진 한계: 워커가 쓴 테스트와 package.json의 pretest/posttest 스크립트, 워크트리의 .npmrc, core.hooksPath·git 훅은 `node --test`·`npm test`·`git commit`이 실행하는 코드다.
+// `python -m pytest`·`unittest`도 같다: conftest.py, 워크트리의 pytest.ini·pyproject.toml 설정(addopts 포함), 같은 이름의 pytest.py·unittest 폴더가 실행된다.
 // 임의 코드 실행은 훅이 아니라 OS 샌드박스만 막을 수 있다.
 // git add -A / git add . 는 워크트리 전체를 스테이징한다(허용). .claude·CLAUDE.md 등이 커밋되지 않게 하는 일은 run-worker가 한다: 워커별 core.excludesFile(GIT_CONFIG_* env)로 새 파일을 무시하고, 결과 검사에서 금지 경로를 바꾼 커밋을 거부한다(대상 저장소의 info/exclude는 건드리지 않는다).
 const WORKER_GUARDED_FILES = new Set(['claude.md', 'agents.md', 'claude.local.md', '.mcp.json']);
-const WORKER_DENY = '워커는 정해진 명령(node --test, npm test, git status·diff·log·show·add·commit 등)만 쓸 수 있다. 네트워크·파일 조작·셸 명령은 쓸 수 없다';
+const WORKER_DENY = '워커는 정해진 명령(node --test, npm test, python -m pytest·unittest, git status·diff·log·show·add·commit 등)만 쓸 수 있다. 네트워크·파일 조작·셸 명령은 쓸 수 없다';
+const PYTHON_DENY = 'python은 정해진 모양만 쓸 수 있다: python -m unittest [discover [-s·-t 폴더]] [-v -q -f -b] [경로·이름…], python -m pytest [-q -v -vv -x -s --tb=short] [경로…]';
+// 옵션은 이 표의 것만 받는다. pytest의 --basetemp는 폴더를 지우고 --pastebin은 출력을 밖으로 보내며, -p·-c·--rootdir은 다른 코드·설정을 읽는다.
+const PYTHON_TEST_FLAGS = {
+  unittest: /^-[vqfb]$/,
+  pytest: /^(-[qxs]|-v{1,2}|--tb=(auto|long|short|line|native|no))$/,
+};
 const NODE_NPM_DENY = 'node·npm은 정해진 모양(node --test [워크트리 안 경로…], npm test, npm run test)만 쓸 수 있다';
 const WORKER_GIT = new Set(['status', 'diff', 'log', 'show', 'add', 'commit', 'rev-parse', 'branch']);
 const WORKER_GIT_ARGS = {
@@ -280,6 +287,21 @@ const driveRelative = (p) => /^[a-zA-Z]:(?![\\/])/.test(String(p));
 const unsafePathArg = (p) => /^~/.test(p) || /[*?[\]{}]/.test(p) || String(p).split(/[\\/]/).some((seg) => /~\d/.test(seg));
 const realOfPath =(lex, deps, h) => h.normPath(deps.realpath ? deps.realpath(lex) : lex);
 
+// python -m pytest·unittest(결정 8-60). 경로(와 unittest의 모듈 이름)는 워크트리 안으로 풀려야 한다. @파일은 pytest가 인자를 파일에서 읽는 표시라 거부한다.
+function workerPython([m, mod, ...rest], inTree, root) {
+  if (m !== '-m' || !Object.hasOwn(PYTHON_TEST_FLAGS, mod)) return deny(WORKER_DENY);
+  const discover = mod === 'unittest' && rest[0] === 'discover';
+  const paths = [];
+  for (let i = discover ? 1 : 0; i < rest.length; i++) {
+    let a = rest[i];
+    if (PYTHON_TEST_FLAGS[mod].test(a)) continue;
+    if (discover && (a === '-s' || a === '-t')) a = rest[++i];
+    if (!a || a.startsWith('-') || a.startsWith('@')) return deny(PYTHON_DENY);
+    paths.push(mod === 'pytest' ? a.split('::')[0] : a);
+  }
+  return paths.every((p) => p !== '' && inTree(p)) ? allow() : deny(`python 시험의 경로는 워크트리 안 경로만 쓴다 (${root})`);
+}
+
 function workerBash(input, config, deps, h, root) {
   const { tokens, unsafe } = h.tokenize(input.tool_input?.command ?? '');
   if (unsafe) return deny('명령 연결·치환·확장·이스케이프·리다이렉트는 쓸 수 없다. 명령은 하나씩 실행하라');
@@ -293,8 +315,9 @@ function workerBash(input, config, deps, h, root) {
     if (head !== 'node' || sub !== '--test' || rest.some((a) => a.startsWith('-'))) return deny(NODE_NPM_DENY);
     return rest.every(inTree) ? allow() : deny(`node --test의 경로는 워크트리 안 경로만 쓴다 (${root})`);
   }
+  if (head === 'python') return workerPython(tokens.slice(1), inTree, root);
   if (head === 'git') {
-    if (sub?.startsWith('-')) return deny('git 전역 옵션(-C, -c, --git-dir, --work-tree 등)은 워커가 쓸 수 없다');
+    if (sub?.startsWith('-'))return deny('git 전역 옵션(-C, -c, --git-dir, --work-tree 등)은 워커가 쓸 수 없다');
     if (!WORKER_GIT.has(sub)) return deny(`git ${sub ?? ''}은 워커가 쓸 수 없는 git 하위 명령이다`);
     const bad = () => deny(`git ${sub}의 이 모양은 워커가 쓸 수 없는 git 사용법이라 허용하지 않는다`);
     if (Object.hasOwn(WORKER_GIT_ARGS, sub)) return rest.length > 0 || sub !== 'rev-parse' ? (rest.every(WORKER_GIT_ARGS[sub]) ? allow() : bad()) : bad();

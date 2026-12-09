@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-09 (Windows)
+ 노트: [docs/releases/v0.3.15.md](docs/releases/v0.3.15.md).
+
+### 바뀜 (하네스)
+
+- claude 워커를 Pi가 아니라 **Claude Code**(`claude -p`)로 띄운다([ADR 0015](docs/adr/0015-claude-worker-claude-code.md)). 하네스 훅이 걸리는 대신 명령이 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부로 좁아진다. **Node·파이썬이 아닌 프로젝트의 시험은 claude 워커가 돌리지 못하고**, `ask_operator`와 실행 전 허용 묻기가 없다. claude 워커에는 Pi의 Anthropic 로그인이 더는 필요 없다.
+- 워커 세션에서 Claude Code의 어드바이저 도구를 끈다. 사용자 설정의 `advisorModel`이 워커에 들어와 다른 모델을 부르던 것을 막는다. 오퍼레이터와 코디네이터는 그대로다.
+- 사전 점검이 Claude Code **2.1.295 이상**을 요구한다. 옛 버전이면 `claude update`로 올린다.
+
+### 바뀜 (앱)
+
+- [설정] → 계정의 "Pi — Anthropic" 로그인 단추를 없앴다.
+- 사전 점검 통과를 앱 버전과 함께 기억한다. **업데이트한 뒤 코디네이터를 처음 띄울 때 사전 점검을 자동으로 다시 한다.** 통과하면 그대로 뜨고, 실패하면 실패한 항목을 터미널에 보이며 [설정] → 계정에서 고쳐 다시 눌러야 한다. 업데이트로 올라간 조건(Claude Code 최소 버전 등)을 지난 통과 기록이 건너뛰던 것을 막는다.
+
+### 고침 (하네스)
+
+- Claude Code로 도는 역할의 안전장치 훅이 시작하지 못하거나 시간을 넘기면 도구가 통과했다. 이제 막는다(`onFailure: "block"`). 이미 만든 실행 폴더는 규칙 갱신(`setup.mjs --refresh`)을 해야 코디네이터에 적용된다.
+- `agy` 1.5.25부터 안전장치 훅이 고장 나면(오류, 시간 초과, 깨진 답) 도구가 **통과**한다. `agy` 워커는 더 이상 명령을 권한에 열어 두지 않고 훅이 승인한 명령만 실행한다([T9](docs/checks/T9-agy-hook-failure.md)). 훅이 고장 나면 작업 폴더 안 파일 쓰기, 웹 검색, 하위 에이전트는 여전히 막지 못한다.
+- `agy` 확인(`agy-verify.mjs`, 앱의 [agy 확인하기])이 "훅이 고장 나면 명령이 막히는가"도 본다. **전에 확인한 기록은 무효**라 다시 눌러야 한다.
+- 권한이 거부돼 일 없이 끝난 `agy` 실행은 실패 이유에 그 사실을 적는다.
+
 ## [0.3.14] - 2026-12-07 (Windows)
  노트: [docs/releases/v0.3.14.md](docs/releases/v0.3.14.md).
 

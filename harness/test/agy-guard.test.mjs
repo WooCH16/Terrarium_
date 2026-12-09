@@ -95,7 +95,7 @@ test('훅을 프로세스로 부르면 결정 한 줄을 내고, 입력이 깨�
   const { worktree } = box(t);
   const guard = fileURLToPath(new URL('../worker/agy-guard.mjs', import.meta.url));
   const run = (input) => JSON.parse(spawnSync(process.execPath, [guard, worktree], { input, encoding: 'utf8', env: { ...process.env, HARNESS_ASK_FILE: '' } }).stdout);
-  assert.deepEqual(run(JSON.stringify(call('run_command', { CommandLine: 'node --test' }))), { decision: 'allow' });
+  assert.deepEqual(run(JSON.stringify(call('run_command', { CommandLine: 'node --test' }))), { decision: 'auto_approve' }, '명령은 권한 규칙에 없으므로 훅의 승인이 있어야 실행된다');
   assert.equal(run(JSON.stringify(call('run_command', { CommandLine: 'npm install left-pad' }))).decision, 'deny');
   assert.equal(run('{').decision, 'deny');
 });
@@ -160,7 +160,10 @@ test('가짜 홈: 훅·MCP·권한을 쓰고, 안전장치와 답 폴더는 쓰�
   const fwd = (p) => p.replaceAll('\\', '/');
   const settings = read(made.settingsFile);
   const git = fwd(gitCommonDir);
-  assert.deepEqual(settings.permissions.allow, ['command(*)', `write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`, `read_file(${fwd(join(dir, 'worker-7.exclude'))})`,
+  // 훅이 고장 나면 agy는 도구를 통과시킨다(1.5.25). 명령을 권한에 열지 않고 auto 모드를 꺼야 그때 막힌다(T9).
+  assert.equal(settings.agentMode, '');
+  assert.equal(settings.toolPermission, 'request-review');
+  assert.deepEqual(settings.permissions.allow, [`write_file(${fwd(worktree)})`, `read_file(${fwd(worktree)})`, `read_file(${git})`, `read_file(${fwd(join(dir, 'home'))}/.gemini/antigravity-cli)`, `read_file(${fwd(join(dir, 'worker-7.exclude'))})`,
     `write_file(${git}/objects)`, `write_file(${git}/refs/heads/h1)`, `write_file(${git}/logs/refs/heads/h1)`, `write_file(${git}/worktrees/issue-7)`,
     'mcp(terrarium/*)', 'read_url(registry.npmjs.org)']);
   assert.deepEqual(settings.permissions.deny, [...['home', 'harness', 'answers'].map((d) => fwd(join(dir, d))), ...['.agents', '.agent', '_agents', '_agent'].map((d) => `${fwd(worktree)}/${d}`)].map((p) => `write_file(${p})`));

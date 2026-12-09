@@ -2,9 +2,9 @@
   "allowedModels": ["claude", "gemini", "muse"],
   "runners": {
     "claude": {
-      "command": ["pi", "-p", "--no-session", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--mode", "json", "--model", "anthropic/claude-sonnet-5-5"],
-      "cli": "pi", "via": "pi", "modelId": "anthropic/claude-sonnet-5-5",
-      "tiers": { "쉬움": "anthropic/claude-haiku-5-5", "어려움": "anthropic/claude-sonnet-5-5" }
+      "command": ["claude", "-p", "--model", "claude-sonnet-5-5", "--output-format", "stream-json", "--verbose"],
+      "cli": "claude", "via": "direct", "modelId": "claude-sonnet-5-5",
+      "tiers": { "쉬움": "claude-haiku-5-5", "어려움": "claude-sonnet-5-5" }
     },
     "gemini": {
       "command": ["pi", "-p", "--no-session", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--mode", "json", "--model", "google/gemini-4-hydrogen:medium"],

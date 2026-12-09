@@ -1,7 +1,7 @@
 // 워커·리뷰어 실행의 공통 모듈(ADR 0004). 모델 값(claude, gemini, muse)마다 "어떤 CLI로 어떻게 부르는가"를 한 곳에 둔다.
 // - 실행 경로는 operator.config.json의 runners.<모델>에 있다: command(기본 명령), cli(pi | agy | claude), via(pi | direct), modelId, temporary.
-//   기본 설정은 세 모델 모두 cli:"pi"다(ADR 0009, 이슈 #26). 이 파일의 관찰기(observer)는 cli별로 이미 있다.
-// - via:"direct"(claude·agy CLI를 직접 부름)는 설정으로 여전히 쓸 수 있다. claude CLI로 띄우면 하네스 훅이 걸린다.
+//   기본 설정: claude는 Claude Code(cli:"claude", via:"direct", ADR 0015), gemini·muse는 Pi(ADR 0009). 관찰기(observer)는 cli별로 있다.
+// - claude CLI로 띄우면 하네스 훅이 걸린다. agy 직접 호출과 Pi 경유 claude는 설정으로 쓸 수 있다.
 import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, resolve as resolvePath } from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
@@ -86,29 +86,43 @@ function piObserver() {
   };
 }
 
-function jsonObserver(read) {
+// claude: stream-json을 줄 단위로 읽는다. init 줄에 모델, 마지막 result 줄에 결과가 있다. 훅 출력 줄에는 아무 글이나 담기므로 줄마다 JSON으로 풀어 type 칸으로 가른다.
+// 옛 --output-format json(한 덩어리, type 칸이 없을 수 있음)은 결과 줄 하나로 본다.
+function claudeObserver() {
   let buf = '';
+  let initModel = null;
+  let result = null;
+  const line = (l) => {
+    let ev;
+    try { ev = JSON.parse(l); } catch { return; }
+    if (!ev || typeof ev !== 'object') return;
+    if (ev.type === 'system' && ev.subtype === 'init') { if (typeof ev.model === 'string' && ev.model) initModel = ev.model; }
+    else if (ev.type === 'result' || (ev.type === undefined && ('result' in ev || 'modelUsage' in ev))) result = ev;
+  };
   return {
-    write(chunk) { if (buf.length < MAX_OUT) buf += chunk; },
-    finish(extra = {}) {
-      let o;
-      try { o = JSON.parse(buf); } catch { return { text: '', model: null, trace: null, error: '출력이 JSON이 아닙니다.' }; }
-      return read(o, extra);
+    write(chunk) {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      if (buf.length > MAX_OUT) buf = '';
+    },
+    finish() {
+      if (buf) line(buf);
+      buf = '';
+      const keys = result?.modelUsage && typeof result.modelUsage === 'object' ? Object.keys(result.modelUsage) : [];
+      const used = keys.length ? keys.join(',') : null;
+      const failed = result && (result.is_error || String(result.subtype ?? '').startsWith('error'));
+      let error = null;
+      if (!result) error = 'claude가 결과 줄 없이 끝났습니다.';
+      else if (failed) error = String(result.result || result.errors?.join('; ') || result.subtype || 'claude 오류').slice(0, 300);
+      return {
+        text: typeof result?.result === 'string' ? result.result : '',
+        model: used ?? initModel,
+        trace: used ? `claude: modelUsage=${used}` : initModel ? `claude: init.model=${initModel}` : null,
+        error,
+      };
     },
   };
-}
-
-function claudeObserver() {
-  return jsonObserver((o) => {
-    const keys = o?.modelUsage && typeof o.modelUsage === 'object' ? Object.keys(o.modelUsage) : [];
-    const model = keys.length ? keys.join(',') : null;
-    return {
-      text: typeof o?.result === 'string' ? o.result : '',
-      model,
-      trace: model ? `claude: modelUsage=${model}` : null,
-      error: o?.is_error ? String(o.result ?? 'claude 오류').slice(0, 300) : null,
-    };
-  });
 }
 
 // agy: stream-json을 줄 단위로 읽는다(긴 작업의 중간 출력이 있어야 멈춤 판정에 걸리지 않는다). init 줄에 모델, 마지막 result 줄에 결과가 있다.
@@ -148,6 +162,8 @@ function agyObserver() {
         // 흔적: agy가 돌려준 대화 ID와 agy 로그의 모델 줄. 둘 다 있어야 agy를 실제로 거친 것으로 본다.
         trace: logged && conv && ok ? `agy: conversation_id=${conv}, log model="${logged}"` : null,
         error: ok ? null : String(result?.error ?? result?.status ?? 'agy가 결과 줄 없이 끝났습니다.').slice(0, 300),
+        // 권한 자동 거부는 SUCCESS로 끝난다. 훅의 deny는 여기에 들지 않는다(docs/checks/T9).
+        denied: Array.isArray(result?.denied_actions) ? result.denied_actions.map((d) => String(d?.action ?? '?')) : [],
       };
     },
   };

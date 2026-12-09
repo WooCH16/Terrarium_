@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from '../operator/run-worker.mjs';
+import { writeVerified } from '../operator/agy-check.mjs';
 
 // 이슈 #10(T7)의 끝나는 조건을 가짜 CLI 주입으로 확인한다(실제 모델을 부르지 않는다).
 // 기존 operator-worker.test.mjs는 재시도·결과 파일 검사·금지 경로·pid·중단 등 러너 공통 동작을 이미 덮는다.
@@ -27,6 +28,8 @@ const E = process.env;
 const argv = process.argv.slice(2);
 // 버전 확인에는 일하지 않고 끝난다(이 가짜는 작업 폴더에 커밋한다).
 if (argv.includes('--version')) { console.log(E.FAKE_BUMP && existsSync(E.FAKE_BUMP) ? '9.9.9' : E.FAKE_VERSION ?? '1.5.24'); process.exit(0); }
+// 안전장치 훅이 답하지 못한 agy: 권한 자동 거부로 일 없이 끝나지만 종료 코드 0, SUCCESS다(docs/checks/T9).
+if (E.FAKE_DENIED) { console.log(JSON.stringify({ event: 'result', result: { conversation_id: 'conv-9', status: 'SUCCESS', response: '', denied_actions: [{ action: 'command', display_name: 'Bash' }] } })); process.exit(0); }
 // 첫 시도 도중에 agy가 스스로 올라간 것처럼: 표시를 남기고, 결과 파일 없이 정상 종료한다(같은 모델로 다시 시도하는 길).
 if (E.FAKE_BUMP) { writeFileSync(E.FAKE_BUMP, ''); console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'done' } })); process.exit(0); }
 let stdin = ''; for await (const c of process.stdin) stdin += c;
@@ -51,7 +54,8 @@ if (E.FAKE_KIND === 'pi') {
   if (li > -1) writeFileSync(argv[li + 1], 'I1 printmode.go:208] Print mode: starting (promptLength=9, model="' + model + '", conversationID="")\\n');
   console.log([{ event: 'init', conversation_id: 'conv-9', init: { model } }, { event: 'step_update', step_update: { step_type: 'agent_response' } }, { event: 'result', result: { conversation_id: 'conv-9', status: 'SUCCESS', response: 'done' } }].map((o) => JSON.stringify(o)).join('\\n'));
 } else if (E.FAKE_KIND === 'claude') {
-  console.log(JSON.stringify({ result: 'done', is_error: false, modelUsage: model ? { [model]: {} } : {} }));
+  // 실제 stream-json의 줄 모양(helpers/claude-stream.jsonl)을 따른다.
+  console.log([{ type: 'system', subtype: 'init', ...(model ? { model } : {}) }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } }, { type: 'result', subtype: 'success', result: 'done', is_error: false, modelUsage: model ? { [model]: {} } : {} }].map((o) => JSON.stringify(o)).join('\\n'));
 }
 `;
 
@@ -63,7 +67,7 @@ function setup() {
   const target = `${root}/target`;
   mkdirSync(`${run}/handoffs/h1`, { recursive: true });
   mkdirSync(`${harnessDir}/operator`, { recursive: true });
-  // 실제 기본 설정에서 claude·gemini 러너만 CLI가 섞인 시험용 모양으로 바꾼다(기본은 세 모델 모두 Pi, ADR 0009). 기본값 자체는 operator-config 시험이 본다.
+  // 실제 기본 설정에서 claude·gemini 러너만 CLI가 섞인 시험용 모양으로 바꾼다(기본값은 ADR 0015·0009). 기본값 자체는 operator-config 시험이 본다.
   writeFileSync(`${harnessDir}/operator/operator.config.json`, JSON.stringify(withMixedRunners(JSON.parse(readFileSync(`${harnessReal}/operator/operator.config.json`, 'utf8')))));
   mkdirSync(target, { recursive: true });
   git(target, 'init', '-q', '-b', 'main');
@@ -73,7 +77,7 @@ function setup() {
   const fake = `${root}/fake-cli.mjs`;
   writeFileSync(fake, FAKE);
   // agy 워커는 이 컴퓨터에서 확인한 버전의 기록이 있어야 뜬다(agy-check.mjs).
-  writeFileSync(`${run}/agy-verified.json`, JSON.stringify({ version: '1.5.24' }));
+  writeVerified(run, '1.5.24', '2026-12-07T00:00:00Z');
   const s = { root, run, target, fake, rec: `${root}/rec.json` };
   s.env = { HARNESS_RUN_DIR: run, HARNESS_PI_BIN: fake, HARNESS_AGY_BIN: fake, HARNESS_CLAUDE_BIN: fake, FAKE_REC: s.rec, HARNESS_WORKER_PASS_ENV: 'FAKE_*' };
   s.exec = async (model, { issue = 7, env = {}, body = '본문', deps = {} } = {}) => {
@@ -95,7 +99,7 @@ const K = {
 
 test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 띄운다', T, async () => {
   const expected = {
-    claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5'] },
+    claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5', '--output-format', 'stream-json', '--verbose'] },
     gemini: { cli: 'agy', via: 'direct', temporary: undefined, modelId: 'gemini-4-hydrogen-medium', actual: 'gemini-4-hydrogen-medium', argHas: ['--model', 'gemini-4-hydrogen-medium', '--sandbox'] },
     muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3-contributor', actual: 'meta/muse-spark-1.3-contributor', argHas: ['--model', 'meta/muse-spark-1.3-contributor', '--mode', 'json'] },
   };
@@ -103,7 +107,7 @@ test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 
     const s = setup();
     const r = await s.exec(model, { env: K[model] });
     const e = expected[model];
-    assert.equal(r.code, 0, `${model}: ${r.err.join()}`);
+    assert.equal(r.code, 0, `${model}: ${r.err.join()} ${JSON.stringify(r.rec?.failures)}`);
     assert.equal(r.rec.status, '완료');
     assert.equal(r.rec.requestedModel, model);
     assert.equal(r.rec.model, model);
@@ -309,6 +313,8 @@ test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 
   assert.equal(a.argv[a.argv.indexOf('--output-format') + 1], 'stream-json');
   assert.equal(a.argv.filter((x) => x === '--output-format').length, 1);
   assert.equal(a.argv.at(-2), '--print');
+  assert.ok(!a.settings.permissions.allow.includes('command(*)'), '명령은 훅의 승인으로만');
+  assert.equal(a.settings.agentMode, '');
   const gitDir = fwd(`${s.target}/.git`).toLowerCase();
   const allow = a.settings.permissions.allow.map((x) => x.toLowerCase());
   assert.ok(allow.includes(`write_file(${gitDir}/worktrees/issue-7)`), allow.join(' '));
@@ -323,6 +329,14 @@ test('agy 워커: 가짜 홈과 실행 설정으로 띄우고 stream-json으로 
   const wt = `${s.run}/worktrees/h1/issue-7`;
   const deny = a.settings.permissions.deny.map((x) => x.toLowerCase());
   for (const d of dirs) { assert.ok(deny.includes(`write_file(${wt}/${d})`.toLowerCase()), deny.join(' ')); assert.equal(existsSync(`${wt}/${d}`), false, d); }
+});
+
+test('agy 워커: 권한이 거부돼 일 없이 끝난 실행은 성공이 아니고, 이유에 그 사실을 적는다', T, async () => {
+  const s = setup();
+  const r = await s.exec('gemini', { env: { ...K.gemini, FAKE_DENIED: '1' } });
+  assert.equal(r.rec.status, '막힘');
+  assert.match(r.rec.failures.join(' '), /권한이 없는 도구를 거부했습니다\(command\)/);
+  assert.doesNotMatch(r.rec.failures.join(' '), /제공사 오류/);
 });
 
 test('agy 워커: 확인한 버전과 다르거나 확인 기록이 없으면 agy로 띄우지 않고 대체한다(결정 3)', T, async () => {

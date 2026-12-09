@@ -1,6 +1,6 @@
 # ADR 0009. 워커 세 모델을 모두 Pi로 띄운다
 
-- 상태: **채택됨** (gemini를 Pi로만 띄운다는 부분은 **대체됨 → [ADR 0014](0014-gemini-worker-agy.md)**: 설정으로 `agy`를 고를 수 있다. 기본은 Pi)
+- 상태: **채택됨** (gemini를 Pi로만 띄운다는 부분은 **대체됨 → [ADR 0014](0014-gemini-worker-agy.md)**: 설정으로 `agy`를 고를 수 있다. 기본은 Pi. claude를 Pi로 띄운다는 부분은 **대체됨 → [ADR 0015](0015-claude-worker-claude-code.md)**: Claude Code로 띄운다)
 - 날짜: 2026-11-19
 - 이슈: #26 (실패 기록 F5·F6)
 - 대체: [ADR 0004](0004-pi-worker-reviewer.md) 결정 A의 임시 경로(gemini는 `agy` 직접, claude는 `claude -p` 직접, `temporary: F5·F6`). 리뷰어는 이미 Jev다([ADR 0008](0008-jev-reviewer-routing.md)).
@@ -13,6 +13,7 @@ ADR 0004는 워커를 Pi로 띄우려 했지만, Pi에서 Anthropic과 Google �
 ## 결정
 
 - `operator.config.json`의 `runners`:
+  - **claude 부분은 대체됨 → [ADR 0015](0015-claude-worker-claude-code.md).**
   - claude: `pi ... --model anthropic/claude-sonnet-5-5` (Pi의 Anthropic 계정 로그인, OAuth. 처음엔 haiku였고 소유자 결정 8-15로 sonnet)
   - gemini: `pi ... --model google/gemini-4-hydrogen:medium` (소유자: 하이드로젠 모델. 생각 수준 medium은 예전 agy의 `gemini-4-hydrogen-medium`과 같음). Pi의 Google 연결은 API 키만 받는다(계정 로그인 없음).
     - **대체됨(일부) → [ADR 0014](0014-gemini-worker-agy.md):** 실행 폴더 설정으로 gemini 워커를 `agy`(구독 한도)로 띄울 수 있다. 그때는 아래의 Pi 옵션·`secretEnv`·"격리 없음"이 그 워커에 해당하지 않는다.

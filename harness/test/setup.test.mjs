@@ -44,6 +44,7 @@ test('settings hook points at guard with absolute config', () => {
   const settings = JSON.parse(readFileSync(join(run, '.claude/settings.json'), 'utf8'));
   const cmd = settings.hooks.PreToolUse[0].hooks[0].command;
   assert.equal(settings.hooks.PreToolUse[0].matcher, '*');
+  assert.equal(settings.hooks.PreToolUse[0].hooks[0].onFailure, 'block');
   // 컴팩션 알림 훅(소유자 결정 8-20)
   assert.equal(settings.hooks.SessionStart[0].matcher, 'compact');
   assert.match(settings.hooks.SessionStart[0].hooks[0].command, /compact-notice.mjs" --config ".*harness.json"$/);

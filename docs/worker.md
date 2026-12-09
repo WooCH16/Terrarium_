@@ -3,11 +3,11 @@
 - 실행 문서: [`harness/worker/AGENT.md`](../harness/worker/AGENT.md) (`run-worker.mjs`가 읽어 워커 입력 맨 앞에 붙인다)
 - 스킬: `harness/worker/skills/worker-issue`(이슈 하나 끝내기 점검표). 워커 모델은 Claude Code가 아닐 수 있어 Skill 도구로 부르지 않고, `run-worker.mjs`가 실행 문서 뒤에 본문(frontmatter 뺌)을 붙인다.
 - 실행 코드: `harness/operator/run-worker.mjs`, `runners.mjs`, `model-exec.mjs`
-- 결정: ADR 0004(워커는 시작 스크립트로), ADR 0007(Muse 공개 제한), ADR 0008(라우팅), ADR 0009(세 모델 모두 Pi), ADR 0014(gemini는 설정으로 `agy`). 오퍼레이터 쪽 접점은 [operator.md](operator.md) 5장
+- 결정: ADR 0004(워커는 시작 스크립트로), ADR 0007(Muse 공개 제한), ADR 0008(라우팅), ADR 0009(gemini·muse는 Pi), ADR 0015(claude는 Claude Code), ADR 0014(gemini는 설정으로 `agy`). 오퍼레이터 쪽 접점은 [operator.md](operator.md) 5장
 
 ## 1. 개요
 
-워커는 이슈 하나를 맡아 실제로 코드를 고치는 역할이다. 오퍼레이터가 `run-worker.mjs`로 부르고, 작업이 끝나면 결과 파일을 남기고 종료한다. 하위 에이전트가 아니라 **Pi 하네스로 띄우는 별도 프로세스**다(ADR 0004, 0009).
+워커는 이슈 하나를 맡아 실제로 코드를 고치는 역할이다. 오퍼레이터가 `run-worker.mjs`로 부르고, 작업이 끝나면 결과 파일을 남기고 종료한다. 하위 에이전트가 아니라 **CLI(claude는 Claude Code, gemini·muse는 Pi)로 띄우는 별도 프로세스**다(ADR 0004, 0009, 0015).
 
 ## 2. 하는 일과 하지 않는 일
 
@@ -23,7 +23,7 @@
 - **명령:** `node run-worker.mjs --handoff h<N> --issue <n> --model <claude|gemini|muse> [--base main | --answer yes] [--detach yes]`
 - **동시 실행 자리(0.3.8):** 시작할 때 동시 워커 수 한도 안에서 자리를 받는다. 한도(자동 또는 사용자 값 1~6)에 닿으면 실패하지 않고 먼저 온 순서로 자리가 날 때까지 기다리며(멈춤 요청이 오면 끝낸다), 기다린 시간은 시도 시간 한도에 세지 않는다. 끝나면 자리를 놓고 워커 1개당 메모리·CPU를 `worker-resources.json`에 학습한다. 파일은 모두 실행 폴더의 `worker-limit.json`, `worker-resources.json`, `worker-slots/`이고 코드는 `operator/worker-slots.mjs`다.
 - **워크트리:** 스크립트가 이슈 브랜치 `h<N>/issue-<n>`의 워크트리를 `worktrees/h<N>/issue-<n>`에 만든다.
-- **모델(ADR 0009):** 세 모델 모두 Pi로 띄운다. claude는 `anthropic/claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `anthropic/claude-haiku-5-5`(결정 8-16). gemini는 `google/gemini-4-hydrogen:medium`, muse는 `meta/muse-spark-1.3-contributor`. 실행 폴더 설정으로 gemini를 `agy`(Antigravity CLI)로 띄울 수 있다(ADR 0014). 그때의 격리·안전장치·남는 위험은 ADR 0014를 본다(아래 Pi 설명은 해당하지 않는다).
+- **모델(ADR 0009, 0015):** claude는 Claude Code(`claude -p`)로 띄운다. `claude-sonnet-5-5`이고, 이슈의 `난이도: 쉬움`이면 `claude-haiku-5-5`(결정 8-16). 하네스 훅이 걸려 명령은 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부만 되고(결정 8-60), 사용자의 플러그인·훅이 함께 불린다(문제 기록 32). Claude Code의 어드바이저 도구는 끈다(결정 8-61). gemini(`google/gemini-4-hydrogen:medium`)와 muse(`meta/muse-spark-1.3-contributor`)는 Pi로 띄운다. 실행 폴더 설정으로 gemini를 `agy`(Antigravity CLI)로 띄울 수 있다(ADR 0014). 그때의 격리·안전장치·남는 위험은 ADR 0014를 본다(아래 Pi 설명은 해당하지 않는다).
 - **누가 모델을 정하나:** 라우팅(`route-issue.mjs`, Jev)이 이슈마다 워커 모델·유형·난이도를 정하고, 코디네이터가 이슈 본문에 옮긴다(ADR 0008).
 - **비밀값:** 러너마다 `runners.<모델>.secretEnv`에 이름만 적는다(gemini: `GEMINI_API_KEY`). 스크립트가 환경 변수 → 실행 폴더 `.env` → 하네스 저장소 `.env`에서 읽어 그 러너에만 넘긴다.
 
@@ -47,7 +47,7 @@
 - **이어 하기:** 오퍼레이터가 `<지정 저장소 클론>/.drafts/answer-<n>-h<N>.md`에 결정을 쓰고 같은 모델로 `--answer yes`를 붙여 부른다. 질문 기록이 없으면(물은 적이 없으면) 종료 코드 2로 거부한다. 같은 하달 재작업 통로가 아니다. 시작점은 질문 기록을 따르므로 `--base`와 함께 쓰지 않는다. 입력에 `## 앞서 한 질문`과 `## 오퍼레이터 결정`이 붙고(두 번째 질문 뒤에는 앞선 질문·결정 쌍이 모두 차례대로 붙는다. 워커는 매번 새 맥락이다), 같은 워크트리에서 질문 전 작업 위에 이어 한다. 시도 횟수는 새로 센다. 쓴 답 파일은 지운다(결정은 질문 기록에 남는다). 그래서 새 질문에는 새 답 파일을 써야 하고, 없으면 종료 코드 2다.
 - **한도:** 질문은 이슈마다 `MAX_QUESTIONS`(2)번까지다. 세 번째 질문은 `막힘`(종료 코드 1)이다.
 - **합치기:** 질문 기록이 남은(답을 받지 못한) 이슈는 `merge-adapter-enqueue`가 합치지 않고 `막힘`으로 보고한다. 질문 전의 반쯤 한 커밋이 들어가지 않게 하기 위해서다.
-- **한계:** "고르지 않고 묻는다"는 워커 지침이 지키게 하는 규칙이다. Pi 워커에는 훅이 없어 코드가 강제하는 것은 묻는 통로(질문 파일 검사, 이어 하기, 한도)뿐이고, 워커가 묻지 않고 고르는 것 자체는 막지 못한다. 리뷰어 판정과 `변경 요약`의 "고른 것:"이 사후 확인이다.
+- **한계:** "고르지 않고 묻는다"는 워커 지침이 지키게 하는 규칙이다. Pi 워커에는 훅이 없고 claude 워커의 훅도 이 규칙은 보지 않으므로, 코드가 강제하는 것은 묻는 통로(질문 파일 검사, 이어 하기, 한도)뿐이고, 워커가 묻지 않고 고르는 것 자체는 막지 못한다. 리뷰어 판정과 `변경 요약`의 "고른 것:"이 사후 확인이다.
 
 ## 5-2. 묻고 기다리기: Pi 워커 확장 (결정 8-39)
 

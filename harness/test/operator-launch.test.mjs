@@ -137,6 +137,8 @@ test('sessionSettings(work): 훅 명령, env, 슬래시 경로', () => {
   const s = sessionSettings({ mode: 'work', handoff: 'h1', run: 'C:\\x\\run', harnessDir: 'C:\\x\\harness' });
   const cmd = s.hooks.PreToolUse[0].hooks[0].command;
   assert.equal(s.hooks.PreToolUse[0].matcher, '*');
+  // 가드가 죽거나 시간을 넘겨도 도구가 통과하지 않는다(문제 기록 30).
+  assert.equal(s.hooks.PreToolUse[0].hooks[0].onFailure, 'block');
   assert.equal(cmd.split('--role operator-work').length, 2);
   assert.equal(cmd.split('--handoff h1').length, 2);
   assert.ok(!cmd.includes('--issue'));
@@ -153,6 +155,18 @@ test('sessionSettings(research): --issue가 한 번 들어간다', () => {
   const s = sessionSettings({ mode: 'research', handoff: 'h3', run: '/r', harnessDir: '/h', issue: 9 });
   const cmd = s.hooks.PreToolUse[0].hooks[0].command;
   assert.ok(cmd.includes('--role operator-research --handoff h3 --issue 9'));
+});
+
+test('sessionSettings: 워커만 어드바이저 도구를 끄고 pyc를 쓰지 않는다(결정 8-61)', () => {
+  const w = sessionSettings({ mode: 'worker', handoff: 'h1', run: '/r', harnessDir: '/h', issue: 7, worktree: '/r/wt' });
+  assert.equal(w.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL, '1');
+  // 파이썬 시험이 만드는 __pycache__가 git add -A로 커밋되지 않게 한다.
+  assert.equal(w.env.PYTHONDONTWRITEBYTECODE, '1');
+  for (const [mode, issue] of [['work'], ['research', 9], ['reflect']]) {
+    const s = sessionSettings({ mode, handoff: 'h1', run: '/r', harnessDir: '/h', issue });
+    assert.ok(!('CLAUDE_CODE_DISABLE_ADVISOR_TOOL' in s.env), mode);
+    assert.ok(!('PYTHONDONTWRITEBYTECODE' in s.env), mode);
+  }
 });
 
 test('sessionSettings는 잘못된 모드·하달을 한국어 사유로 거부한다', () => {

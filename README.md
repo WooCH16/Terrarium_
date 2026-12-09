@@ -13,7 +13,7 @@ Terrarium is a personal harness that splits work across layered Claude Code agen
 | Coordinator | Talks with you, clarifies the request, splits work into GitHub issues, hands them off, checks results against the completion criteria, and reports back | A Claude Code session (the run folder's `CLAUDE.md`) |
 | Advisor | Reads the target project and writes a proposal for how to split the work. Advises only | A subagent of the coordinator |
 | Operator | Takes issues, hands them to workers, merges results, writes the result report | A separate Claude Code session |
-| Worker | Does the actual change, one git worktree per task | Pi (claude, gemini, or muse models). Gemini can [optionally use `agy`](#3-optional-run-the-gemini-worker-on-your-subscription-agy) |
+| Worker | Does the actual change, one git worktree per task | Claude Code for claude; Pi for gemini and muse. Gemini can [optionally use `agy`](#3-optional-run-the-gemini-worker-on-your-subscription-agy) |
 | Reviewer | Allows or rejects proposals and result reports. Also routes each issue to a worker model, type, and difficulty | Jev (TypeSafe System One API). Jev judges; the scripts decide |
 
 Results flow upward: operator report → reviewer verdict → coordinator check against the criteria → report to you. The target project's `main` changes only after you decide to apply the results. If the target project has a GitHub remote and the harness workflows, its GitHub Actions run the issue PRs, handoff PRs, CI, and the merge train (the harness only pushes branches and reads the results, and starts the train only after you approve); without a remote the harness keeps the local flow (`run-reflect`) (decision 8-32, [docs/adr/workflow.md](docs/adr/workflow.md), Korean). See [docs/00-definition.md](docs/00-definition.md) (Korean) for the full definition.
@@ -22,7 +22,7 @@ Results flow upward: operator report → reviewer verdict → coordinator check 
 
 - **The protocol is Korean.** Role documents, issue templates, and verdict comments are in Korean, and the scripts parse that text (`harness/operator/protocol.mjs`). The coordinator answers in Korean.
 - **Tested on Windows only.** Other operating systems are untested.
-- **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (for example Pi's Anthropic login or a Gemini API key), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
+- **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (your Claude Code login already gives you the claude worker; add a Gemini API key or similar to have a fallback model), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
 - Read the [known limitations](docs/known-limitations.md) (Korean) first. Pi workers have no OS sandbox, and anyone using the same `gh` account can forge a verdict.
 
 ## What you need first: a private designated repository
@@ -47,7 +47,7 @@ There are two ways to use the harness. Either way, the coordinator is the same i
 | Checking progress | The Progress tab in [설정] (issues, handoffs, verdicts; read-only) | GitHub issues and the record files in the run folder |
 | Good for | Installing and using it without a terminal | Changing or testing the harness, or not installing the app |
 
-Both need Node 22 or later, git, [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code) (logged in), and Pi (`npm install -g @earendil-works/pi-coding-agent`, then `pi auth login anthropic`, and `pi auth login meta` for the muse worker). The designated repository must be private.
+Both need Node 22 or later, git, [GitHub CLI](https://cli.github.com/) (`gh auth login`), [Claude Code](https://claude.com/claude-code) 2.1.295 or later (logged in). For the gemini or muse workers, also install Pi (`npm install -g @earendil-works/pi-coding-agent`, and `pi auth login meta` for the muse worker). The designated repository must be private.
 
 You can open the same run folder from either one. To open a run folder made in the terminal, use **다른 폴더 열기…** (Open another folder) in the run folder button at the tower's top left (or **열기…** at the top of the settings window). Do not run two coordinators on one run folder at once: opening it in the app and the terminal together makes handoffs collide.
 
@@ -70,7 +70,7 @@ Press the gear at the tower's top right, then **[설정 열기]** (Open settings
 
 First use:
 
-1. **[설정] → 계정** (Accounts tab): log in to Claude Code, GitHub, and Pi with the login buttons. Enter API keys, type the designated repository (`<owner>/<name>`), and press **사전 점검** (preflight check). The coordinator terminal opens only after this check passes. To use your Gemini subscription limits, see [section 3](#3-optional-run-the-gemini-worker-on-your-subscription-agy). **Concurrent workers:** the same tab has a **동시 워커 수** (concurrent workers) box. The default is **자동** (automatic): the app starts conservatively (at most 2 at once) and, as you develop with it, measures how much memory and CPU each worker uses on this computer and adjusts the limit (up to 6). You can instead pick a fixed 1 to 6; it applies immediately. When the limit is reached, a new worker does not fail: it waits until a slot is free. The measurements are estimates from whole-computer changes (your other programs are included), so a fixed value is the way to override them.
+1. **[설정] → 계정** (Accounts tab): log in to Claude Code, GitHub, and Pi with the login buttons. Enter API keys, type the designated repository (`<owner>/<name>`), and press **사전 점검** (preflight check). The coordinator terminal opens only after this check passes. After updating the app, the check runs again by itself the first time the coordinator starts, and lists what failed if it does not pass. To use your Gemini subscription limits, see [section 3](#3-optional-run-the-gemini-worker-on-your-subscription-agy). **Concurrent workers:** the same tab has a **동시 워커 수** (concurrent workers) box. The default is **자동** (automatic): the app starts conservatively (at most 2 at once) and, as you develop with it, measures how much memory and CPU each worker uses on this computer and adjusts the limit (up to 6). You can instead pick a fixed 1 to 6; it applies immediately. When the limit is reached, a new worker does not fail: it waits until a slot is free. The measurements are estimates from whole-computer changes (your other programs are included), so a fixed value is the way to override them.
 2. **[설정] → 설치** (Run folder setup tab): enter the designated repository, a run folder name, and the target project (a git folder with a `main` branch; leave empty for the sample memo program), then press **설치** (Install). If the designated repository does not exist, the app asks whether to create it as private (if the step 1 check failed because the repository was missing, press the preflight check again after it is created).
 3. **Coordinator window** in the middle of the main window: when the terminal appears, talk to the coordinator. The first time, Claude Code asks whether you trust the folder. **The default selection is "No", so pressing Enter alone chooses No. Move down to "Yes, I trust this folder" and press Enter.** With No, the allow list does not apply and the harness hooks may not run.
    - Esc interrupts a turn, and Claude Code commands such as `/compact` work as usual. Pressing Esc while a handoff is running does not stop the handoff; on the next turn the coordinator picks it up again. To stop a handoff, ask the coordinator to stop it (`stop-operator`), not Esc.
@@ -116,12 +116,13 @@ The default is Pi with `GEMINI_API_KEY`. If you want, each run folder can switch
 2. **Turn on and verify (app):** in Settings → 계정 (Accounts), under `Antigravity 워커` (Antigravity worker), choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` once (uses your subscription limits).
 3. **Turn on and verify (CLI):** put `{"runners":{"gemini":{"cli":"agy"}}}` in the run folder's `operator.local.json` (keep any existing values), run `node harness/agy-verify.mjs --run <run folder>`, then `node harness/preflight.mjs --run <run folder>`.
 
-When `agy` updates itself, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
+When `agy` updates itself, or an app update changes what the check looks at, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
 
 **Remaining limitations** (details in [ADR 0014](docs/adr/0014-gemini-worker-agy.md), Korean)
 
 - Protection relies on `agy`'s sandbox. Its documentation says it works only on Windows 11 24H2 or later (from the August 2026 update). We verified `agy` 1.5.24 on one PC only (on 1.5.25 we ran only the check command and one worker).
 - Unlike Pi workers, it reads the target repository's `AGENTS.md` and `GEMINI.md`.
+- `agy` 1.5.25 lets tools through when the safety hook itself fails. Commands now run only if the hook approves them, but in that case file writes inside the work folder, web search and subagents are still not blocked ([T9](docs/checks/T9-agy-hook-failure.md), Korean).
 - We have not checked what files the worker's shell can read, or whether network addresses that are not allowed are blocked. Do not use it on repositories you do not trust.
 - A worker can write to other issue branches of the same handoff, and anywhere under `%TEMP%`.
 - [agy 확인하기] (Verify agy) has not yet been tried with a real `agy` from the installed app.
