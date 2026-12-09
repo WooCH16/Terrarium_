@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-09 (Windows)
+ 노트: [docs/releases/v0.3.15.md](docs/releases/v0.3.15.md).
+
 ### 바뀜 (하네스)
 
 - claude 워커를 Pi가 아니라 **Claude Code**(`claude -p`)로 띄운다([ADR 0015](docs/adr/0015-claude-worker-claude-code.md)). 하네스 훅이 걸리는 대신 명령이 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부로 좁아진다. **Node·파이썬이 아닌 프로젝트의 시험은 claude 워커가 돌리지 못하고**, `ask_operator`와 실행 전 허용 묻기가 없다. claude 워커에는 Pi의 Anthropic 로그인이 더는 필요 없다.
