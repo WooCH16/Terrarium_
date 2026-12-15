@@ -17,6 +17,10 @@ path = "src/bin/guard.rs"
 name = "policy-replay"
 path = "src/bin/policy_replay.rs"
 
+[[bin]]
+name = "realpath-probe"
+path = "src/bin/realpath_probe.rs"
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
@@ -26,5 +30,5 @@ unicode-normalization = "0.1"
 opt-level = 3
 lto = true
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
 strip = true

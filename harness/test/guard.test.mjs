@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs');
+// GUARD_TEST_CMD=<실행 파일>이면 guard.mjs 대신 그 실행 파일(Rust 이식)에 같은 시험을 돌린다(docs/plan-rust-harness.md 2-a).
+const spawnGuard = (args, opts) => (process.env.GUARD_TEST_CMD ? spawnSync(process.env.GUARD_TEST_CMD, args, opts) : spawnSync(process.execPath, [guard, ...args], opts));
 
 const madeRuns = [];
 after(() => { for (const d of madeRuns) rmSync(d, { recursive: true, force: true }); });
@@ -27,7 +29,7 @@ function setup() {
 }
 
 const invoke = (args, stdin) =>
-  spawnSync(process.execPath, [guard, ...args], { input: stdin, encoding: 'utf8' });
+  spawnGuard(args, { input: stdin, encoding: 'utf8' });
 
 test('exit 2 on malformed stdin', () => {
   const { configPath } = setup();
@@ -188,7 +190,7 @@ test('a role or handoff inside the config file cannot stand in for missing args'
 
 // ---- 엄격한 인자 파싱 (fix round 1) ----
 const envWith = (extra = {}) => { const e = { ...process.env, ...extra }; if (extra.HARNESS_REQUIRE_ROLE === undefined) delete e.HARNESS_REQUIRE_ROLE; return e; };
-const invokeEnv = (args, stdin, env) => spawnSync(process.execPath, [guard, ...args], { input: stdin, encoding: 'utf8', env });
+const invokeEnv = (args, stdin, env) => spawnGuard(args, { input: stdin, encoding: 'utf8', env });
 const createIssue = (config) => JSON.stringify({ tool_name: 'Bash', tool_input: { command: `gh issue create --repo ${config.designatedRepo} --title t --body b` } });
 
 test('look-alike role arguments are refused, never run as the coordinator', () => {
@@ -265,12 +267,12 @@ test('T2: 허용·거부·내부 오류 판정이 각각 guard.log에 정확히 
   const stubVisible = ['--visibility-stub', 'PRIVATE'];
 
   // 허용: 읽기
-  const allow = spawnSync(process.execPath, [guard, '--config', configPath, ...stubVisible], { input: JSON.stringify({ tool_name: 'Read', tool_input: { file_path: join(config.targetProject, 'cli.mjs') } }), encoding: 'utf8' });
+  const allow = spawnGuard(['--config', configPath, ...stubVisible], { input: JSON.stringify({ tool_name: 'Read', tool_input: { file_path: join(config.targetProject, 'cli.mjs') } }), encoding: 'utf8' });
   assert.equal(allow.status, 0, allow.stderr);
   assert.equal(log().length, 1);
 
   // 거부: 클론 밖 쓰기
-  const deny = spawnSync(process.execPath, [guard, '--config', configPath, ...stubVisible], { input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(run, 'outside.txt'), content: 'x' } }), encoding: 'utf8' });
+  const deny = spawnGuard(['--config', configPath, ...stubVisible], { input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(run, 'outside.txt'), content: 'x' } }), encoding: 'utf8' });
   assert.equal(deny.status, 2);
   assert.equal(log().length, 2);
 
