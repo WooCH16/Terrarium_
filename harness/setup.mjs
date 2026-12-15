@@ -17,6 +17,7 @@
 // 지정 저장소가 PRIVATE가 아니면(--no-clone, --refresh 제외) 아무것도 쓰지 않고 종료 코드 2로 끝난다.
 // --repo가 owner/name 형식이 아니거나, --refresh에서 기존 harness.json의 지정 저장소와 다르면 아무것도 쓰지 않고 종료 코드 1로 끝난다.
 // HARNESS_GH_BIN은 시험용이다(gh 대신 쓸 실행 파일 또는 .mjs 스크립트).
+import { guardCommandPrefix } from './guard-command.mjs';
 import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync, cpSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -228,7 +229,7 @@ roleFiles.set('.claude/settings.json', JSON.stringify({
     PreToolUse: [{
       matcher: '*',
       // 가드가 시작하지 못하거나 시간을 넘겨도 도구가 통과하지 않게 한다(문제 기록 30).
-      hooks: [{ type: 'command', command: `node "${harnessDir}/guard.mjs" --config "${run}/harness.json"`, onFailure: 'block' }],
+      hooks: [{ type: 'command', command: `${guardCommandPrefix(harnessDir)} --config "${run}/harness.json"`, onFailure: 'block' }],
     }],
     // 컴팩션이 끝나면 압축 후 검증을 하라는 알림과 보존 노트 경로를 대화에 넣는다(소유자 결정 8-20, run-18).
     SessionStart: [{

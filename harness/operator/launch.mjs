@@ -1,4 +1,5 @@
 // 오퍼레이터 세션 실행기: 모드 문서, 세션 설정, 자식 claude 실행, 하달 이름 공간 정리.
+import { guardCommandPrefix } from '../guard-command.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, lstatSync, realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -92,7 +93,7 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
     if (/["`$%]|[\p{Cc}\p{Zl}\p{Zp}]/u.test(fwd(p))) throw new ConfigError(`훅 명령에 쓸 수 없는 문자가 경로에 있습니다: ${JSON.stringify(String(p)).slice(0, 80)}`);
   }
   const role = worker ? 'worker' : mode === 'advise' ? 'advisor-escalation' : `operator-${mode}`;
-  let command = `node "${fwd(harnessDir)}/guard.mjs" --config "${fwd(run)}/harness.json" --role ${role} --handoff ${handoff}`;
+  let command = `${guardCommandPrefix(fwd(harnessDir))} --config "${fwd(run)}/harness.json" --role ${role} --handoff ${handoff}`;
   if (issue != null) {
     if (!Number.isSafeInteger(issue) || !/^[1-9]\d{0,8}$/.test(String(issue))) throw new Error('이슈 번호는 9자리 이하의 양의 정수여야 합니다');
     command += ` --issue ${issue}`;

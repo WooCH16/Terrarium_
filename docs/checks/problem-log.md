@@ -250,11 +250,11 @@
 - **해결방안:** 정하지 않음. 후보: 라벨은 실행 폴더에 만들었다는 표시를 두고 한 번만, 같은 이슈의 읽기는 한 번에 가져와 나눠 쓰기, 독립된 읽기는 병렬로. 언어(Node·Rust)와 무관하게 줄어든다.
 - **이유:** `scripts/bench/run-timing.mjs`로 25건의 기록을 나눠 보고, `gh api rate_limit` 8회로 지연을 쟀다. 자세한 것은 [rust-harness-baseline.md](rust-harness-baseline.md).
 
-### 39. Rust 도구가 이 PC에 없고, 설치 시도가 자동 모드 분류기에 막힘 (남음, 2026-12-15)
+### 39. Rust 도구가 이 PC에 없고, 설치 시도가 자동 모드 분류기에 막힘 (해결, 2026-12-15)
 - **문제 내용:** 2-a(하네스를 Rust로)를 하려면 `rustc`·`cargo`가 필요한데 이 PC에는 없다(`cargo`·`rustc`·`rustup` 모두 없음). Visual Studio 2022 Community는 있지만 C++ 도구(MSVC)와 Windows SDK는 깔려 있지 않다.
 - **원인:** 처음부터 없었다. Windows의 기본 Rust(MSVC)는 C++ 빌드 도구가 있어야 링크된다.
 - **해결방안:** 어시스턴트가 정한 설치안: 공식 `rustup-init`(받은 파일의 SHA-256을 공식 해시와 대조해 같음 확인)을 관리자 권한 없이, 별도 폴더(`%LOCALAPPDATA%\terrarium-rust\{rustup,cargo}`)에 `--no-modify-path --profile minimal --default-host x86_64-pc-windows-gnu`로 설치한다. GNU 호스트는 MSVC·Windows SDK 없이 순수 Rust 코드를 링크한다고 알려져 있다(설치 뒤 헬로 월드로 확인). Visual Studio Build Tools는 설치하지 않는다(PC 전체 변경, 관리자 권한, 수 GB). 되돌리는 법: 그 폴더를 지우면 된다(PATH·레지스트리를 바꾸지 않는다).
-  자동 모드 분류기가 이 설치 호출을 한 번 거부했다. 우회하지 않고 설치 없이 되는 일(코퍼스 도구, 시험 대응표)을 먼저 했다. 설치는 사용자가 허용해야 진행한다.
+  자동 모드 분류기가 이 설치 호출을 한 번 거부했다. 우회하지 않고 설치 없이 되는 일(코퍼스 도구, 시험 대응표)을 먼저 했다. 소유자가 허용해 설치했다(결정 8-66). ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 것을 헬로 월드와 본 크레이트로 확인했다.
 - **이유:** `Get-Command`로 확인했고, `vswhere`로 VS 구성 요소를, `C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC`와 `Windows Kits\10`이 없음을 확인했다.
 
 ## 남은 일 (아직 해결하지 않음)
@@ -276,4 +276,4 @@
 | 동시 워커 수 시험이 빠른 시험·CI에 빠짐(36) | 남음 |
 | 안내문 두 곳의 설정 단추 위치가 화면과 다름(37) | 남음 |
 | 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초(38) | 남음(해결안 후보만 적음) |
-| Rust 도구가 없고 설치 호출이 분류기에 막힘(39) | 남음(사용자 허용 필요) |
+| Rust 도구 설치(39) | 해결(소유자 허용, 결정 8-66) |
