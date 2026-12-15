@@ -43,7 +43,6 @@ lre!(
 );
 lre!(TRAIL_DOT_WS2, &format!(r"[.{JS_WS_CLASS}]+$"));
 lre!(DRIVE_REL_HEAD, r"^[a-zA-Z]:");
-lre!(STREAM_DRIVE, r"^[a-zA-Z]:");
 
 const WORK_DENY: &str = "작업 모드는 이 하달의 gh issue·git -C <대상 프로젝트·통합 폴더·이슈 워크트리> 정해진 모양·run-worker·merge-adapter-enqueue 스크립트만 실행한다";
 const WORKER_DENY: &str = "워커는 정해진 명령(node --test, npm test, python -m pytest·unittest, git status·diff·log·show·add·commit 등)만 쓸 수 있다. 네트워크·파일 조작·셸 명령은 쓸 수 없다";

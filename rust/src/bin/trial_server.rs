@@ -11,68 +11,9 @@ use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use terrarium_harness::guard::{merge_config, role_overrides, RealDeps};
+use terrarium_harness::job::Job;
 use terrarium_harness::jsx::{get, js_str};
 use terrarium_harness::policy::decide;
-
-// ---- Job 개체(kernel32) ----
-#[repr(C)]
-#[derive(Default)]
-struct BasicLimit {
-    per_process_user_time: i64,
-    per_job_user_time: i64,
-    limit_flags: u32,
-    min_ws: usize,
-    max_ws: usize,
-    active_process_limit: u32,
-    affinity: usize,
-    priority_class: u32,
-    scheduling_class: u32,
-}
-#[repr(C)]
-#[derive(Default)]
-struct IoCounters([u64; 6]);
-#[repr(C)]
-#[derive(Default)]
-struct ExtendedLimit {
-    basic: BasicLimit,
-    io: IoCounters,
-    process_mem: usize,
-    job_mem: usize,
-    peak_process: usize,
-    peak_job: usize,
-}
-extern "system" {
-    fn CreateJobObjectW(attrs: *mut u8, name: *const u16) -> *mut u8;
-    fn SetInformationJobObject(job: *mut u8, class: i32, info: *mut u8, len: u32) -> i32;
-    fn AssignProcessToJobObject(job: *mut u8, process: *mut u8) -> i32;
-    fn TerminateJobObject(job: *mut u8, code: u32) -> i32;
-}
-#[derive(Clone, Copy)]
-struct Job(usize);
-impl Job {
-    /// 핸들이 닫히면(서버가 죽으면) 안의 프로세스를 모두 끝낸다.
-    fn new() -> Result<Job, String> {
-        unsafe {
-            let h = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
-            if h.is_null() {
-                return Err("CreateJobObject 실패".into());
-            }
-            let mut info = ExtendedLimit::default();
-            info.basic.limit_flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            if SetInformationJobObject(h, 9, &mut info as *mut _ as *mut u8, std::mem::size_of::<ExtendedLimit>() as u32) == 0 {
-                return Err("SetInformationJobObject 실패".into());
-            }
-            Ok(Job(h as usize))
-        }
-    }
-    fn assign(&self, child: &Child) -> Result<(), String> {
-        use std::os::windows::io::AsRawHandle;
-        unsafe { if AssignProcessToJobObject(self.0 as *mut u8, child.as_raw_handle() as *mut u8) == 0 { Err("AssignProcessToJobObject 실패".into()) } else { Ok(()) } }
-    }
-    fn terminate(&self) {
-        unsafe { TerminateJobObject(self.0 as *mut u8, 1) };
-    }
-}
 
 const ENV_PASS: [&str; 24] = [
     "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH",

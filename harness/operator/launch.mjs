@@ -1,5 +1,6 @@
 // 오퍼레이터 세션 실행기: 모드 문서, 세션 설정, 자식 claude 실행, 하달 이름 공간 정리.
 import { guardCommandPrefix, guardBinFromEnv } from '../guard-command.mjs';
+import { wrapWithJob } from '../supervisor.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, lstatSync, realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -196,7 +197,9 @@ export function launchSession(opts, deps = {}) {
     };
     let child;
     try {
-      child = spawn(bin, args, { cwd, env: { ...process.env, ...settings.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      // HARNESS_JOB_BIN이 있으면 감독자(job-run) 안에서 띄워, 세션이 끝나거나 하네스가 죽을 때 분리된 워커까지 정리한다(알려진 한계 8번).
+      const wrapped = wrapWithJob(bin, args);
+      child = spawn(wrapped.bin, wrapped.args, { cwd, env: { ...process.env, ...settings.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     } catch (e) {
       finish(-1, e.message);
       return;

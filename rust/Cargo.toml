@@ -25,6 +25,10 @@ path = "src/bin/realpath_probe.rs"
 name = "trial-server"
 path = "src/bin/trial_server.rs"
 
+[[bin]]
+name = "job-run"
+path = "src/bin/job_run.rs"
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
