@@ -257,6 +257,11 @@
   자동 모드 분류기가 이 설치 호출을 한 번 거부했다. 우회하지 않고 설치 없이 되는 일(코퍼스 도구, 시험 대응표)을 먼저 했다. 소유자가 허용해 설치했다(결정 8-66). ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 것을 헬로 월드와 본 크레이트로 확인했다.
 - **이유:** `Get-Command`로 확인했고, `vswhere`로 VS 구성 요소를, `C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC`와 `Windows Kits\10`이 없음을 확인했다.
 
+### 40. Rust 웹뷰 껍데기(2-b)가 이 PC의 도구로 빌드되지 않음 (남음, 2026-12-16)
+- **문제 내용:** `wry`+`tao`로 만든 최소 웹뷰 창이 `error calling dlltool 'dlltool.exe': program not found`로 빌드되지 않는다.
+- **원인:** GNU 호스트의 Windows 바인딩 크레이트가 MinGW의 `dlltool`을 요구한다. 이 PC에는 MinGW도 Visual Studio C++ 구성 요소도 없다.
+- **해결방안:** 정하지 않음. 후보: llvm-mingw를 사용자 범위로 설치하거나 Visual Studio C++ 도구를 설치한다. 둘 다 결정 8-66의 허용 범위 밖이라 하지 않았다. 도구가 풀려도 `window.terrarium` 약 40개, ConPTY, 자동 업데이트 이식이 남는다([rust-shell-2b.md](rust-shell-2b.md)).
+- **이유:** `cargo build` 오류 출력, 그리고 Rust 도구 폴더·Git·MSYS2·LLVM에서 `dlltool`을 찾아 없음을 확인했다.
 ## 남은 일 (아직 해결하지 않음)
 
 | 항목 | 상태 |
@@ -277,3 +282,4 @@
 | 안내문 두 곳의 설정 단추 위치가 화면과 다름(37) | 남음 |
 | 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초(38) | 남음(해결안 후보만 적음) |
 | Rust 도구 설치(39) | 해결(소유자 허용, 결정 8-66) |
+| Rust 웹뷰 껍데기(2-b)가 dlltool 없음으로 빌드 안 됨(40) | 남음(허용 범위 밖) |

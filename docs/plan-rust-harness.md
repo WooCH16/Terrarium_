@@ -39,7 +39,7 @@ Terrarium의 병목을 먼저 잰다. 그다음 (1) 하네스 전체를 Rust로 
 | 맨 먼저(결정 기록·이 문서) | 끝 | 결정 8-63~8-65, 커밋 `d405956` |
 | 1 병목 측정 | 끝(기준선) | [rust-harness-baseline.md](checks/rust-harness-baseline.md). 하달 25건 중앙값 141초, 하네스 몫은 준비 12초(9.8%, `gh` 30번이 원인)와 안전장치 호출당 65ms. 모델 호출 0회 사용 |
 | 2-a Rust 하네스 | **진행 중**(안전장치까지 끝) | 안전장치(policy·profiles·guard)를 Rust로 이식하고 판정 코퍼스 1,759건·변형 약 19만 건·guard.test.mjs 22개·CLI 1,085개 대조가 모두 일치. 시작 74ms→24ms, 메모리 52MB→3.4MB. 결과: [rust-harness-after.md](checks/rust-harness-after.md). 옮기지 않은 것: 하달 준비·워커 실행·합치기·설치·사전 점검(대응표의 함수 540개 시험) |
-| 2-b Rust 웹뷰 껍데기 | 아직 | |
+| 2-b Rust 웹뷰 껍데기 | **막힘**(실패로 기록) | wry+	ao가 GNU 호스트에서 dlltool.exe 없음으로 빌드 안 됨. MinGW/VS C++ 설치는 허용 범위 밖. [rust-shell-2b.md](checks/rust-shell-2b.md). 2-a는 유지 |
 | 3 서버 방식 | 아직 | |
 | 비교 보고서 | 아직 | `docs/checks/` |
 
