@@ -21,6 +21,10 @@ path = "src/bin/policy_replay.rs"
 name = "realpath-probe"
 path = "src/bin/realpath_probe.rs"
 
+[[bin]]
+name = "trial-server"
+path = "src/bin/trial_server.rs"
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"

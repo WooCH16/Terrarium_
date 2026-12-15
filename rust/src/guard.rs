@@ -91,6 +91,25 @@ pub fn role_overrides(argv: &[String], require_role: bool) -> Result<Option<Role
     }))
 }
 
+/// 설정 파일 내용에 역할 인자를 합친 설정. 인자가 주어지면 설정 파일 안의 role·handoff·issue·worktree·baseHandoff는 쓰지 않는다(인자만 믿는다).
+pub fn merge_config(file_config: &Value, o: &RoleOverride) -> Value {
+    let mut m = file_config.as_object().cloned().unwrap_or_default();
+    for k in ["role", "handoff", "issue", "worktree", "baseHandoff"] {
+        m.remove(k);
+    }
+    m.insert("role".into(), Value::String(o.role.clone()));
+    m.insert("handoff".into(), Value::String(o.handoff.clone()));
+    if let Some(b) = &o.base_handoff {
+        m.insert("baseHandoff".into(), Value::String(b.clone()));
+    }
+    if let Some(i) = o.issue {
+        m.insert("issue".into(), json!(i));
+    }
+    if let Some(w) = &o.worktree {
+        m.insert("worktree".into(), Value::String(w.clone()));
+    }
+    Value::Object(m)
+}
 // ---- Windows 경로(path.win32.resolve의 필요한 부분) ----
 fn win_resolve(p: &str) -> (String, Vec<String>) {
     let s = p.replace('/', "\\");
@@ -388,24 +407,7 @@ pub fn run(argv: &[String], stdin_text: &str, require_role_env: bool) -> Outcome
     };
     let config: Value = match &ov {
         None => file_config.clone(),
-        Some(o) => {
-            let mut m = file_config.as_object().cloned().unwrap_or_default();
-            for k in ["role", "handoff", "issue", "worktree", "baseHandoff"] {
-                m.remove(k);
-            }
-            m.insert("role".into(), Value::String(o.role.clone()));
-            m.insert("handoff".into(), Value::String(o.handoff.clone()));
-            if let Some(b) = &o.base_handoff {
-                m.insert("baseHandoff".into(), Value::String(b.clone()));
-            }
-            if let Some(i) = o.issue {
-                m.insert("issue".into(), json!(i));
-            }
-            if let Some(w) = &o.worktree {
-                m.insert("worktree".into(), Value::String(w.clone()));
-            }
-            Value::Object(m)
-        }
+        Some(o) => merge_config(&file_config, o),
     };
     let deps = RealDeps { config: &config, visibility_stub: arg(argv, "--visibility-stub").map(|s| s.to_string()) };
     let result = if input.is_null() {
