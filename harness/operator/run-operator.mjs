@@ -119,7 +119,14 @@ function withBodyFile(body, fn) {
 }
 
 export function makeGhDeps(repo, exec = defaultExec()) {
-  const view = (n, fields = 'labels,comments,url') => JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', fields]));
+  const view = (n, fields) => JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', fields]));
+  // 하달 준비의 읽기(상태·보고서 수·URL·의존·팀)는 한 이슈당 gh issue view 한 번으로 모아 읽는다(gh 한 번이 약 400ms, 문제 기록 38).
+  // 읽어 둔 값은 refresh()(세션이 끝난 뒤)와 그 이슈를 바꾸는 호출(setState·comment)에서 버린다. 새로 읽어야 하는 곳은 view()를 직접 부른다.
+  const cache = new Map();
+  const read = (n) => {
+    if (!cache.has(n)) cache.set(n, view(n, 'number,title,state,labels,comments,url,body'));
+    return cache.get(n);
+  };
   const stateLabels = (n, data) => {
     const found = (data.labels ?? []).map((l) => l.name).filter((name) => STATES.includes(name));
     if (found.length > 1) throw new Error(`이슈 #${n}의 상태 라벨이 둘 이상입니다(${found.length}개).`);
@@ -127,38 +134,54 @@ export function makeGhDeps(repo, exec = defaultExec()) {
   };
   const COLORS = { 진행중: '1D76DB', 리뷰대기: 'FBCA04', 허용됨: '0E8A16', 미완료: 'D93F0B', 막힘: 'B60205', 거부목록: '5319E7', 보류: 'C5DEF5', 반영됨: '006B75', 대기: 'BFD4F2', 결정대기: 'F9D0C4', 결정필요: 'E99695', 취소: 'EDEDED' };
   return {
-    // 상태 라벨 9개와 취소 라벨을 만든다(이미 있으면 --force로 색·설명만 갱신). 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
+    // 읽어 둔 이슈 값을 모두 버린다. 세션이 끝난 뒤(라벨·댓글을 워커·리뷰어가 바꿨다) 다시 읽기 전에 부른다.
+    refresh() { cache.clear(); },
+    // 상태 라벨·취소 라벨·결정필요 라벨이 같은 색·설명으로 있게 한다. 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
+    // 목록을 한 번(gh label list) 읽어 없거나 색·설명이 다른 것만 --force로 만든다(전부 같으면 gh 한 번). 목록을 못 읽으면 예전처럼 모두 만든다.
     async ensureLabels() {
-      for (const name of ENSURED_LABELS) exec('gh', ['label', 'create', name, '--repo', repo, '--force', '--color', COLORS[name], '--description', STATES.includes(name) ? `하네스 상태: ${name}` : `하네스: ${name}`]);
+      const spec = (name) => ({ color: COLORS[name], description: STATES.includes(name) ? `하네스 상태: ${name}` : `하네스: ${name}` });
+      let have = null;
+      try {
+        const list = JSON.parse(exec('gh', ['label', 'list', '--repo', repo, '--limit', '200', '--json', 'name,color,description']));
+        if (Array.isArray(list)) have = new Map(list.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
+      } catch { /* 목록을 못 읽으면 모두 만든다 */ }
+      for (const name of ENSURED_LABELS) {
+        const { color, description } = spec(name);
+        const cur = have?.get(name);
+        if (cur && String(cur.color ?? '').toLowerCase() === color.toLowerCase() && (cur.description ?? '') === description) continue;
+        exec('gh', ['label', 'create', name, '--repo', repo, '--force', '--color', color, '--description', description]);
+      }
     },
     async fetchIssue(n) {
-      const data = view(n);
+      const data = read(n);
       const [state] = stateLabels(n, data);
       const report = [...(data.comments ?? [])].reverse().find((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD));
       return { state, url: report?.url || data.url };
     },
     // 이 이슈에 올라온 결과 보고서 댓글 수(재작업 횟수를 세는 데 쓴다. 보고서 없이 끝난 하달은 세지 않는다).
     async countReports(n) {
-      return (view(n).comments ?? []).filter((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD)).length;
+      return (read(n).comments ?? []).filter((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD)).length;
     },
     // 리뷰어 판정을 받은 보고서 수(재작업 한도에 센다, run-8). 판정 없이 끝난 보고서(워커 실패·하네스 결함)는 세지 않는다.
     async countReviewed(n) {
-      return reviewedReports(view(n).comments ?? []);
+      return reviewedReports(read(n).comments ?? []);
     },
     // 이슈 본문의 `## 의존하는 이슈` 번호. 절이 없거나 읽을 수 없으면 빈 목록(대기 판단에만 쓴다).
     async fetchDependsOn(n) {
-      return parseDependsOn(view(n, 'body').body) ?? [];
+      return parseDependsOn(read(n).body) ?? [];
     },
     // 이슈 본문의 `- 담당 팀:` 값(결정 8-29). 없거나 모르는 값이면 null.
     async fetchTeam(n) {
-      return parseTeam(view(n, 'body').body);
+      return parseTeam(read(n).body);
     },
     // 대기 판단용: 본문·라벨·댓글(수정 시각 포함). 합치기 스크립트와 같은 방식으로 읽어 같은 허용 판정 기준(collectAllowed)을 쓴다.
-    fetchIssueData: makeFetchIssueData(exec, repo),
+    fetchIssueData: makeFetchIssueData(exec, repo, read),
+    // 뺄 라벨은 그 순간 새로 읽은 것으로 정한다(읽어 둔 값은 낡았을 수 있다). 바꾼 뒤에는 그 이슈의 읽어 둔 값을 버린다.
     async setState(n, state) {
-      const data = view(n);
+      const data = view(n, 'labels');
       const remove = (data.labels ?? []).map((l) => l.name).filter((name) => STATES.includes(name) && name !== state);
       exec('gh', ['issue', 'edit', String(n), '--repo', repo, '--add-label', state, ...remove.flatMap((l) => ['--remove-label', l])]);
+      cache.delete(n);
     },
     // 결정 이슈(결정 8-44): 본문은 파일로 넘긴다. 새 이슈 번호를 돌려준다.
     async createIssue({ title, body, labels }) {
@@ -171,6 +194,7 @@ export function makeGhDeps(repo, exec = defaultExec()) {
     },
     async comment(n, body) {
       withBodyFile(body, (f) => exec('gh', ['issue', 'comment', String(n), '--repo', repo, '--body-file', f]));
+      cache.delete(n);
     },
   };
 }
@@ -415,6 +439,7 @@ export async function main(argv, env = process.env, deps = {}) {
       if (isStopped(run, handoff)) return stopped;
       ok = r.code === 0 && !r.timedOut;
     }
+    gh.refresh?.(); // 세션 동안 워커·리뷰어가 라벨·댓글을 바꿨다: 아래 읽기는 새로 읽는다
     // 세션이 끝났다: 이 하달의 워커 작업 폴더를 지운다(브랜치는 리뷰·반영에 쓰므로 남긴다). 실패해도 결과는 바꾸지 않는다.
     try { (deps.removeHandoffWorktrees ?? removeHandoffWorktrees)({ handoff, run, memo }); } catch { /* 다음 정리(반영 뒤·멈춤·다시 띄우기)에서 지운다 */ }
 

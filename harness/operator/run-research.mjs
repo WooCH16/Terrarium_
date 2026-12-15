@@ -52,6 +52,7 @@ export async function main(argv, env = process.env, deps = {}) {
     await gh.ensureLabels?.();
     // 한 번만 시도한다(재시작 없음). 시작 실패는 반복하지 않고 바로 오류로 끝낸다.
     const r = await launch({ mode: 'research', handoff, run, harnessDir, issue, prompt, timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT_MS });
+    gh.refresh?.(); // 세션 동안 라벨·댓글이 바뀌었다: 위에서 읽어 둔 값(fetchTeam)을 버리고 아래에서 새로 읽는다
     if (r.spawnError !== undefined) {
       end({ sessionOk: false });
       return fail(`세션을 시작할 수 없습니다: ${r.spawnError}. HARNESS_CLAUDE_BIN(기본 claude)은 실행 파일로 직접 실행할 수 있어야 합니다. claude.exe 또는 .js/.mjs 진입 파일 경로를 HARNESS_CLAUDE_BIN에 지정하세요(.cmd 래퍼는 지원하지 않습니다).`);
