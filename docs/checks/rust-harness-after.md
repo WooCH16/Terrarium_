@@ -2,7 +2,9 @@
 
 날짜: 2026-12-15. 계획: [plan-rust-harness.md](../plan-rust-harness.md), 기준선: [rust-harness-baseline.md](rust-harness-baseline.md), 시험 대응표: [rust-test-map.md](rust-test-map.md).
 **범위: 안전장치 판정(`policy.mjs`·`profiles.mjs`)과 훅 진입점(`guard.mjs`)만 Rust로 옮겼다.** 하달 준비·워커 실행·합치기·설치·사전 점검(약 6,000줄)은 아직 Node다. 아래 수치는 이 범위의 것이다.
-실제 모델 호출은 쓰지 않았다(0 / 5).
+실제 모델 호출은 1회 썼다(1 / 5): 실제 Claude Code 훅 시험.
+
+**환경 전달:** HARNESS_GUARD_BIN을 켜면 launch.mjs가 오퍼레이터 세션의 settings.env에 실어(HARNESS_RUN_DIR와 같은 길) 오퍼레이터의 Bash가 부르는 un-worker까지 전해지고, 거기서 만든 워커 훅 명령도 같은 실행 파일을 쓴다(guard-command.test.mjs). 켜지 않으면 키가 없다.
 
 ## 한 줄 결론
 
@@ -16,6 +18,7 @@
 | 코퍼스 입력을 변형(보이지 않는 글자 U+200B·FEFF·85·2028, 전각 `＃`, NFKC, 슬래시·대소문자 바꾸기, 글자 지우기·끼워 넣기)해 만든 새 입력을 Node 판정과 Rust 판정에 같은 의존 모형으로 | 시드 1~4, 합계 약 19만 건 | **전부 일치**(불일치 0) |
 | `guard.test.mjs`를 실행 파일만 바꿔(`GUARD_TEST_CMD`) 그대로 돌림: 종료 코드, stderr 문구, `guard.log` 모양, 역할 인자 검사, `gh` 시간 초과 닫힘 | 22개 | Node 22/22, **Rust 22/22**. 존재하지 않는 실행 파일로 돌리면 22개 모두 실패해 가짜 통과가 아님을 확인 |
 | 실제 파일시스템·실제 ealpath로 두 가드 실행 파일에 같은 입력: 역할 5가지(코디네이터·operator-work·research·reflect·worker) × 도구(Read·Write·Edit·Bash) × 까다로운 경로(끝의 점·공백·:스트림, 8.3 이름, 정션, 대소문자, .., 슬래시 종류, 보호 파일) | 1,085개 | **종료 코드·거부 사유 모두 일치**(scripts/parity/guard-cli-diff.mjs) |
+| **실제 Claude Code 세션**(haiku, 모델 호출 1회): 제품의 sessionSettings 워커 훅 설정으로 작업 폴더 안 Write 1번과 폴더 밖 Write 1번을 시킴(scripts/bench/real-hook-smoke.mjs) | 1세션 | 안쪽은 통과해 파일이 생기고, 바깥은 Rust 가드가 거부해 파일이 안 생겼다. 거부 사유가 세션에 그대로 전해졌고 logs/h1/guard.log에 두 줄(허용 1, 거부 1)이 Rust 쪽 로그로 남음 |
 | 훅 명령이 실제 셸에서 Rust 가드를 거쳐 역할 인자 검사를 통과하는지(`operator-launch.test.mjs`의 실제 셸 시험) | 1개 | 통과 |
 | `realpath`(정션·대소문자·없는 경로·`..`·UNC) Node 판과 직접 대조 | 38개 경로 | 34개 일치, 4개는 아래 알려진 차이 |
 

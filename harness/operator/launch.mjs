@@ -1,5 +1,5 @@
 // 오퍼레이터 세션 실행기: 모드 문서, 세션 설정, 자식 claude 실행, 하달 이름 공간 정리.
-import { guardCommandPrefix } from '../guard-command.mjs';
+import { guardCommandPrefix, guardBinFromEnv } from '../guard-command.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, lstatSync, realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -107,6 +107,8 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
     claudeMdExcludes: claudeMdExcludes(worker ? worktree : mode === 'advise' ? adviseCwd(run, handoff) : sessionCwd(run, handoff)),
     env: {
       HARNESS_REQUIRE_ROLE: '1',
+      // Rust 가드를 켠 경우 오퍼레이터의 Bash(run-worker)까지 전해 워커 훅 명령도 같은 실행 파일을 쓰게 한다(켜지 않으면 키 없음).
+      ...(guardBinFromEnv() ? { HARNESS_GUARD_BIN: guardBinFromEnv() } : {}),
       // 세션 cwd는 실행 폴더 밖이라 스크립트(run-worker, merge-adapter-* 등)가 실행 폴더를 이 값으로만 찾는다.
       ...(worker ? {} : { HARNESS_RUN_DIR: fwd(run) }),
       CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '1',
