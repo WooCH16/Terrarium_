@@ -45,6 +45,10 @@ test('하달 시간을 구간으로 나눈다', () => {
   assert.equal(r.dispatchMs, 20 * 60_000);
   assert.equal(r.sessionMs, 19 * 60_000 + 40_000);
   assert.equal(r.sessionStartGapMs, 10_000);
+  // 세션이 끝난 뒤 하달 기록이 닫히기까지(마무리) = 하달 끝 - 세션 끝
+  assert.equal(r.afterSessionMs, 10_000);
+  // 세 구간은 하달마다 더하면 하달 전체가 된다(중앙값끼리 빼면 안 되는 이유의 검산)
+  assert.equal(r.sessionStartGapMs + r.sessionMs + r.afterSessionMs, r.dispatchMs);
   assert.deepEqual(r.workers.map((w) => w.ms), [10 * 60_000, 6 * 60_000]);
   assert.equal(r.workersBusyMs, 16 * 60_000);
   // 오퍼레이터만의 시간 = 세션 시간 - 워커 일한 시간

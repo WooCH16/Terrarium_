@@ -245,8 +245,8 @@
 - **이유:** 스모크 화면 캡처와 README의 설명을 대조했다.
 
 ### 38. 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초를 씀 (남음, 2026-12-15)
-- **문제 내용:** 하달 기록을 쓴 뒤 오퍼레이터 세션이 뜨기까지 중앙 12초(25건, 9~20초)가 걸린다. 하달 시간의 약 8.5%이고, 하네스가 직접 쓰는 시간 가운데 가장 크다.
-- **원인:** `run-operator.mjs`의 `ensureLabels()`가 라벨 12개를 `gh label create --force`로 하나씩 만들고(하달마다), 이슈마다 `gh issue view`를 목적별로 따로 부른다(`fetchTeam`·`fetchIssue`·`fetchDependsOn`·`countReports`·`fetchIssueData`). `gh` 한 번이 약 400ms라서 12 × 0.4 ≈ 5초에 이슈 읽기 4~6초가 더해진다. 코드를 센 어림이며 하달 중 실제 호출 수를 센 값은 아니다.
+- **문제 내용:** 하달 기록을 쓴 뒤 오퍼레이터 세션이 뜨기까지 중앙 12초(25건, 9~20초)가 걸린다. 하달 시간의 중앙 9.8%(범위 1~32%)이고, 하네스가 직접 쓰는 시간 가운데 가장 크다.
+- **원인:** `run-operator.mjs`의 `ensureLabels()`가 라벨 12개를 `gh label create --force`로 하나씩 만들고(하달마다), 이슈마다 `gh issue view`를 목적별로 따로 부른다(`fetchTeam`·`fetchIssue`·`fetchDependsOn`·`countReports`·`countReviewed`·`fetchIssueData`). 가짜 `gh`로 현재 코드를 돌려 센 호출 수: 이슈 1개 21번, 이슈 2개 30번(라벨 12 + 이슈 읽기 이슈당 9). `gh` 한 번이 약 400ms라서 준비 26번 ≈ 10.4초에 `git`·Node 1~2초가 더해져 측정한 12초와 맞는다.
 - **해결방안:** 정하지 않음. 후보: 라벨은 실행 폴더에 만들었다는 표시를 두고 한 번만, 같은 이슈의 읽기는 한 번에 가져와 나눠 쓰기, 독립된 읽기는 병렬로. 언어(Node·Rust)와 무관하게 줄어든다.
 - **이유:** `scripts/bench/run-timing.mjs`로 25건의 기록을 나눠 보고, `gh api rate_limit` 8회로 지연을 쟀다. 자세한 것은 [rust-harness-baseline.md](rust-harness-baseline.md).
 

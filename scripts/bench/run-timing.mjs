@@ -68,6 +68,8 @@ export function analyzeHandoff(runDir, handoff) {
     dispatchMs: diff(dStart, dEnd),
     sessionStartGapMs: diff(dStart, sStart),
     sessionMs,
+    // 세션이 끝난 뒤 하달 기록이 닫히기까지(결과 확인·정리). 위 세 구간을 하달마다 더하면 dispatchMs가 된다.
+    afterSessionMs: diff(sEnd, dEnd),
     workers,
     workersBusyMs,
     // 오퍼레이터만의 시간 = 세션 시간에서 워커가 일한 시간을 뺀 것(모델 응답과 도구 호출이 섞여 있다)
@@ -102,6 +104,7 @@ function main() {
     `  전체(하달 시작~끝)      ${fmt(r.dispatchMs)}`,
     `  오퍼레이터 세션 시작 지연 ${fmt(r.sessionStartGapMs)}`,
     `  오퍼레이터 세션         ${fmt(r.sessionMs)}`,
+    `  세션 끝~하달 끝(마무리) ${fmt(r.afterSessionMs)}`,
     ...r.workers.map((w) => `  워커 #${w.issue} (${w.actualModel ?? w.model}, ${w.attempts}회)  ${fmt(w.ms)}`),
     `  워커 합계               ${fmt(r.workersBusyMs)}`,
     `  오퍼레이터만            ${fmt(r.operatorOnlyMs)}`,
