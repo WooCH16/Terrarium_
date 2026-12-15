@@ -13,7 +13,15 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+// 차이 시험(fuzz-policy.mjs)용 모형: 두 구현(Node·Rust)이 똑같이 흉내 낸다. 기록한 응답이 없는 새 입력에도 쓸 수 있다.
+export const modelDeps = {
+  visibility: (repo) => (String(repo).includes('pub') ? 'PUBLIC' : 'PRIVATE'),
+  readFile: (p) => { const s = String(p); if (s.includes('boom')) throw new Error(`ENOENT: ${s}`); return s.includes('leak') ? `x ghp_${'a'.repeat(36)}` : `body ${s}`; },
+  realpath: (p) => String(p).replace(/link/gi, 'real'),
+};
+
 export function depsFrom(log) {
+  if (log.model) return modelDeps;
   const make = (name) => {
     if (!log.present?.[name]) return undefined; // 기록할 때 시험이 넘기지 않은 의존은 넘기지 않는다
     return (...a) => {
