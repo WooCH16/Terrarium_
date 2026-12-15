@@ -37,7 +37,7 @@
 - 정책(`policy.mjs`·`profiles.mjs`)을 고칠 때 Rust 쪽과 코퍼스를 같이 고쳐야 하는 유지보수 비용을 받아들일지.
 
 ## 호환성·안전 확인
-- 기존 시험 전체 1,021개 통과(실패 0, 건너뜀 6). `node scripts/check.js` 통과. 앱·`app/tower` 변경 없음.
+- 마지막 커밋 `5d25bec` 기준 시험 전체 1,029개 중 통과 1,023, 실패 0, 건너뜀 6(기존에 건너뛰던 6개 그대로). 새로 더한 시험(감독자·가드 연결)을 포함한다. `node scripts/check.js` 통과. 앱·`app/tower` 변경 없음.
 - 기본 동작은 Node 그대로이다. 새 파일: `rust/`(이식 크레이트), `harness/guard-command.mjs`(켜는 연결), `scripts/bench`·`scripts/parity`·`scripts/server-trial`(측정·대조·시험 도구), 문서.
 - 환경 변경: 이 PC에 `%LOCALAPPDATA%\terrarium-rust`(Rust 도구, 결정 8-66). 되돌리려면 폴더를 지운다(PATH·레지스트리는 건드리지 않았다).
 
