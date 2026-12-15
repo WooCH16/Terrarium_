@@ -38,7 +38,7 @@ Terrarium의 병목을 먼저 잰다. 그다음 (1) 하네스 전체를 Rust로 
 |---|---|---|
 | 맨 먼저(결정 기록·이 문서) | 끝 | 결정 8-63~8-65, 커밋 `d405956` |
 | 1 병목 측정 | 끝(기준선) | [rust-harness-baseline.md](checks/rust-harness-baseline.md). 하달 25건 중앙값 141초, 하네스 몫은 준비 12초(9.8%, `gh` 30번이 원인)와 안전장치 호출당 65ms. 모델 호출 0회 사용 |
-| 2-a Rust 하네스 | 아직 | |
+| 2-a Rust 하네스 | **막힘: Rust 도구 없음**(문제 기록 39) | 설치 없이 되는 준비는 끝: 판정 코퍼스 1,759건(Node 재생 100%), 시험 대응표([rust-test-map.md](checks/rust-test-map.md)). 설치가 허용되면 ① `rustup`(GNU 호스트, 별도 폴더) 설치 → 헬로 월드 링크 확인 ② `policy`·`profiles`·`guard`를 Rust로 → `replay-policy.mjs --cmd`로 코퍼스 100% 대조 → `guard.test.mjs`의 실행 파일 경로만 바꿔 재사용 → `guard-latency`·`peak-memory`로 다시 재기 |
 | 2-b Rust 웹뷰 껍데기 | 아직 | |
 | 3 서버 방식 | 아직 | |
 | 비교 보고서 | 아직 | `docs/checks/` |
