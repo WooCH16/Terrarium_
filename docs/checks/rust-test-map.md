@@ -114,3 +114,24 @@
 | `app/test/updater.test.mjs` | 3 | 69 | `lib/updater.mjs` |
 | `app/test/workerlimit.test.mjs` | 3 | 47 | `lib/workerlimit.mjs` |
 | `app/test/links.test.mjs` | 2 | 17 | `lib/links.mjs` |
+
+## 판정 코퍼스 (`scripts/parity/data/policy-corpus.jsonl`)
+
+기존 시험 전체(1,017개 실행)를 돌리며 `policy.decide` 호출 1,861건을 기록하고 중복을 없애 **서로 다른 판정 1,759건**(허용 298, 거부 1,459, 던짐 2)으로 모았다.
+개인 경로는 가짜 경로(`C:/corpus/tmp`, `C:/Users/tester`)로 같은 규칙으로 바꿨고 판정은 바뀌지 않는다.
+검증: Node 자신에게 재생해 **1,759/1,759 일치**, 외부 구현 약속(`--cmd`)을 Node로 흉내 내서도 같음, 항상 허용하는 가짜 구현은 거부 263건(작은 코퍼스)을 틀린 것으로 잡았다.
+
+만드는 법(개발 중에만; 하네스 소스는 바꾸지 않는다):
+```
+PARITY_RECORD_DIR=<폴더> NODE_OPTIONS="--import file:///.../scripts/parity/record-register.mjs" node scripts/test.mjs
+node scripts/parity/build-policy-corpus.mjs <폴더> scripts/parity/data/policy-corpus.jsonl
+node scripts/parity/replay-policy.mjs scripts/parity/data/policy-corpus.jsonl [--cmd "<Rust 실행 파일> [인자]"]
+```
+기록 중에만 `module.register()` 폐기 경고가 자식 프로세스 출력에 섞여 시험 하나(`operator-stub` 출력 한 줄 검사)가 실패했다. 기록 없이 돌리면 통과한다(기록 훅 탓이지 하네스 문제가 아님).
+코퍼스는 `policy.mjs`·`profiles.mjs`의 동작을 바꾸는 변경 뒤에는 다시 만들어야 한다. 그래서 일반 시험에는 넣지 않았다(유지보수 부담). Rust 교체 시험 동안만 쓰는 대조 자료다.
+
+## 이 표가 말해 주는 것 (규모)
+
+- 단순 이식으로 끝나는 것은 **판정**(코퍼스 재생)과 **명령**(실행 파일 경로만 교체)이다. 둘 다 합쳐 시험 298개, 4,196줄.
+- **함수** 분류 540개·8,393줄은 Node 함수를 직접 부르는 시험이라 Rust 단위 시험으로 다시 써야 한다. 이 가운데 `operator-merge`(123개, 1,913줄)·`operator-worker`·`operator-launch` 세 파일이 약 2,100줄·250개다.
+- "대응표 100%"를 이번 세션 한 번에 채우는 것은 현실적이지 않을 수 있다. 순서를 판정 → 명령 → 함수(작은 모듈부터)로 두고, 못 채운 부분은 상태 열에 "미이식"으로 숨기지 않고 적는다.

@@ -22,7 +22,8 @@ export function makeSanitizer({ tmp = tmpdir(), home = homedir(), user = userInf
     for (const v of variants(from)) {
       const back = v.includes('\\');
       const toV = back ? to.replace(/\//g, v.includes('\\\\') ? '\\\\' : '\\') : to;
-      rules.push([new RegExp(esc(v), 'gi'), toV]);
+      // 정책은 경로를 소문자로 바꿔 의존을 부르기도 하므로, 원문이 전부 소문자면 가짜 경로도 소문자로 쓴다.
+      rules.push([new RegExp(esc(v), 'gi'), (m) => (m === m.toLowerCase() ? toV.toLowerCase() : toV)]);
     }
   };
   add(tmp, FAKE_TMP); // 더 긴 것(임시 폴더, 홈 아래)을 먼저 바꾼다
