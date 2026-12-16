@@ -5,13 +5,15 @@ pub mod result_draft;
 pub mod route_issue;
 pub mod run_operator;
 pub mod run_research;
+pub mod run_reviewer;
 pub mod stop_operator;
 pub mod wait_operator;
 
 use super::exec::{env_get, exec_file, script_aware, Env, Opts};
 use super::host::Host;
+use super::jev::{ask_jev_with_retry, https, HttpFail, HttpReply, HttpRequest, RETRIES};
 use super::launch::fwd;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// 원본의 UsageError·ConfigError·그 밖의 구분. 보고 줄의 머리말이 다르다.
 pub enum Failure {
@@ -62,6 +64,38 @@ pub fn gh_exec(env: &Env, bin: &str, args: &[&str]) -> Result<String, String> {
     exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024 }).map_err(|e| format!("Command failed: {file} {}\n{}", full.join(" "), e.stderr))
 }
 
+/// Jev를 부른다. 시험의 가짜(askJev, fetch, sleep)가 있으면 그것을 쓴다. 실패는 (JevError인가, 말).
+pub fn ask_jev_through(host: &mut dyn Host, jev: &Value, key: &str, state: &Value, questions: &Value) -> Result<Value, (bool, String)> {
+    if host.injected("askJev") {
+        return host.call("askJev", json!([{ "jev": jev, "key": key, "state": state, "questions": questions }, {}])).map_err(|e| (e.name == "JevError", e.message));
+    }
+    let host = std::cell::RefCell::new(host);
+    let sleep = |ms: u64| {
+        let mut h = host.borrow_mut();
+        if h.injected("sleep") {
+            let _ = h.call("sleep", json!([ms]));
+        } else {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    };
+    // 시험의 가짜 fetch: [url, { method, headers, body }] → { status, retryAfter, text }
+    let transport = |request: &HttpRequest| -> Result<HttpReply, HttpFail> {
+        let mut h = host.borrow_mut();
+        if !h.injected("fetch") {
+            drop(h);
+            return https(request);
+        }
+        let headers: serde_json::Map<String, Value> = request.headers.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+        let reply = h.call("fetch", json!([request.url, { "method": "POST", "headers": headers, "body": request.body }])).map_err(|e| HttpFail::Failed(e.message))?;
+        Ok(HttpReply {
+            status: reply.get("status").and_then(Value::as_u64).unwrap_or(0) as u16,
+            retry_after: reply.get("retryAfter").filter(|v| !v.is_null()).map(|v| crate::jsx::js_str(Some(v))),
+            text: crate::jsx::str_or_empty(reply.get("text")),
+        })
+    };
+    ask_jev_with_retry(jev, Some(key), state, questions, &sleep, RETRIES, &transport).map(|(body, _)| body).map_err(|e| (true, e.message))
+}
+
 pub type Main = fn(&[String], &Env, &mut dyn Host) -> Result<i32, String>;
 
 /// 하달 명령에 시험이 넣는 가짜(이슈 쪽은 issues::NAMES).
@@ -81,6 +115,7 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "route-issue" => Some((route_issue::main, &["write", "writeErr", "askJev", "sleep", "fetch"])),
         "run-operator" => Some((run_operator::main, OPERATOR_NAMES)),
         "run-research" => Some((run_research::main, OPERATOR_NAMES)),
+        "run-reviewer" => Some((run_reviewer::main, &["write", "writeErr", "git", "gh", "askJev", "fetch", "sleep", "fetchIssue", "postComment"])),
         _ => None,
     }
 }

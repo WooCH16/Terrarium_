@@ -235,8 +235,41 @@ pub fn posix_basename(path: &str) -> String {
     String::from_utf16_lossy(&p[start..end])
 }
 
+/// JS의 toFixed(2): 정확히 절반이면 올린다(Rust의 {:.2}는 짝수로 간다).
+pub fn to_fixed2(v: f64) -> String {
+    let exact = format!("{:.40}", v.abs());
+    let dot = exact.find('.').expect("소수점");
+    let mut digits: Vec<u8> = exact[..dot].bytes().chain(exact[dot + 1..dot + 3].bytes()).collect();
+    if exact.as_bytes()[dot + 3] >= b'5' {
+        let mut i = digits.len();
+        loop {
+            if i == 0 {
+                digits.insert(0, b'1');
+                break;
+            }
+            i -= 1;
+            if digits[i] == b'9' {
+                digits[i] = b'0';
+            } else {
+                digits[i] += 1;
+                break;
+            }
+        }
+    }
+    let text = String::from_utf8(digits).expect("숫자");
+    let (whole, frac) = text.split_at(text.len() - 2);
+    format!("{}{whole}.{frac}", if v < 0.0 { "-" } else { "" })
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn to_fixed2_matches_javascript() {
+        for (v, want) in [(0.125, "0.13"), (0.375, "0.38"), (0.005, "0.01"), (1.005, "1.00"), (0.995, "0.99"), (0.0, "0.00"), (1.0, "1.00"), (9.995, "9.99"), (0.7, "0.70")] {
+            assert_eq!(super::to_fixed2(v), want, "{v}");
+        }
+    }
+
     use super::*;
 
     #[test]

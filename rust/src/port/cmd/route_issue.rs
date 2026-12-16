@@ -1,11 +1,11 @@
 //! operator/route-issue.mjs: 이슈 초안을 보고 Jev가 워커 모델·유형·난이도를 판단하고, 코드가 정한다.
-use crate::jsx::{get, js_str, js_trim, truthy};
+use crate::jsx::{get, js_str, js_trim, to_fixed2, truthy};
 use crate::policy::norm_path;
 use crate::port::config::load_operator_config;
 use crate::port::exec::Env;
 use crate::port::github_flow::one_line;
 use crate::port::host::Host;
-use crate::port::jev::{ask_jev_with_retry, find_jev_key, https, HttpFail, HttpReply, HttpRequest, KEY_NAME, RETRIES};
+use crate::port::jev::{find_jev_key, KEY_NAME};
 use crate::port::launch::{fwd, real_path};
 use crate::port::protocol::{DIFFICULTY, ISSUE_KIND, WORKER_MODEL};
 use crate::port::runners::public_ok_of;
@@ -39,32 +39,6 @@ fn routing_questions(cfg: &Value, models: &[String]) -> Value {
     })
 }
 
-/// JS의 toFixed(2): 정확히 절반이면 올린다(Rust의 {:.2}는 짝수로 간다).
-fn fixed2(v: f64) -> String {
-    let exact = format!("{:.40}", v.abs());
-    let dot = exact.find('.').expect("소수점");
-    let mut digits: Vec<u8> = exact[..dot].bytes().chain(exact[dot + 1..dot + 3].bytes()).collect();
-    if exact.as_bytes()[dot + 3] >= b'5' {
-        let mut i = digits.len();
-        loop {
-            if i == 0 {
-                digits.insert(0, b'1');
-                break;
-            }
-            i -= 1;
-            if digits[i] == b'9' {
-                digits[i] = b'0';
-            } else {
-                digits[i] += 1;
-                break;
-            }
-        }
-    }
-    let text = String::from_utf8(digits).expect("숫자");
-    let (whole, frac) = text.split_at(text.len() - 2);
-    format!("{}{whole}.{frac}", if v < 0.0 { "-" } else { "" })
-}
-
 struct Route {
     model: String,
     model_p: f64,
@@ -86,11 +60,11 @@ fn decide_route(answers: &Value, jev: &Value) -> Result<Route, String> {
     let security = get(answers, "touches_security").and_then(|s| get(s, "noul")).and_then(Value::as_f64).unwrap_or(0.0);
     let difficulty = if security >= yes { "어려움" } else if easy >= yes { "쉬움" } else { "어려움" };
     let why = if security >= yes {
-        format!("보안 영향 {}", fixed2(security))
+        format!("보안 영향 {}", to_fixed2(security))
     } else if easy >= yes {
-        format!("쉬움 {}", fixed2(easy))
+        format!("쉬움 {}", to_fixed2(easy))
     } else {
-        format!("쉬움 {} < {}", fixed2(easy), js_str(get(jev, "yes")))
+        format!("쉬움 {} < {}", to_fixed2(easy), js_str(get(jev, "yes")))
     };
     let mut model = js_str(get(m, "choice"));
     let mut note = String::new();
@@ -178,38 +152,10 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<(), (i32, Stri
     let jev = listed("jev");
     let state = json!({ "draft": text });
     let questions = routing_questions(&cfg, &models);
-    let res: Value = if host.injected("askJev") {
-        host.call("askJev", json!([{ "jev": jev, "key": key, "state": state, "questions": questions }, {}])).map_err(|e| (if e.name == "JevError" { 6 } else { 2 }, e.message))?
-    } else {
-        let host = std::cell::RefCell::new(&mut *host);
-        let sleep = |ms: u64| {
-            let mut h = host.borrow_mut();
-            if h.injected("sleep") {
-                let _ = h.call("sleep", json!([ms]));
-            } else {
-                std::thread::sleep(std::time::Duration::from_millis(ms));
-            }
-        };
-        // 시험의 가짜 fetch: [url, { method, headers, body }] → { status, retryAfter, text }
-        let transport = |request: &HttpRequest| -> Result<HttpReply, HttpFail> {
-            let mut h = host.borrow_mut();
-            if !h.injected("fetch") {
-                drop(h);
-                return https(request);
-            }
-            let headers: Map<String, Value> = request.headers.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
-            let reply = h.call("fetch", json!([request.url, { "method": "POST", "headers": headers, "body": request.body }])).map_err(|e| HttpFail::Failed(e.message))?;
-            Ok(HttpReply {
-                status: get(&reply, "status").and_then(Value::as_u64).unwrap_or(0) as u16,
-                retry_after: get(&reply, "retryAfter").filter(|v| !v.is_null()).map(|v| js_str(Some(v))),
-                text: crate::jsx::str_or_empty(get(&reply, "text")),
-            })
-        };
-        ask_jev_with_retry(&jev, Some(&key), &state, &questions, &sleep, RETRIES, &transport).map(|(body, _)| body).map_err(|e| (6, e.message))?
-    };
+    let res = super::ask_jev_through(host, &jev, &key, &state, &questions).map_err(|(is_jev, m)| (if is_jev { 6 } else { 2 }, m))?;
     let d = decide_route(get(&res, "answers").unwrap_or(&Value::Null), &jev).map_err(fail)?;
-    host.write(&format!("{WORKER_MODEL}: {} (Jev 라우팅, 확률 {}{}, {})", d.model, fixed2(d.model_p), d.model_note, js_str(get(&res, "model"))));
-    host.write(&format!("{ISSUE_KIND}: {} (Jev 라우팅, 확률 {})", d.kind, fixed2(d.kind_p)));
+    host.write(&format!("{WORKER_MODEL}: {} (Jev 라우팅, 확률 {}{}, {})", d.model, to_fixed2(d.model_p), d.model_note, js_str(get(&res, "model"))));
+    host.write(&format!("{ISSUE_KIND}: {} (Jev 라우팅, 확률 {})", d.kind, to_fixed2(d.kind_p)));
     host.write(&format!("{DIFFICULTY}: {} (Jev 라우팅, {})", d.difficulty, d.why));
     Ok(())
 }
@@ -222,15 +168,4 @@ pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Stri
             code
         }
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::fixed2;
-    #[test]
-    fn fixed2_matches_javascript() {
-        for (v, want) in [(0.125, "0.13"), (0.375, "0.38"), (0.005, "0.01"), (1.005, "1.00"), (0.995, "0.99"), (0.0, "0.00"), (1.0, "1.00"), (9.995, "9.99"), (0.7, "0.70")] {
-            assert_eq!(fixed2(v), want, "{v}");
-        }
-    }
 }

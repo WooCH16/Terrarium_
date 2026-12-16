@@ -19,6 +19,7 @@ export const PORTED = {
   'route-issue': ['route-issue.test.mjs'],
   'run-operator': ['operator-launch.test.mjs', 'operator-gh-calls.test.mjs', 'operator-research-stop.test.mjs', 'operator-rework.test.mjs', 'owner-decision.test.mjs', 'roles-base.test.mjs', 'run8-fixes.test.mjs', 'scenario.test.mjs', 'github-flow.test.mjs'],
   'run-research': ['operator-research-stop.test.mjs', 'roles-base.test.mjs'],
+  'run-reviewer': ['run-reviewer.test.mjs', 'operator-rework.test.mjs', 'policy.test.mjs'],
 };
 const commands = Object.keys(PORTED);
 const files = [...new Set(Object.values(PORTED).flat())].map((f) => join(root, 'harness', 'test', f));
