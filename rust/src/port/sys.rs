@@ -39,6 +39,50 @@ pub fn cores() -> usize {
     std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
 }
 
+#[repr(C)]
+struct ProcessEntry {
+    size: u32,
+    usage: u32,
+    id: u32,
+    heap: usize,
+    module: u32,
+    threads: u32,
+    parent: u32,
+    priority: i32,
+    flags: u32,
+    exe: [u16; 260],
+}
+extern "system" {
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> *mut u8;
+    fn Process32FirstW(snapshot: *mut u8, entry: *mut ProcessEntry) -> i32;
+    fn Process32NextW(snapshot: *mut u8, entry: *mut ProcessEntry) -> i32;
+    fn CloseHandle(handle: *mut u8) -> i32;
+}
+
+/// 이 프로세스를 띄운 프로세스의 pid(모르면 0).
+pub fn parent_pid() -> u32 {
+    let me = std::process::id();
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(2, 0);
+        if snapshot as isize == -1 {
+            return 0;
+        }
+        let mut entry: ProcessEntry = std::mem::zeroed();
+        entry.size = std::mem::size_of::<ProcessEntry>() as u32;
+        let mut more = Process32FirstW(snapshot, &mut entry);
+        let mut found = 0;
+        while more != 0 {
+            if entry.id == me {
+                found = entry.parent;
+                break;
+            }
+            more = Process32NextW(snapshot, &mut entry);
+        }
+        CloseHandle(snapshot);
+        found
+    }
+}
+
 /// `new Date(ms).toISOString()`
 pub fn iso_from_ms(ms: i64) -> String {
     let secs = ms.div_euclid(1000);

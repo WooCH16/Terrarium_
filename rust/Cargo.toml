@@ -30,6 +30,10 @@ name = "job-run"
 path = "src/bin/job_run.rs"
 
 [[bin]]
+name = "cmd-replay"
+path = "src/bin/cmd_replay.rs"
+
+[[bin]]
 name = "fn-replay"
 path = "src/bin/fn_replay.rs"
 
