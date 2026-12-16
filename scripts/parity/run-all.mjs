@@ -1,5 +1,6 @@
 // Rust 이식의 대조를 한 번에 돌린다(scripts/test.mjs는 Node만 돌린다). Windows와 cargo가 필요하다.
 //   node scripts/parity/run-all.mjs [--cargo <cargo 실행 파일>] [--quick]
+// GNU 툴체인은 빌드에 MinGW의 dlltool.exe가 PATH에 있어야 한다(TLS 라이브러리 schannel).
 // 순서: cargo build·test → 정책 코퍼스 → 함수 코퍼스 → 무작위 대조(정책·잎 모듈·설정·흐름) → 실제 파일시스템의 guard 대조.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -42,6 +43,8 @@ try {
     if (node('무작위 설정 만들기', 'fuzz-config.mjs', '1', quick ? '300' : '2500', file('c'), file('c.jsonl'))) node('무작위 설정', 'replay-fn.mjs', file('c.jsonl'), '--cmd', fnReplay, '--loose');
     if (node('무작위 흐름 만들기', 'fuzz-flow.mjs', '1', quick ? '200' : '1500', file('w'), file('w.jsonl'))) node('무작위 흐름', 'replay-fn.mjs', file('w.jsonl'), '--cmd', fnReplay);
     if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
+    if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
+    node('직접 대조', 'live-diff.mjs', fnReplay);
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

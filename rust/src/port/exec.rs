@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub type Env = HashMap<String, String>;
+
 pub struct ExecError {
     /// "ETIMEDOUT", "ENOBUFS", "ENOENT" 같은 코드(종료 코드로 실패했으면 없음)
     pub code: Option<&'static str>,
@@ -72,6 +74,69 @@ pub fn script_aware(path: &str) -> (String, Vec<String>) {
     }
 }
 
+/// process.execPath에 해당: PATH의 node.exe(없으면 이름 그대로).
+pub fn node_bin() -> String {
+    std::env::var("PATH")
+        .ok()
+        .and_then(|path| path.split(';').filter(|d| !d.is_empty()).map(|d| std::path::Path::new(d.trim_end_matches(['\\', '/'])).join("node.exe")).find(|p| p.is_file()))
+        .map(|p| p.to_string_lossy().replace('/', "\\"))
+        .unwrap_or_else(|| "node".to_string())
+}
+
+/// 콘솔 창 없이 띄울 명령. .cmd·.bat은 Node의 spawn처럼 거부한다(셸을 거치면 인자가 셸 문법으로 읽힌다).
+pub fn new_command(bin: &str) -> Result<Command, &'static str> {
+    let lower = bin.to_ascii_lowercase();
+    if lower.ends_with(".cmd") || lower.ends_with(".bat") {
+        return Err("EINVAL");
+    }
+    let mut cmd = Command::new(bin);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    Ok(cmd)
+}
+
+/// 이 프로세스의 표준 입출력 핸들을 자식에게 물려주지 않게 한다. Rust의 Command는 상속 가능한 핸들을 모두 물려주므로,
+/// 분리 실행을 띄우기 전에 부르지 않으면 분리된 프로세스가 부르는 쪽의 출력 파이프를 끝까지 쥔다.
+pub fn block_handle_inheritance() {
+    #[cfg(windows)]
+    unsafe {
+        extern "system" {
+            fn GetStdHandle(which: u32) -> isize;
+            fn SetHandleInformation(handle: isize, mask: u32, flags: u32) -> i32;
+        }
+        for which in [-10i32, -11, -12] {
+            let h = GetStdHandle(which as u32);
+            if h != 0 && h != -1 {
+                SetHandleInformation(h, 1 /* HANDLE_FLAG_INHERIT */, 0);
+            }
+        }
+    }
+}
+
+fn spawn_quiet(bin: &str, args: &[String], env: &Env, flags: u32) -> std::io::Result<std::process::Child> {
+    let mut cmd = Command::new(bin);
+    cmd.args(args).env_clear().envs(env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(flags);
+    }
+    cmd.spawn()
+}
+/// 분리 실행(부모가 끝나도 산다). Node의 { detached: true, stdio: 'ignore' }.
+pub fn spawn_detached(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
+    spawn_quiet(bin, args, env, 0x0000_0008 | 0x0000_0200) // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+}
+/// 숨은 콘솔을 가진 자식. 부모가 죽으면 같이 끝난다(Node가 분리하지 않은 자식을 다루는 것과 같게).
+pub fn spawn_hidden(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
+    let child = spawn_quiet(bin, args, env, 0x0800_0000)?;
+    crate::job::tie_to_parent(&child);
+    Ok(child)
+}
+
 pub fn exec_file(bin: &str, args: &[String], opts: Opts) -> Result<String, ExecError> {
     let fail = |code| ExecError { code: Some(code), status: None, stdout: String::new(), stderr: String::new() };
     let mut cmd = Command::new(bin);
@@ -85,6 +150,7 @@ pub fn exec_file(bin: &str, args: &[String], opts: Opts) -> Result<String, ExecE
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let mut child = cmd.spawn().map_err(|e| fail(if e.kind() == std::io::ErrorKind::NotFound { "ENOENT" } else { "EUNKNOWN" }))?;
+    crate::job::tie_to_parent(&child);
     let out = Pipe::read(child.stdout.take().expect("stdout"), opts.max_buffer);
     let err = Pipe::read(child.stderr.take().expect("stderr"), opts.max_buffer);
     let started = Instant::now();
@@ -150,6 +216,51 @@ mod tests {
         let (r, took) = cmd("for /l %i in (1,1,100000) do @echo xxxxxxxxxxxxxxxx", Some(Duration::from_secs(60)), 1000);
         assert_eq!(r.err().and_then(|e| e.code), Some("ENOBUFS"));
         assert!(took < Duration::from_secs(5), "{took:?}");
+    }
+
+    // 분리 실행한 프로세스가 부르는 쪽의 출력 파이프를 쥐지 않아야 한다. 도우미 시험을 자식으로 띄워 확인한다.
+    #[test]
+    fn a_detached_grandchild_does_not_hold_the_callers_pipe() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let mut env: Env = std::env::vars().collect();
+        env.insert("TERRARIUM_TEST_DETACH".into(), "1".into());
+        let started = Instant::now();
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_detach".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20 });
+        assert!(out.is_ok(), "{:?}", out.err().map(|e| (e.code, e.status)));
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn helper_detach() {
+        if std::env::var("TERRARIUM_TEST_DETACH").is_err() {
+            return;
+        }
+        block_handle_inheritance();
+        let env: Env = std::env::vars().collect();
+        spawn_detached("ping", &["-n".into(), "12".into(), "127.0.0.1".into()], &env).unwrap();
+    }
+
+    // 부모가 죽으면 분리하지 않은 자식도 끝나야 한다(Node의 libuv 작업 객체와 같게).
+    #[test]
+    fn a_tied_child_dies_with_its_parent() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let mut env: Env = std::env::vars().collect();
+        env.insert("TERRARIUM_TEST_TIE".into(), "1".into());
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_tie".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(20)), max_buffer: 1 << 20 }).ok().expect("도우미");
+        let pid: u32 = out.split("tied=").nth(1).and_then(|s| s.split_whitespace().next()).and_then(|s| s.parse().ok()).expect("pid");
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!crate::job::process_alive(pid), "자식 {pid}이 살아 있다");
+    }
+
+    #[test]
+    fn helper_tie() {
+        if std::env::var("TERRARIUM_TEST_TIE").is_err() {
+            return;
+        }
+        let env: Env = std::env::vars().collect();
+        block_handle_inheritance();
+        let child = spawn_hidden("ping", &["-n".into(), "30".into(), "127.0.0.1".into()], &env).unwrap();
+        println!("tied={}", child.id());
     }
 
     #[test]

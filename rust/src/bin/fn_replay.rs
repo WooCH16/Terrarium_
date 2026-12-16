@@ -3,6 +3,9 @@
 use serde_json::{json, Map, Value};
 use std::io::{BufRead, Write};
 use std::time::Duration;
+
+#[path = "replay/stage3.rs"]
+mod stage3;
 use terrarium_harness::jsx::{get, js_str, str_or_empty};
 use terrarium_harness::port::{config, decision, env_file, github_flow, handoff, issue_body, protocol, report, worker_env, worker_slots};
 
@@ -151,7 +154,7 @@ fn call(module: &str, f: &str, a: &[Option<Value>]) -> Result<Value, String> {
             json!(handoff::next_handoff(&run).map_err(|e| e.to_string())?)
         }
         "acquireSlotIn" => acquire_case(a)?,
-        other => return Err(format!("모르는 함수 {other}")),
+        other => return stage3::call(other, a).ok_or_else(|| format!("모르는 함수 {other}")),
     })
 }
 

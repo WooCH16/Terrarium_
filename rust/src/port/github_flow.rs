@@ -1,9 +1,9 @@
 //! operator/github-flow.mjs: 대상 저장소의 GitHub Actions와 주고받는 공통 도우미. gh·git 호출 모양을 여기서 고정한다.
 use super::exec::{env_get, exec_file, script_aware, ExecError, Opts};
+pub use super::exec::Env;
 use crate::jsx::{js_str, js_trim, JS_WS_CLASS};
 use regex::Regex;
 use serde_json::{json, Value};
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -12,8 +12,6 @@ pub const WORKFLOW_ISSUE: &str = "harness-issue-pr.yml";
 pub const WORKFLOW_HANDOFF: &str = "harness-handoff-pr.yml";
 pub const WORKFLOW_TRAIN: &str = "harness-train.yml";
 pub const WORKFLOW_CI: &str = "harness-ci.yml";
-
-pub type Env = HashMap<String, String>;
 
 static CONTROL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Zl}\p{Zp}]").expect("regex"));
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("[{JS_WS_CLASS}]+")).expect("regex"));

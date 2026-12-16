@@ -41,16 +41,29 @@ extern "system" {
 #[derive(Clone, Copy)]
 pub struct Job(usize);
 
+/// 분리하지 않은 자식을 이 프로세스에 묶는다: 이 프로세스가 끝나면 그 자식도 끝난다(손자는 빠져나간다).
+/// Node(libuv)가 자식에게 하는 것과 같다. 묶지 못해도 실행은 계속한다.
+pub fn tie_to_parent(child: &Child) {
+    static JOB: std::sync::OnceLock<Option<Job>> = std::sync::OnceLock::new();
+    // KILL_ON_JOB_CLOSE | SILENT_BREAKAWAY_OK | BREAKAWAY_OK | DIE_ON_UNHANDLED_EXCEPTION
+    if let Some(job) = JOB.get_or_init(|| Job::with_flags(0x2000 | 0x1000 | 0x0800 | 0x0400).ok()) {
+        let _ = job.assign(child);
+    }
+}
+
 impl Job {
     /// 핸들이 닫히면(만든 프로세스가 죽으면) 안의 프로세스를 모두 끝낸다(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE).
     pub fn new() -> Result<Job, String> {
+        Job::with_flags(0x2000)
+    }
+    fn with_flags(flags: u32) -> Result<Job, String> {
         unsafe {
             let h = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
             if h.is_null() {
                 return Err("CreateJobObject 실패".into());
             }
             let mut info = ExtendedLimit::default();
-            info.basic.limit_flags = 0x2000;
+            info.basic.limit_flags = flags;
             if SetInformationJobObject(h, 9, &mut info as *mut _ as *mut u8, std::mem::size_of::<ExtendedLimit>() as u32) == 0 {
                 return Err("SetInformationJobObject 실패".into());
             }
