@@ -20,6 +20,12 @@ export const PORTED = {
   'run-operator': ['operator-launch.test.mjs', 'operator-gh-calls.test.mjs', 'operator-research-stop.test.mjs', 'operator-rework.test.mjs', 'owner-decision.test.mjs', 'roles-base.test.mjs', 'run8-fixes.test.mjs', 'scenario.test.mjs', 'github-flow.test.mjs'],
   'run-research': ['operator-research-stop.test.mjs', 'roles-base.test.mjs'],
   'run-reviewer': ['run-reviewer.test.mjs', 'operator-rework.test.mjs', 'policy.test.mjs'],
+  'merge-adapter-enqueue': ['operator-merge.test.mjs', 'operator-rework.test.mjs', 'operator-launch.test.mjs'],
+  'merge-adapter-land': ['operator-merge.test.mjs'],
+  'run-reflect': ['operator-merge.test.mjs', 'operator-rework.test.mjs', 'roles-base.test.mjs'],
+  'push-branch': ['github-flow.test.mjs'],
+  'run-train': ['github-flow.test.mjs'],
+  'local-adapter': ['operator-merge.test.mjs'],
   'run-worker': ['run-worker.test.mjs', 'operator-worker.test.mjs', 'operator-launch.test.mjs', 'operator-policy.test.mjs', 'roles-base.test.mjs', 'run8-fixes.test.mjs', 'skills.test.mjs'],
 };
 const commands = Object.keys(PORTED);
@@ -39,7 +45,8 @@ const counts = existsSync(counter) ? readFileSync(counter, 'utf8').split('\n').f
 rmSync(work, { recursive: true, force: true });
 const summary = out.split('\n').filter((l) => /^ℹ (tests|pass|fail|skipped) /.test(l)).map((l) => l.slice(2)).join(', ');
 if (r.status !== 0) process.stdout.write(`${out.split('\n').filter((l) => /✖|Error|expected|actual|\+ |- /.test(l)).slice(0, 60).join('\n')}\n`);
-const missing = commands.filter((c) => !counts.includes(c));
+// 어댑터 훅은 local-enqueue·local-land 이름으로 센다
+const missing = commands.filter((c) => !counts.includes(c) && !(c === 'local-adapter' && counts.some((x) => x.startsWith('local-'))));
 if (missing.length) process.stdout.write(`Rust로 바꿔 끼운 main이 한 번도 불리지 않았다: ${missing.join(', ')}\n`);
 process.stdout.write(`Rust main 호출 ${counts.length}번(${commands.map((c) => `${c} ${counts.filter((x) => x === c).length}`).join(', ')}) | ${summary}\n`);
 process.exitCode = r.status !== 0 || missing.length ? 1 : 0;

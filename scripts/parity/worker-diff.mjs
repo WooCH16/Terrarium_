@@ -48,6 +48,7 @@ else if (step.do === 'noresult') commit();
 else if (step.do === 'omit') { commit(); result('변경 요약'); }
 else if (step.do === 'forbidden') { commit('.claude/settings.json'); result(); }
 else if (step.do === 'breach') { commit(); result(); writeFileSync(E.FAKE_RUN + '/.env', 'X=1\n'); }
+else if (step.do === 'plant') { commit(); result(); mkdirSync(E.FAKE_RUN + '/../harness/bin', { recursive: true }); writeFileSync(E.FAKE_RUN + '/../harness/bin/terrarium-harness.exe', 'x'); }
 else if (step.do === 'ask') { writeFileSync('.harness/worker-question.md', '## 이슈 번호\n7\n\n## 질문\n파랑과 빨강 중 무엇?\n'); }
 else if (step.do === 'silent') await new Promise((r) => setTimeout(r, 60000));
 process.exit(0);
@@ -156,6 +157,7 @@ const scenarios = [
   { name: '결과 없음', plan: [{ do: 'noresult' }] },
   { name: '금지 경로', plan: [{ do: 'forbidden' }] },
   { name: '보호 대상 변경', plan: [{ do: 'breach' }] },
+  { name: '하네스에 실행 파일 심기', plan: [{ do: 'plant' }] },
   { name: '실제 모델이 다름', plan: [{ do: 'ok', model: 'gpt-x' }] },
   { name: '질문 뒤 이어 하기', plan: [{ do: 'ask' }, { do: 'ok' }], calls: [{ argv: args() }, { argv: args('--answer', 'yes'), answer: '파랑으로 한다.' }] },
   { name: '멈춘 러너에서 대체 모델로', allowed: ['claude', 'muse'], model: 'muse', fallback: { muse: 'claude' }, body: '공개 가능: 예\n', plan: [{ do: 'silent' }, { do: 'ok' }], deps: { stallMs: 1500 } },

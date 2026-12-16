@@ -1,11 +1,14 @@
 //! 명령줄 진입점들(operator/*.mjs의 main).
 pub mod ask_advisor;
 pub mod issues;
+pub mod merge_adapter;
+pub mod push_branch;
 pub mod result_draft;
 pub mod route_issue;
 pub mod run_operator;
 pub mod run_research;
 pub mod run_reviewer;
+pub mod run_train;
 pub mod run_worker;
 pub mod stop_operator;
 pub mod wait_operator;
@@ -118,6 +121,13 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "run-research" => Some((run_research::main, OPERATOR_NAMES)),
         "run-reviewer" => Some((run_reviewer::main, &["write", "writeErr", "git", "gh", "askJev", "fetch", "sleep", "fetchIssue", "postComment"])),
         "run-worker" => Some((run_worker::main, &["write", "writeErr", "fetchIssueBody", "fetchIssueComments", "available", "git", "probe", "onAsk", "onAnswered"])),
+        "merge-adapter-enqueue" => Some((merge_adapter::main_enqueue, &["write", "writeErr", "fetchIssueData", "setState", "isStopped", "runTests", "afterTest", "beforeFinal", "now", "adapter.enqueue", "adapter.land"])),
+        "merge-adapter-land" => Some((merge_adapter::main_land, &["write", "writeErr", "fetchIssueData", "setState", "isStopped", "runTests", "afterTest", "beforeFinal", "now", "adapter.enqueue", "adapter.land"])),
+        "run-reflect" => Some((merge_adapter::main_reflect, &["write", "writeErr", "fetchIssueData", "setState", "isStopped", "runTests", "afterTest", "beforeFinal", "now", "adapter.enqueue", "adapter.land"])),
+        "push-branch" => Some((push_branch::main, &["write", "writeErr", "remoteGit"])),
+        "run-train" => Some((run_train::main, &["write", "writeErr"])),
+        "local-enqueue" => Some((merge_adapter::adapter_enqueue, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
+        "local-land" => Some((merge_adapter::adapter_land, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         _ => None,
     }
 }

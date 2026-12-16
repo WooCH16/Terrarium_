@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 // fetch가 돌려주는 Response는 JSON으로 옮길 수 없어 필요한 것만 옮긴다.
 async function invoke(deps, name, args) {
-  const value = await deps[name](...args);
+  const dot = name.indexOf('.');
+  const value = dot < 0 ? await deps[name](...args) : await deps[name.slice(0, dot)][name.slice(dot + 1)](...args);
   if (value instanceof Set) return [...value];
   if (name !== 'fetch') return value;
   const retryAfter = typeof value.headers?.get === 'function' ? value.headers.get('retry-after') : 'NaN';
@@ -21,8 +22,11 @@ export async function bridgeMain(command, argv, env = process.env, deps = {}) {
   const functions = [];
   const values = {};
   for (const [k, v] of Object.entries(deps)) {
-    if (typeof v === 'function') functions.push(k);
-    else if (v !== undefined) values[k] = v;
+    if (typeof v === 'function') { functions.push(k); continue; }
+    if (v === undefined) continue;
+    values[k] = v;
+    // 객체가 든 가짜(어댑터)의 함수는 이름.함수로 알린다
+    if (v !== null && typeof v === 'object') for (const [n, f] of Object.entries(v)) if (typeof f === 'function') functions.push(`${k}.${n}`);
   }
   if (process.env.TERRARIUM_PARITY_COUNT) appendFileSync(process.env.TERRARIUM_PARITY_COUNT, `${command}\n`);
   const child = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });

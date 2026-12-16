@@ -12,7 +12,7 @@ fn main() {
     let name = args.next().unwrap_or_default();
     let argv: Vec<String> = args.collect();
     let env: Env = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
-    let Some((run, _)) = cmd::find(&name) else {
+    let Some((run, _)) = cmd::find(&name).filter(|_| !name.starts_with("local-")) else {
         eprintln!("오류: 모르는 명령입니다: {name}");
         std::process::exit(2);
     };
@@ -21,13 +21,14 @@ fn main() {
         "run-worker" => Some((None, true)),
         "run-operator" => Some((Some("last-wait"), false)),
         "run-research" => Some((Some("last-wait-research"), false)),
+        "push-branch" => Some((Some("last-wait-push"), false)),
+        "run-train" => Some((Some("last-wait-train"), false)),
         _ => None,
     };
     let result = match detached {
         Some((record, detachable)) => std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| {
-            let harness = exe.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_default();
-            let script = harness.join("operator").join(format!("{name}.mjs"));
-            let entry = Entry { exe: fwd(&exe.to_string_lossy()), command: name.clone(), script: script.to_string_lossy().into_owned() };
+            // script는 원본처럼 진입 파일의 이름만 적는다(last-wait)
+            let entry = Entry { exe: fwd(&exe.to_string_lossy()), command: name.clone(), script: format!("{name}.mjs") };
             cli_entry(&entry, &argv, &env, CliOptions { record, detachable }, &mut |a, e, io| run(a, e, &mut RealHost(io)))
         }),
         None => run(&argv, &env, &mut RealHost(&mut Io::console())),

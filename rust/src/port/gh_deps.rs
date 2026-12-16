@@ -37,10 +37,11 @@ fn color(name: &str) -> &'static str {
 /// gh 호출. 실패하면 stdout·stderr까지 돌려준다.
 pub struct GhExec {
     env: Env,
+    timeout: Option<std::time::Duration>,
 }
 impl GhExec {
     pub fn new(env: Env) -> GhExec {
-        GhExec { env }
+        GhExec { env, timeout: None }
     }
     fn command(&self) -> (String, Vec<String>) {
         match env_get(&self.env, "HARNESS_GH_BIN").filter(|c| !c.is_empty()) {
@@ -52,7 +53,7 @@ impl GhExec {
         let (file, mut full) = self.command();
         full.extend(args.iter().cloned());
         // 이슈 여러 개를 한 번에 읽으면 응답이 1MB를 넘을 수 있다
-        exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024, ..Default::default() })
+        exec_file(&file, &full, Opts { env: None, timeout: self.timeout, max_buffer: 16 * 1024 * 1024, ..Default::default() })
     }
     pub fn run(&self, args: &[&str]) -> Result<String, String> {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
@@ -71,7 +72,7 @@ pub fn reviewed_reports(comments: &[Value]) -> usize {
 }
 
 /// Date.parse(ISO 8601). 읽지 못하면 None(원본의 NaN).
-fn date_parse(v: Option<&Value>) -> Option<i64> {
+pub(crate) fn date_parse(v: Option<&Value>) -> Option<i64> {
     let s = v.and_then(Value::as_str)?;
     let (body, offset) = if let Some(b) = s.strip_suffix('Z') {
         (b, 0)
@@ -115,6 +116,13 @@ pub struct GhDeps {
 }
 
 impl GhDeps {
+    /// gh 호출에 시간 제한을 둔다(합치기·올리기 스크립트의 ghExec)
+    pub fn with_timeout(repo: &str, env: Env, timeout: std::time::Duration) -> GhDeps {
+        let mut deps = GhDeps::new(repo, env);
+        deps.exec.timeout = Some(timeout);
+        deps
+    }
+
     pub fn new(repo: &str, env: Env) -> GhDeps {
         GhDeps { repo: repo.to_string(), exec: GhExec::new(env), cache: HashMap::new(), repo_labels: None, failures: Vec::new(), after_session: false }
     }

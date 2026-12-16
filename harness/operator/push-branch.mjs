@@ -263,6 +263,11 @@ export async function main(argv, env = process.env, deps = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // CI 기다림은 Bash 도구의 10분 제한을 넘을 수 있다: 하달처럼 분리 실행하고 9분 뒤 종료 코드 8과 대기 번호를 낸다.
-  const { cliEntry } = await import('./background.mjs');
-  process.exitCode = await cliEntry({ main, entry: fileURLToPath(import.meta.url), record: 'last-wait-push' });
+  const { runNative } = await import('../native.mjs');
+  const native = runNative('push-branch', process.argv.slice(2));
+  if (native !== null) process.exitCode = native;
+  else {
+    const { cliEntry } = await import('./background.mjs');
+    process.exitCode = await cliEntry({ main, entry: fileURLToPath(import.meta.url), record: 'last-wait-push' });
+  }
 }

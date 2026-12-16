@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 pub type Env = HashMap<String, String>;
 
+#[derive(Debug)]
 pub struct ExecError {
     /// "ETIMEDOUT", "ENOBUFS", "ENOENT" 같은 코드(종료 코드로 실패했으면 없음)
     pub code: Option<&'static str>,

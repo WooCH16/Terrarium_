@@ -30,7 +30,7 @@
 | 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **옮김**(2026-12-16): 10개와 프로세스 실행 도우미. 함수 코퍼스 1,181건과 무작위 대조(잎 모듈·설정·흐름·가짜 gh·로컬 저장소·자리 표)가 모두 같음. 대조 없음: 자원 측정(`createSampler`), 메모리 실측에 따르는 자동 한도(`currentLimit`), `poll`, 자리를 기다리는 반복(Rust 단위 시험만). `node scripts/parity/run-all.mjs`로 한 번에 돌린다. 아직 명령에 연결하지 않음 |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | **옮김**(2026-12-16): 순수한 부분은 무작위 76,500건, 네트워크·git·자식 프로세스는 직접 대조 139건이 같음. 대조 없음: 분리 실행의 띄우기·기다리기(`startAndWait`·`waitFor`·`cliEntry`)는 4단계의 명령 시험에서 확인. 빌드에 MinGW `dlltool`이 PATH에 있어야 함 |
 | 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **옮김**(2026-12-16): 명령 9개를 옮기고 진입 파일에 연결. `harness/bin/terrarium-harness.exe`가 있으면 Rust로, 없으면 Node로 돈다(`harness/native.mjs`, 만들기 `node scripts/build-native.mjs`, 지우기 `--remove`). 실행 파일은 저장소와 설치 파일에 넣지 않는다(`.gitignore`, `extraResources`의 `!bin/**`). 대조: 기존 시험 487개가 Rust `main`으로 통과, 워커 16가지 상황의 결과물(`worker-diff.mjs`), 진입 파일 22건과 분리 실행·대기의 교차 읽기(`entry-diff.mjs`). 대조 없음: 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우(Rust·Node 섞임) |
-| 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | |
+| 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | **옮김**(2026-12-17): `merge-adapter`(enqueue·land·reflect)·`push-branch`·`run-train`을 옮기고 진입 파일에 연결. 합치기 시험은 어댑터 자체(`createLocalSequential`)도 Rust로 바꿔 끼워 돌린다(`enqueue` 52번·`land` 94번). 판단 함수 4개는 무작위 13,000건, 진짜 git·진짜 `node --test`·가짜 gh로 enqueue→reflect가 같음(`merge-diff.mjs`). 대조 없음: 진짜 원격 저장소와 Actions, Node와 Rust가 같은 순간에 잠금을 겨루는 경우(잠금 파일 모양은 같음) |
 | 6 | `setup`·`preflight`·`github-workflows`·`guard` 연결·`agy-guard`·`agy-mcp`·`agy-verify`(`classifyCommand`는 `pi-ask.js`와 두 벌이 되므로 별도 대조 코퍼스) | 설치 → 사전 점검 → 하달 | |
 | 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | |
 | 8 | 실제 하달 확인 | 하달 1~3번 | |
@@ -40,6 +40,7 @@
 
 ## 원본과 일부러 다르게 한 것
 
+- `push-branch`·`run-train`에서 gh·git이 예기치 않게 실패한 때의 문구: 원본은 Node의 `Command failed: <명령>` 전문을, Rust는 표준 오류 내용을 싣는다(종료 코드는 같다).
 - 워커 자원 학습(`run-worker`)은 러너가 도는 동안에만 잰다. 원본은 명령 전체 구간에서 잰다(한도 학습 값에만 영향).- 모델 출력의 짝 없는 서로게이트 글자는 U+FFFD가 된다(Rust 문자열은 담을 수 없다).
 - 멈춤 표시가 있는 세션에는 지시문을 보내지 않고 끝낸다(원본은 보내기 전에 끝나는 것에 기댄다).
 - 어드바이저 답은 글자 경계에서 해독한다(원본은 깨질 수 있다, 문제 기록 42).

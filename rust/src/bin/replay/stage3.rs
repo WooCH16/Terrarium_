@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use terrarium_harness::jsx::{get, js_str, str_or_empty, truthy};
 use terrarium_harness::port::exec::Env;
-use terrarium_harness::port::{background, jev, launch, model_exec, observer, runners};
+use terrarium_harness::port::{background, jev, launch, merge, model_exec, observer, runners};
 
 type Args<'a> = &'a [Option<Value>];
 
@@ -31,6 +31,19 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
     let opt = |i: usize| arg(i).filter(|v| !v.is_null()).map(|v| js_str(Some(v)));
     let null = Value::Null;
     Some(match f {
+        "collectAllowed" => {
+            let login = arg(1).and_then(|o| get(o, "reviewerLogin")).and_then(Value::as_str);
+            Value::Array(merge::collect_allowed(arg(0).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]), login))
+        }
+        "rejectionOf" => json!(merge::rejection_of(arg(0).unwrap_or(&null), arg(1).and_then(|o| get(o, "reviewerLogin")).and_then(Value::as_str))),
+        "excludeDependents" => {
+            let blocked: Vec<u64> = arg(1).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect();
+            Value::Array(merge::exclude_dependents(arg(0).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]), &blocked))
+        }
+        "orderAllowed" => {
+            let (ordered, cyclic) = merge::order_allowed(arg(0).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]));
+            json!({ "ordered": ordered, "cyclic": cyclic })
+        }
         "publicOkOf" => json!(runners::public_ok_of(&text(0))),
         "difficultyOf" => json!(runners::difficulty_of(&text(0))),
         "resolveModel" => {

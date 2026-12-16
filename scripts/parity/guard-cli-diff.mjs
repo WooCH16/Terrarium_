@@ -55,18 +55,36 @@ for (const role of roles) {
   }
 }
 
+// harness/bin/의 실행 파일은 옮긴 명령을 대신 실행하므로 어떤 역할도 만들거나 바꿀 수 없어야 한다. 같기만 해서는 안 되고 둘 다 거부해야 한다.
+const harnessTargets = ['bin/terrarium-harness.exe', 'BIN/Terrarium-Harness.exe.', 'bin\\new.exe', 'native.mjs', 'operator/../bin/terrarium-harness.exe'].map((p) => `${harnessDir}\\${p}`);
+let mustDeny = 0;
+for (const role of roles) {
+  for (const path of harnessTargets) {
+    for (const input of [
+      { tool_name: 'Write', tool_input: { file_path: path, content: 'x' }, cwd: wt },
+      { tool_name: 'Edit', tool_input: { file_path: path, old_string: 'y', new_string: 'x' }, cwd: wt },
+      { tool_name: 'Bash', tool_input: { command: `cp a.txt "${path}"` }, cwd: wt },
+      { tool_name: 'Bash', tool_input: { command: `mv a.txt "${path}"` }, cwd: wt },
+      { tool_name: 'Bash', tool_input: { command: `echo x > "${path}"` }, cwd: wt },
+    ]) { cases.push({ role, input, deny: true }); mustDeny++; }
+  }
+}
+
 const norm = (r) => ({ code: r.status, reason: (r.stderr || '').replace(/^\[하네스 가드\] 거부: /, '').trim() });
 let diff = 0;
 const shown = [];
 const t0 = Date.now();
-for (const { role, input } of cases) {
+let allowed = 0;
+for (const { role, input, deny } of cases) {
   const args = ['--config', cfgPath, '--visibility-stub', 'PRIVATE', ...role.args];
   const stdin = JSON.stringify(input);
   const a = norm(spawnSync(process.execPath, [guardMjs, ...args], { input: stdin, encoding: 'utf8' }));
   const b = norm(spawnSync(rust, args, { input: stdin, encoding: 'utf8' }));
+  if (deny && (a.code !== 2 || b.code !== 2)) { allowed++; if (allowed <= 8) process.stdout.write(`  거부해야 하는데 통과: ${role.name} ${input.tool_name} ${input.tool_input.file_path ?? input.tool_input.command} Node=${a.code} Rust=${b.code}\n`); }
   if (a.code !== b.code || a.reason !== b.reason) { diff++; if (shown.length < 8) shown.push({ role: role.name, tool: input.tool_name, path: input.tool_input.file_path ?? input.tool_input.command, node: a, rust: b }); }
 }
 process.stdout.write(`경우 ${cases.length}개(${((Date.now() - t0) / 1000).toFixed(0)}초) 중 종료 코드·거부 사유가 다른 것 ${diff}개\n`);
 for (const s of shown) process.stdout.write(`  ${s.role} ${s.tool} ${s.path}\n    Node=${JSON.stringify(s.node)}\n    Rust=${JSON.stringify(s.rust)}\n`);
 rmSync(run, { recursive: true, force: true });
-if (diff) process.exitCode = 1;
+process.stdout.write(`harness/bin·native.mjs 쓰기 ${mustDeny}개 중 통과시킨 것 ${allowed}개\n`);
+if (diff || allowed) process.exitCode = 1;

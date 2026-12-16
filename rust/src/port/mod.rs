@@ -14,6 +14,7 @@ pub mod issue_body;
 pub mod jev;
 pub mod jev_review;
 pub mod launch;
+pub mod merge;
 pub mod model_exec;
 pub mod observer;
 pub mod protocol;
