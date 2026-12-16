@@ -1,5 +1,6 @@
-﻿// 하달 한 번의 준비~마무리(run-operator)에서 gh·git이 몇 번 불리는지 센다. 모델·네트워크는 쓰지 않는다(가짜 gh, 세션은 바로 성공).
-//   node scripts/bench/gh-census.mjs [--issues 7,8] [--json]
+// 하달 한 번의 준비~마무리(run-operator)에서 gh·git이 몇 번 불리는지 센다. 모델·네트워크는 쓰지 않는다(가짜 gh, 세션은 바로 성공).
+//   node scripts/bench/gh-census.mjs [--issues 7,8] [--new-issues] [--json]
+// --new-issues는 상태 라벨이 없는 처음 하달(진행중을 붙이는 호출이 더 든다), 없으면 리뷰대기 라벨이 있는 다시 하달이다.
 // 같은 임시 실행 폴더에서 두 번 돌린다: 1회째는 라벨이 없는 저장소(처음), 2회째는 라벨이 이미 있는 저장소(평소). 끝나면 지운다.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +33,7 @@ try {
     const labelState = `${run}/gh-labels`;
     const env = { ...process.env, HARNESS_RUN_DIR: run, HARNESS_GH_BIN: join(here, 'fake-gh.mjs'), FAKE_GH_LOG: labelState };
     process.env.FAKE_GH_LOG = labelState; // run-operator의 gh 실행은 부모 환경을 그대로 물려준다
+    process.env.FAKE_GH_NEW_ISSUES = argv.includes('--new-issues') ? '1' : '';
     const before = existsSync(labelState) ? readFileSync(labelState, 'utf8').split('\n').filter(Boolean).length : 0;
     const t = process.hrtime.bigint();
     const code = await main(['--issues', issuesArg], env, {
