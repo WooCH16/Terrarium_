@@ -3,7 +3,7 @@
 use serde_json::{json, Map, Value};
 use std::io::{BufRead, Write};
 use terrarium_harness::jsx::{get, js_str, str_or_empty};
-use terrarium_harness::port::{decision, handoff, issue_body, protocol, report, worker_env};
+use terrarium_harness::port::{config, decision, env_file, github_flow, handoff, issue_body, protocol, report, worker_env, worker_slots};
 
 /// undefined 표시는 "없음"으로, 객체 안의 undefined 값은 키를 뺀다(JS에서 읽으면 둘 다 undefined).
 fn decode(v: &Value) -> Option<Value> {
@@ -78,8 +78,69 @@ fn call(module: &str, f: &str, a: &[Option<Value>]) -> Result<Value, String> {
         "handoffNames" => handoff::handoff_names(arg(0), arg(1), arg(2))?,
         "ownsPath" => json!(handoff::owns_path(arg(0), arg(1), arg(2))?),
         "workerEnv" => Value::Object(worker_env::worker_env(arg(0).and_then(Value::as_object).unwrap_or(&Map::new()))),
+        "loadOperatorConfig" => config::load_operator_config(&str_or_empty(arg(0)), arg(1).and_then(|o| get(o, "run")).and_then(Value::as_str))?,
+        "readSecret" => {
+            let o = arg(1).cloned().unwrap_or(Value::Null);
+            let env = get(&o, "env").and_then(Value::as_object).map(|e| e.iter().map(|(k, v)| (k.clone(), js_str(Some(v)))).collect()).unwrap_or_default();
+            let text = |k: &str| get(&o, k).and_then(Value::as_str);
+            env_file::read_secret(&str_or_empty(arg(0)), &env, text("run"), text("harnessDir"))?.map(|s| json!({ "value": s.value, "source": s.source })).unwrap_or(Value::Null)
+        }
+        "autoLimit" => {
+            let o = arg(0).cloned().unwrap_or(Value::Null);
+            let n = |v: &Value, k: &str| get(v, k).and_then(Value::as_f64).unwrap_or(0.0);
+            let s = get(&o, "stats").cloned().unwrap_or(Value::Null);
+            let stats = worker_slots::Stats { count: n(&s, "count") as usize, mem_bytes: n(&s, "memBytes"), cpu_pct: n(&s, "cpuPct") };
+            json!(worker_slots::auto_limit(n(&o, "cores") as usize, n(&o, "totalMem"), n(&o, "freeMem"), n(&o, "running"), stats))
+        }
+        "learnedFile" => {
+            let run = scratch("worker-resources.json", &str_or_empty(arg(0)));
+            let s = worker_slots::learned(&run);
+            json!({ "count": s.count, "memBytes": number(s.mem_bytes), "cpuPct": number(s.cpu_pct) })
+        }
+        "recordSampleFile" => {
+            let run = scratch("worker-resources.json", &str_or_empty(arg(0)));
+            let s = arg(1).cloned().unwrap_or(Value::Null);
+            let n = |k: &str| get(&s, k).and_then(Value::as_f64).unwrap_or(0.0);
+            let sample = worker_slots::Sample { mem_bytes: n("memBytes"), cpu_pct: n("cpuPct"), n: n("n") as u64 };
+            worker_slots::record_sample(&run, &sample, arg(2).and_then(Value::as_i64).unwrap_or(0))?;
+            json!(std::fs::read_to_string(worker_slots::stats_file(&run)).map_err(|e| e.to_string())?)
+        }
+        "readSettingFile" => {
+            let run = scratch("worker-limit.json", &str_or_empty(arg(0)));
+            worker_slots::read_setting(&run).map(Value::from).unwrap_or_else(|| json!("auto"))
+        }
+        "writeSettingFile" => {
+            let run = scratch("worker-limit.json", "");
+            let value = match arg(0) {
+                Some(Value::String(s)) if s == "auto" => None,
+                v => Some(v.and_then(Value::as_f64).filter(|f| f.fract() == 0.0).map(|f| f as i64).unwrap_or(-1)),
+            };
+            worker_slots::write_setting(&run, value)?;
+            json!(std::fs::read_to_string(worker_slots::setting_file(&run)).map_err(|e| e.to_string())?)
+        }
+        "ONE_LINE" => json!(github_flow::one_line(&js_str(arg(0)))),
+        "targetOf" => github_flow::target_of(arg(0).unwrap_or(&Value::Null)).map(|(repo, remote)| json!({ "repo": repo, "remote": remote })).unwrap_or(Value::Null),
+        "ciWait" | "trainWait" => {
+            let env = arg(0).and_then(Value::as_object).map(|e| e.iter().map(|(k, v)| (k.clone(), js_str(Some(v)))).collect()).unwrap_or_default();
+            let (wait, poll) = if f == "ciWait" { github_flow::ci_wait(&env) } else { github_flow::train_wait(&env) };
+            let ms = |d: std::time::Duration| number(d.as_nanos() as f64 / 1e6);
+            json!({ "waitMs": ms(wait), "pollMs": ms(poll) })
+        }
+        "readChecks" => github_flow::checks_from(&str_or_empty(arg(0))),
         other => return Err(format!("모르는 함수 {other}")),
     })
+}
+
+/// 정수면 정수로(JSON.stringify와 같은 모양).
+fn number(f: f64) -> Value {
+    if f.fract() == 0.0 { json!(f as i64) } else { json!(f) }
+}
+/// 파일 하나만 든 임시 실행 폴더.
+fn scratch(name: &str, content: &str) -> String {
+    let dir = std::env::temp_dir().join(format!("fn-replay-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("임시 폴더");
+    std::fs::write(dir.join(name), content).expect("임시 파일");
+    dir.to_string_lossy().replace('\\', "/")
 }
 
 fn main() {

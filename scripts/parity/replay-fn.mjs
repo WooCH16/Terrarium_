@@ -11,6 +11,9 @@ import { encode } from './fn-encode.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [file, ...rest] = process.argv.slice(2);
 const cmd = rest[0] === '--cmd' ? rest[1] : null;
+// --loose: 오류 문장 끝의 괄호 설명(운영체제·JSON 파서가 쓴 말)은 구현마다 다르므로 지우고 비교한다.
+const loose = rest.includes('--loose');
+const trim = (o) => (loose && typeof o?.error === 'string' ? { error: o.error.replace(/ ?\([^()]*(\([^()]*\))?[^()]*\)\.?$/, '') } : o);
 const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean);
 const rows = lines.map((l) => JSON.parse(l));
 const decode = (v) => {
@@ -39,7 +42,7 @@ rows.forEach((row, i) => {
   const want = 'error' in row ? { error: row.error } : { result: row.result };
   const k = `${row.module}:${row.fn}`;
   byFn[k] = (byFn[k] ?? 0) + 1;
-  if (!isDeepStrictEqual(outputs[i], want)) {
+  if (!isDeepStrictEqual(trim(outputs[i]), trim(want))) {
     if (bad++ < 8) process.stdout.write(`다름 ${k} 인자=${JSON.stringify(row.args).slice(0, 160)}\n  원본 ${JSON.stringify(want).slice(0, 200)}\n  구현 ${JSON.stringify(outputs[i]).slice(0, 200)}\n`);
   }
 });

@@ -1,0 +1,50 @@
+// Rust 이식의 대조를 한 번에 돌린다(scripts/test.mjs는 Node만 돌린다). Windows와 cargo가 필요하다.
+//   node scripts/parity/run-all.mjs [--cargo <cargo 실행 파일>] [--quick]
+// 순서: cargo build·test → 정책 코퍼스 → 함수 코퍼스 → 무작위 대조(정책·잎 모듈·설정·흐름) → 실제 파일시스템의 guard 대조.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const args = process.argv.slice(2);
+const cargo = args.includes('--cargo') ? args[args.indexOf('--cargo') + 1] : 'cargo';
+const quick = args.includes('--quick');
+const rel = join(root, 'rust', 'target', 'release');
+const work = mkdtempSync(join(tmpdir(), 'parity-'));
+const failed = [];
+
+function step(name, file, argv, opts = {}) {
+  const r = spawnSync(file, argv, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts });
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+  const ok = r.status === 0;
+  if (!ok) failed.push(name);
+  process.stdout.write(`${ok ? '통과' : '실패'} ${name}: ${ok ? out.at(-1) ?? '' : `\n${out.slice(-20).join('\n')}`}\n`);
+  return ok;
+}
+const node = (name, script, ...argv) => step(name, process.execPath, [join(here, script), ...argv]);
+
+try {
+  const manifest = ['--manifest-path', join(root, 'rust', 'Cargo.toml'), '--release'];
+  if (step('cargo build', cargo, ['build', ...manifest])) {
+    step('cargo test', cargo, ['test', ...manifest]);
+    const replay = join(rel, 'policy-replay.exe');
+    const fnReplay = join(rel, 'fn-replay.exe');
+    const data = join(here, 'data');
+    node('정책 코퍼스', 'replay-policy.mjs', join(data, 'policy-corpus.jsonl'), '--cmd', replay);
+    node('함수 코퍼스', 'replay-fn.mjs', join(data, 'fn-corpus.jsonl'), '--cmd', fnReplay);
+    const count = quick ? '300' : '3000';
+    const file = (n) => join(work, n);
+    if (node('무작위 정책 만들기', 'fuzz-policy.mjs', join(data, 'policy-corpus.jsonl'), '--n', quick ? '2000' : '20000', '--out', file('p.jsonl'))) node('무작위 정책', 'replay-policy.mjs', file('p.jsonl'), '--cmd', replay);
+    if (node('무작위 잎 모듈 만들기', 'fuzz-fn.mjs', '1', count, file('f.jsonl'))) node('무작위 잎 모듈', 'replay-fn.mjs', file('f.jsonl'), '--cmd', fnReplay);
+    if (node('무작위 설정 만들기', 'fuzz-config.mjs', '1', quick ? '300' : '2500', file('c'), file('c.jsonl'))) node('무작위 설정', 'replay-fn.mjs', file('c.jsonl'), '--cmd', fnReplay, '--loose');
+    if (node('무작위 흐름 만들기', 'fuzz-flow.mjs', '1', quick ? '200' : '1500', file('w'), file('w.jsonl'))) node('무작위 흐름', 'replay-fn.mjs', file('w.jsonl'), '--cmd', fnReplay);
+    node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+process.stdout.write(failed.length ? `실패 ${failed.length}: ${failed.join(', ')}\n` : '모두 통과\n');
+process.exitCode = failed.length ? 1 : 0;
