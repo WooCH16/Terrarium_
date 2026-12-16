@@ -29,7 +29,7 @@
 | 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | **통과**(아래) |
 | 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **옮김**(2026-12-16): 10개와 프로세스 실행 도우미. 함수 코퍼스 1,181건과 무작위 대조(잎 모듈·설정·흐름·가짜 gh·로컬 저장소·자리 표)가 모두 같음. 대조 없음: 자원 측정(`createSampler`), 메모리 실측에 따르는 자동 한도(`currentLimit`), `poll`, 자리를 기다리는 반복(Rust 단위 시험만). `node scripts/parity/run-all.mjs`로 한 번에 돌린다. 아직 명령에 연결하지 않음 |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | **옮김**(2026-12-16): 순수한 부분은 무작위 76,500건, 네트워크·git·자식 프로세스는 직접 대조 139건이 같음. 대조 없음: 분리 실행의 띄우기·기다리기(`startAndWait`·`waitFor`·`cliEntry`)는 4단계의 명령 시험에서 확인. 빌드에 MinGW `dlltool`이 PATH에 있어야 함 |
-| 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **진행**: 명령 9개를 옮김. 기존 시험 487개가 Rust `main`으로 통과(447번 호출, `scripts/parity/command-tests.mjs`: 시험 전용 로드 훅이 `main`만 바꿔 끼우고 가짜 호출을 되부른다). 워커는 16가지 상황의 결과물(출력·기록·설정·입력 글·러너가 받은 환경 변수 이름·브랜치·agy 가짜 홈)이 Node와 같음(`worker-diff.mjs`). 대조 없음: 분리 실행(`cliEntry`)을 거친 실행, 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우. 남음: 진입 파일 연결 |
+| 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **옮김**(2026-12-16): 명령 9개를 옮기고 진입 파일에 연결. `harness/bin/terrarium-harness.exe`가 있으면 Rust로, 없으면 Node로 돈다(`harness/native.mjs`, 만들기 `node scripts/build-native.mjs`, 지우기 `--remove`). 실행 파일은 저장소와 설치 파일에 넣지 않는다(`.gitignore`, `extraResources`의 `!bin/**`). 대조: 기존 시험 487개가 Rust `main`으로 통과, 워커 16가지 상황의 결과물(`worker-diff.mjs`), 진입 파일 22건과 분리 실행·대기의 교차 읽기(`entry-diff.mjs`). 대조 없음: 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우(Rust·Node 섞임) |
 | 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | |
 | 6 | `setup`·`preflight`·`github-workflows`·`guard` 연결·`agy-guard`·`agy-mcp`·`agy-verify`(`classifyCommand`는 `pi-ask.js`와 두 벌이 되므로 별도 대조 코퍼스) | 설치 → 사전 점검 → 하달 | |
 | 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | |
@@ -39,7 +39,8 @@
 설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 조사해 적고 배포하지 않는다.
 
 ## 원본과 일부러 다르게 한 것
-- 모델 출력의 짝 없는 서로게이트 글자는 U+FFFD가 된다(Rust 문자열은 담을 수 없다).
+
+- 워커 자원 학습(`run-worker`)은 러너가 도는 동안에만 잰다. 원본은 명령 전체 구간에서 잰다(한도 학습 값에만 영향).- 모델 출력의 짝 없는 서로게이트 글자는 U+FFFD가 된다(Rust 문자열은 담을 수 없다).
 - 멈춤 표시가 있는 세션에는 지시문을 보내지 않고 끝낸다(원본은 보내기 전에 끝나는 것에 기댄다).
 - 어드바이저 답은 글자 경계에서 해독한다(원본은 깨질 수 있다, 문제 기록 42).
 - Jev의 시간 상한은 응답 본문까지 포함한다(원본은 머리까지만).

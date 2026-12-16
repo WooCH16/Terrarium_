@@ -47,6 +47,7 @@ try {
     node('직접 대조', 'live-diff.mjs', fnReplay);
     node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
+    node('진입 파일 대조(Node·Rust)', 'entry-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

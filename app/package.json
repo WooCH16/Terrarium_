@@ -53,6 +53,7 @@
         "filter": [
           "**/*",
           "!test/**",
+          "!bin/**",
           "!e2e/scenarios/**",
           "!**/.env",
           "!**/.env.*",

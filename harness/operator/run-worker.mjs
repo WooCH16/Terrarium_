@@ -809,6 +809,11 @@ export function protectedChanges(before, after) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // 분리 실행(background.mjs): 오퍼레이터의 Bash 호출은 10분에서 끊기거나 백그라운드로 넘어간다. 9분 안에 안 끝나면 종료 코드 8과 대기 번호.
-  const { cliEntry } = await import('./background.mjs');
-  process.exitCode = await cliEntry({ main, entry: fileURLToPath(import.meta.url), detachable: true });
+  const { runNative } = await import('../native.mjs');
+  const native = runNative('run-worker', process.argv.slice(2));
+  if (native !== null) process.exitCode = native;
+  else {
+    const { cliEntry } = await import('./background.mjs');
+    process.exitCode = await cliEntry({ main, entry: fileURLToPath(import.meta.url), detachable: true });
+  }
 }

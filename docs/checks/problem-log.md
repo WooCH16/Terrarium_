@@ -298,6 +298,12 @@ ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 �
 - **해결방안:** 첫 조각을 무조건 버리지 말고 제목으로 시작하는 조각만 남긴다. Rust 이식은 원본과 같게 두었다. 고치려면 두 구현을 함께 고친다(사용자 결정).
 - **이유:** 검사 관문이 조용히 덜 보는 결함이다. 이식 중에 판정 동작을 바꾸면 대조가 흐려지므로 따로 고친다.
 
+### 47. PowerShell에서 전체 시험을 돌리면 워크플로 시험 4건이 실패함 (환경, 미해결, 2026-12-16)
+- **문제 내용:** `node --test "harness/test/*.test.mjs"`를 PowerShell에서 돌리면 `workflows.test.mjs`의 4건이 `/bin/bash: C:Users…: No such file or directory`(종료 코드 127)로 실패한다. Git의 `bash`를 PATH 앞에 두면 통과한다.
+- **원인:** PATH에서 먼저 잡히는 `bash`가 `C:\Windows\System32\bash.exe`(WSL)다. 시험이 넘기는 Windows 경로를 읽지 못한다.
+- **해결방안:** 시험에서 Git의 bash를 찾아 쓰거나, 찾지 못하면 건너뛴다. 이번 이식 범위 밖이라 고치지 않았다. 지금은 `$env:PATH="C:\Program Files\Git\bin;$env:PATH"`로 돌린다.
+- **이유:** 코드 결함이 아니라 실행 환경 문제지만, 처음 보는 사람이 코드 고장으로 읽기 쉽다.
+
 ## 남은 일 (아직 해결하지 않음)
 
 | 항목 | 상태 |
