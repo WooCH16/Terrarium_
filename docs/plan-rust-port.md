@@ -27,7 +27,7 @@
 |---|---|---|---|
 | 0 | beta 병합, 전체 시험 기준선, 시험 대응표 다시 계산 | 시험 실패 0 | 병합 `01e7aa0` |
 | 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | **통과**(아래) |
-| 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | |
+| 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **진행**: 6개 완료(`protocol`·`issue-body`·`report`·`decision`·`handoff`·`worker-env`). 코퍼스 1,179건과 무작위 96,000건이 같음. 남음: `config`·`worker-slots`·`github-flow`·`env-file` |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | |
 | 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | |
 | 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | |

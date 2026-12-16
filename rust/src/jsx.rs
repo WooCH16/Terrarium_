@@ -36,7 +36,12 @@ fn js_number(n: &serde_json::Number) -> String {
         return u.to_string();
     }
     let f = n.as_f64().unwrap_or(f64::NAN);
-    if f.fract() == 0.0 && f.abs() < 1e21 {
+    // JS는 1e21 이상과 1e-7 미만을 지수 모양("1e+21", "1e-7")으로 쓴다.
+    if f != 0.0 && (f.abs() >= 1e21 || f.abs() < 1e-6) {
+        let s = format!("{f:e}");
+        return if s.contains("e-") { s } else { s.replace('e', "e+") };
+    }
+    if f.fract() == 0.0 {
         format!("{}", f as i128)
     } else {
         format!("{f}")

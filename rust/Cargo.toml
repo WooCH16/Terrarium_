@@ -29,6 +29,10 @@ path = "src/bin/trial_server.rs"
 name = "job-run"
 path = "src/bin/job_run.rs"
 
+[[bin]]
+name = "fn-replay"
+path = "src/bin/fn_replay.rs"
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
