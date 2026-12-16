@@ -50,6 +50,7 @@ try {
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
     node('진입 파일 대조(Node·Rust)', 'entry-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('합치기 대조(Node·Rust)', 'merge-diff.mjs', join(rel, 'terrarium-harness.exe'));
+    node('올리기·트레인 대조(Node·Rust)', 'push-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

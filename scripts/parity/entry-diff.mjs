@@ -149,6 +149,12 @@ try {
   for (const k of ['node→rust', 'rust→node', 'rust→rust']) compare(`죽은 분리 실행 ${k}`, dead['node→node'], dead[k]);
   if (!/"asking":\{"code":5/.test(asked['node→node']) || !/완료/.test(asked['node→node'])) { failed++; console.log(`묻는 기준 실행이 의도한 경로가 아닙니다: ${asked['node→node'].slice(0, 600)}`); }
   if (!/"code":2/.test(dead['node→node']) || !/결과 없이/.test(dead['node→node'])) { failed++; console.log(`죽은 기준 실행이 의도한 경로가 아닙니다: ${dead['node→node'].slice(0, 600)}`); }
+  // 제품 실행 파일은 시험 전용 명령(local-*)을 받지 않는다
+  for (const name of ['local-enqueue', 'local-land']) {
+    total++;
+    const r = spawnSync(exe, [name, '[]'], { encoding: 'utf8' });
+    if (r.status !== 2 || !/모르는 명령/.test(`${r.stderr}`)) { failed++; console.log(`시험 전용 명령을 받았습니다: ${name} ${r.status}`); }
+  }
 } finally {
   try { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { console.log(`임시 폴더를 지우지 못했습니다: ${root}`); }
 }
