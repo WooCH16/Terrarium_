@@ -127,6 +127,34 @@ export function makeGhDeps(repo, exec = defaultExec()) {
     if (!cache.has(n)) cache.set(n, view(n, 'number,title,state,labels,comments,url,body'));
     return cache.get(n);
   };
+  // 이슈 여러 개를 gh api graphql 한 번으로 미리 읽어 cache를 채운다(이슈마다 issue view + 댓글 REST 두 번이던 것이 이슈 수와 상관없이 한 번).
+  // 못 읽은 이슈(오류·없는 이슈·라벨이나 댓글이 100개를 넘어 다음 쪽이 있음)는 채우지 않아 예전처럼 하나씩 읽는다. 쿼리에는 검증한 양의 정수 이슈 번호만 붙이고 저장소 이름은 변수(-F)로 넘긴다.
+  const GRAPHQL_ISSUE = 'number title state body url labels(first:100){pageInfo{hasNextPage} nodes{id name description color}} comments(first:100){pageInfo{hasNextPage} nodes{databaseId author{login} body url createdAt updatedAt}}';
+  const prefetch = (numbers) => {
+    const ns = [...new Set(numbers)].filter((n) => Number.isSafeInteger(n) && n > 0 && !cache.has(n));
+    const [owner, name] = String(repo).split('/');
+    if (ns.length === 0 || !owner || !name) return;
+    try {
+      const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${ns.map((n) => `i${n}:issue(number:${n}){${GRAPHQL_ISSUE}}`).join(' ')}}}`;
+      const found = JSON.parse(exec('gh', ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`]))?.data?.repository;
+      if (!found || typeof found !== 'object') return;
+      for (const n of ns) {
+        const issue = found[`i${n}`];
+        if (!issue || typeof issue !== 'object' || issue.labels?.pageInfo?.hasNextPage !== false || issue.comments?.pageInfo?.hasNextPage !== false) continue;
+        const nodes = Array.isArray(issue.comments.nodes) ? issue.comments.nodes.filter((c) => c && typeof c === 'object') : [];
+        const comments = nodes.map((c) => ({ id: c.databaseId, author: { login: c.author?.login ?? 'ghost' }, body: c.body, url: c.url, createdAt: c.createdAt, updatedAt: c.updatedAt }));
+        const t = (c) => Date.parse(c.createdAt);
+        comments.sort((a, b) => (t(a) - t(b)) || (Number(a.id) - Number(b.id)) || 0);
+        cache.set(n, {
+          number: issue.number, title: issue.title, state: issue.state, body: issue.body, url: issue.url,
+          labels: (issue.labels.nodes ?? []).filter(Boolean),
+          comments: comments.map((c) => ({ body: c.body, url: c.url, createdAt: c.createdAt, author: c.author })),
+          restComments: comments,
+        });
+      }
+    } catch { /* 못 읽으면 채우지 않는다: 이슈를 하나씩 읽는다 */ }
+  };
+  const fetchOne = makeFetchIssueData(exec, repo, read);
   const stateLabels = (n, data) => {
     const found = (data.labels ?? []).map((l) => l.name).filter((name) => STATES.includes(name));
     if (found.length > 1) throw new Error(`이슈 #${n}의 상태 라벨이 둘 이상입니다(${found.length}개).`);
@@ -136,6 +164,7 @@ export function makeGhDeps(repo, exec = defaultExec()) {
   return {
     // 읽어 둔 이슈 값을 모두 버린다. 세션이 끝난 뒤(라벨·댓글을 워커·리뷰어가 바꿨다) 다시 읽기 전에 부른다.
     refresh() { cache.clear(); },
+    prefetch,
     // 상태 라벨·취소 라벨·결정필요 라벨이 같은 색·설명으로 있게 한다. 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
     // 목록을 한 번(gh label list) 읽어 없거나 색·설명이 다른 것만 --force로 만든다(전부 같으면 gh 한 번). 목록을 못 읽으면 예전처럼 모두 만든다.
     async ensureLabels() {
@@ -175,7 +204,13 @@ export function makeGhDeps(repo, exec = defaultExec()) {
       return parseTeam(read(n).body);
     },
     // 대기 판단용: 본문·라벨·댓글(수정 시각 포함). 합치기 스크립트와 같은 방식으로 읽어 같은 허용 판정 기준(collectAllowed)을 쓴다.
-    fetchIssueData: makeFetchIssueData(exec, repo, read),
+    // 미리 읽은 값(restComments)이 있으면 그것으로, 없으면 하나씩(issue view + 댓글 REST) 읽는다.
+    async fetchIssueData(n) {
+      const e = read(n);
+      if (!e.restComments) return fetchOne(n);
+      const { restComments, ...view } = e;
+      return { ...view, number: n, comments: restComments };
+    },
     // 뺄 라벨은 그 순간 새로 읽은 것으로 정한다(읽어 둔 값은 낡았을 수 있다). 바꾼 뒤에는 그 이슈의 읽어 둔 값을 버린다.
     async setState(n, state) {
       const data = view(n, 'labels');
@@ -244,6 +279,7 @@ export async function main(argv, env = process.env, deps = {}) {
     const git = deps.git ?? ((cwd, args) => execFileSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim());
     const gh = deps.fetchIssue && deps.setState ? deps : makeGhDeps(config.designatedRepo, defaultExec(env));
 
+    gh.prefetch?.(issues); // 넘긴 이슈를 한 번에 미리 읽는다(gh 호출 수를 줄인다)
     // 담당 팀(결정 8-29): 하달 하나는 한 팀의 이슈만 받는다. 섞이면 하달 폴더를 만들기 전에 거부한다. 모두 팀 없음이면 옛 방식이다.
     let team = null;
     if (gh.fetchTeam) {
@@ -440,6 +476,7 @@ export async function main(argv, env = process.env, deps = {}) {
       ok = r.code === 0 && !r.timedOut;
     }
     gh.refresh?.(); // 세션 동안 워커·리뷰어가 라벨·댓글을 바꿨다: 아래 읽기는 새로 읽는다
+    gh.prefetch?.(issues);
     // 세션이 끝났다: 이 하달의 워커 작업 폴더를 지운다(브랜치는 리뷰·반영에 쓰므로 남긴다). 실패해도 결과는 바꾸지 않는다.
     try { (deps.removeHandoffWorktrees ?? removeHandoffWorktrees)({ handoff, run, memo }); } catch { /* 다음 정리(반영 뒤·멈춤·다시 띄우기)에서 지운다 */ }
 

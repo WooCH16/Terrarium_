@@ -23,6 +23,20 @@ function stub({ labels = [], body = '## 담당 팀\n- 담당 팀: dev\n\n## 의�
     if (args[0] === 'issue' && args[1] === 'view') {
       return JSON.stringify({ url: 'https://x/issues/7', body, labels: state.labels.map((name) => ({ name })), comments: state.comments });
     }
+    if (args[0] === 'api' && args[1] === 'graphql') {
+      if (state.graphqlFails) throw new Error('gh: graphql 실패');
+      const q = args.find((a) => a.startsWith('query='));
+      const data = {};
+      for (const m of q.matchAll(/i(\d+):issue/g)) {
+        const n = Number(m[1]);
+        data[`i${n}`] = state.missing?.includes(n) ? null : {
+          number: n, title: 't', state: 'OPEN', body, url: 'https://x/issues/7',
+          labels: { pageInfo: { hasNextPage: false }, nodes: state.labels.map((name) => ({ name })) },
+          comments: { pageInfo: { hasNextPage: state.moreComments?.includes(n) ?? false }, nodes: state.comments.map((c, i) => ({ databaseId: i + 1, author: state.ghostComment === i ? null : { login: 'u' }, body: c.body, url: c.url, createdAt: `2026-01-0${i + 1}T00:00:00Z`, updatedAt: `2026-01-0${i + 1}T00:00:00Z` })) },
+        };
+      }
+      return JSON.stringify({ data: { repository: data } });
+    }
     if (args[0] === 'api') return JSON.stringify(state.rest ?? []);
     if (args[0] === 'issue' && args[1] === 'edit') {
       const add = args[args.indexOf('--add-label') + 1];
@@ -144,7 +158,7 @@ test('fetchIssueData도 같은 읽기를 쓴다: 이슈 하나의 모든 읽기�
   for (const f of ['number', 'title', 'state', 'labels', 'body', 'url']) assert.ok(fields.split(',').includes(f), `${f}를 읽어야 한다`);
 });
 // 하달 한 번 전체(run-operator main, 가짜 gh)의 호출 수 예산. 늘어나면 하달마다 약 0.4초씩 느려진다.
-test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘의 gh 호출이 7번 이하, 이슈 하나는 5번 이하', () => {
+test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘도, 이슈 하나도 gh 호출이 3번 이하', () => {
   const census = fileURLToPath(new URL('../../scripts/bench/gh-census.mjs', import.meta.url));
   const steady = (issues) => {
     const r = spawnSync(process.execPath, [census, '--issues', issues, '--json'], { encoding: 'utf8', timeout: 120000 });
@@ -155,6 +169,101 @@ test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘의 gh �
     assert.equal(rounds[1].ghByKind['label create'] ?? 0, 0, '평소에는 라벨을 만들지 않는다');
     return rounds[1].ghCalls;
   };
-  assert.ok(steady('7,8') <= 7);
-  assert.ok(steady('7') <= 5);
+  assert.ok(steady('7,8') <= 3);
+  assert.ok(steady('7') <= 3);
+});
+// ---------- 이슈 여러 개를 GraphQL 한 번으로 미리 읽기 ----------
+const reads = async (gh, n) => ({
+  team: await gh.fetchTeam(n), dep: await gh.fetchDependsOn(n), issue: await gh.fetchIssue(n),
+  reports: await gh.countReports(n), reviewed: await gh.countReviewed(n),
+});
+
+test('prefetch: 이슈 둘을 gh api graphql 한 번으로 읽고, 이후 모든 읽기(fetchIssueData 포함)는 gh를 더 부르지 않는다', async () => {
+  const s = stub({ labels: ['리뷰대기'], comments: [{ body: `${REPORT}\n1`, url: 'u1' }, { body: '## 리뷰어 판정\n통과', url: 'u2' }] });
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7, 8]);
+  for (const n of [7, 8]) { await reads(gh, n); await gh.fetchIssueData(n); }
+  assert.equal(s.seen.length, 1, JSON.stringify(s.seen.map((a) => a.slice(0, 2))));
+  assert.deepEqual(s.seen[0].slice(0, 3), ['api', 'graphql', '-f']);
+  assert.ok(s.seen[0].includes('-F'), '저장소 이름은 쿼리에 붙이지 않고 변수(-F)로 넘긴다');
+});
+
+test('prefetch: 읽은 값이 이슈를 하나씩 읽을 때와 같다(상태·보고서 수·URL·의존·팀·fetchIssueData)', async () => {
+  const comments = [{ body: `${REPORT}\n1`, url: 'u1' }, { body: '## 리뷰어 판정\n통과', url: 'u2' }, { body: `${REPORT}\n2`, url: 'u3' }];
+  const fast = stub({ labels: ['리뷰대기'], comments });
+  const ghFast = makeGhDeps('o/r', fast.exec);
+  await ghFast.prefetch([7]);
+  // 하나씩 읽는 쪽: 같은 이슈를 view/REST 모양으로 돌려주는 스텁
+  const slowStub = stub({ labels: ['리뷰대기'], comments });
+  slowStub.state.rest = comments.map((c, i) => ({ id: i + 1, user: { login: 'u' }, body: c.body, html_url: c.url, created_at: `2026-01-0${i + 1}T00:00:00Z`, updated_at: `2026-01-0${i + 1}T00:00:00Z` }));
+  const slowExec = (bin, args) => {
+    if (args[0] === 'issue' && args[1] === 'view') return JSON.stringify({ number: 7, title: 't', state: 'OPEN', url: 'https://x/issues/7', body: slowStub.state.body ?? '## 담당 팀\n- 담당 팀: dev\n\n## 의존하는 이슈\n#3, #4\n', labels: [{ name: '리뷰대기' }], comments });
+    return slowStub.exec(bin, args);
+  };
+  const ghSlow = makeGhDeps('o/r', slowExec);
+  assert.deepEqual(await reads(ghFast, 7), await reads(ghSlow, 7));
+  assert.deepEqual(await ghFast.fetchIssueData(7), await ghSlow.fetchIssueData(7));
+});
+
+test('prefetch: graphql가 실패하거나 못 읽은 이슈는 예전처럼 하나씩 읽는다(조용히 실패하지 않고 결과는 같다)', async () => {
+  const failing = stub({ labels: ['진행중'] });
+  failing.state.graphqlFails = true;
+  const gh = makeGhDeps('o/r', failing.exec);
+  await gh.prefetch([7]);
+  assert.equal((await gh.fetchIssue(7)).state, '진행중');
+  assert.ok(failing.seen.some((a) => a[0] === 'issue' && a[1] === 'view'));
+  const partial = stub({ labels: ['진행중'] });
+  partial.state.missing = [8];
+  const g2 = makeGhDeps('o/r', partial.exec);
+  await g2.prefetch([7, 8]);
+  await g2.fetchIssue(7);
+  const before = partial.seen.length;
+  await g2.fetchIssue(8);
+  assert.ok(partial.seen.length > before, '못 읽은 8은 하나씩 읽는다');
+});
+
+test('prefetch: 댓글이 100개를 넘는(다음 쪽이 있는) 이슈는 미리 읽은 값을 쓰지 않고 REST 전체 읽기로 간다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  s.state.moreComments = [7];
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  await gh.fetchIssueData(7);
+  assert.ok(s.seen.some((a) => a[0] === 'api' && String(a[1]).includes('/comments')), 'REST --paginate로 전체 댓글을 읽는다');
+});
+
+test('prefetch: refresh() 뒤에는 미리 읽은 값이 없고, 다시 prefetch하면 한 번으로 새로 읽는다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  s.state.labels = ['리뷰대기'];
+  assert.equal((await gh.fetchIssue(7)).state, '진행중');
+  gh.refresh();
+  await gh.prefetch([7]);
+  assert.equal((await gh.fetchIssue(7)).state, '리뷰대기');
+  assert.equal(s.seen.length, 2);
+});
+
+test('prefetch: 이미 읽어 둔 이슈는 다시 읽지 않고, 읽을 이슈가 없으면 gh를 부르지 않는다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  await gh.prefetch([7]);
+  await gh.prefetch([]);
+  assert.equal(s.seen.length, 1);
+});
+test('prefetch: 삭제된 사용자의 댓글(GraphQL author가 null)은 REST처럼 작성자를 ghost로 읽는다(실제 저장소에서 확인된 차이)', async () => {
+  const s = stub({ labels: ['진행중'], comments: [{ body: 'a', url: 'u1' }, { body: 'b', url: 'u2' }] });
+  s.state.ghostComment = 1;
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  const data = await gh.fetchIssueData(7);
+  assert.deepEqual(data.comments.map((c) => c.author.login), ['u', 'ghost']);
+});
+
+test('prefetch: GraphQL 쿼리가 라벨의 id·name·description·color를 읽는다(issue view의 라벨 모양과 같게)', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  const query = s.seen[0].find((a) => a.startsWith('query='));
+  assert.match(query, /labels\(first:100\)\{pageInfo\{hasNextPage\} nodes\{id name description color\}\}/);
 });
