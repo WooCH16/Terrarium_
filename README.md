@@ -25,6 +25,10 @@ Results flow upward: operator report → reviewer verdict → coordinator check 
 - **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (your Claude Code login already gives you the claude worker; add a Gemini API key or similar to have a fallback model), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
 - Read the [known limitations](docs/known-limitations.md) (Korean) first. Pi workers have no OS sandbox, and anyone using the same `gh` account can forge a verdict.
 
+## Only want the issue flow?
+
+The issue-flow part of Terrarium is also available as a single text skill, without the app, hooks or scripts: [Code Review & Merge Approval for Coding Agents](https://www.agensi.io/skills/code-review-merge-approval-for-coding-agents) on Agensi (free for now). Because it is instructions only, nothing in it is enforced by code.
+
 ## What you need first: a private designated repository
 
 To use this harness, **each user needs their own private GitHub repository (the designated repository).** The harness does not run without it.
