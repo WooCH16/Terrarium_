@@ -25,6 +25,10 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 - **필요한 계정:** GitHub(`gh` 로그인, 비공개 지정 저장소), Claude Code 로그인, 워커 모델 1곳 이상(Claude Code 로그인만으로 claude 워커가 됩니다. Gemini API 키 등을 더하면 대체 모델이 생깁니다), TypeSafe Jev 키(`TYPESAFE_API_KEY`).
 - 받기 전에 [알려진 한계](docs/known-limitations.md)를 읽으세요. Pi 워커에는 OS 샌드박스가 없고, 같은 `gh` 계정으로 판정을 꾸밀 수 있습니다.
 
+## 이슈 흐름만 필요하다면
+
+앱·훅·스크립트 없이 이슈 흐름 부분만 담은 글 스킬 하나가 Agensi에 있습니다(영문, 지금은 무료): [Code Review & Merge Approval for Coding Agents](https://www.agensi.io/skills/code-review-merge-approval-for-coding-agents). 지시문만으로 되어 있어 코드로 강제하는 것은 없습니다.
+
 ## 먼저 필요한 것: 비공개 지정 저장소
 
 이 하네스를 쓰려면 **사용자마다 자기 비공개 GitHub 저장소(지정 저장소)가 하나 필요합니다.** 하네스는 이 저장소 없이 돌지 않습니다.

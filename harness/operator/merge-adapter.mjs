@@ -860,9 +860,10 @@ export function normalizeRestComments(raw) {
 }
 
 // 이슈 본문·라벨은 gh issue view로, 댓글은 REST(gh api --paginate)로 가져온다(issue view의 댓글에는 수정 시각이 없다). exec(bin, args)는 stdout 문자열.
-export function makeFetchIssueData(exec, repo) {
+// readView(n)을 주면 본문·라벨은 그것(이미 읽어 둔 gh issue view 결과)을 쓴다. 주지 않으면 매번 gh issue view로 읽는다.
+export function makeFetchIssueData(exec, repo, readView = null) {
   return async (n) => {
-    const view = JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', 'number,title,state,labels,body,url']));
+    const view = readView ? readView(n) : JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', 'number,title,state,labels,body,url']));
     const comments = normalizeRestComments(parsePaginated(exec('gh', ['api', `repos/${repo}/issues/${n}/comments?per_page=100`, '--paginate'])));
     const t = (c) => Date.parse(c.createdAt);
     comments.sort((a, b) => (t(a) - t(b)) || (Number(a.id) - Number(b.id)) || 0);

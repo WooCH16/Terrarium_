@@ -16,6 +16,7 @@ import { decisionPlan, decisionIssueTitle, decisionIssueBody, decisionLinksComme
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const ONE_LINE = (text) => String(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+const REPO_SHAPE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/; // setup·합치기 스크립트가 쓰는 owner/name 모양
 // 새 하달에서 진행중으로 되돌리는 상태: 합치기 스크립트(enqueue)가 건너뛰는 상태와 라벨 없음. 미완료·리뷰대기는 enqueue가 그대로 다시 합친다.
 const REDISPATCH_RESET = new Set([NO_LABEL, LABEL.허용됨, LABEL.보류, LABEL.막힘, LABEL.대기, LABEL.결정대기]);
 
@@ -105,7 +106,8 @@ export function defaultExec(env = process.env) {
     const custom = env.HARNESS_GH_BIN;
     const script = custom && /\.(mjs|js)$/i.test(custom);
     const file = custom ? (script ? process.execPath : custom) : bin;
-    return execFileSync(file, script ? [custom, ...args] : args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    // 이슈 여러 개를 한 번에 읽으면 응답이 기본 상한(1MB)을 넘을 수 있다(합치기 스크립트의 gh 상한과 같게).
+    return execFileSync(file, script ? [custom, ...args] : args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
   };
 }
 
@@ -119,7 +121,65 @@ function withBodyFile(body, fn) {
 }
 
 export function makeGhDeps(repo, exec = defaultExec()) {
-  const view = (n, fields = 'labels,comments,url') => JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', fields]));
+  const view = (n, fields) => JSON.parse(exec('gh', ['issue', 'view', String(n), '--repo', repo, '--json', fields]));
+  // 하달 준비의 읽기(상태·보고서 수·URL·의존·팀)는 한 이슈당 gh issue view 한 번으로 모아 읽는다(gh 한 번이 약 400ms, 문제 기록 38).
+  // 읽어 둔 값은 refresh()(세션이 끝난 뒤)와 그 이슈를 바꾸는 호출(setState·comment)에서 버린다. 새로 읽어야 하는 곳은 view()를 직접 부른다.
+  const cache = new Map();
+  const read = (n) => {
+    if (!cache.has(n)) cache.set(n, view(n, 'number,title,state,labels,comments,url,body'));
+    return cache.get(n);
+  };
+  // 이슈 여러 개를 gh api graphql 한 번으로 미리 읽어 cache를 채운다(이슈마다 issue view + 댓글 REST 두 번이던 것이 이슈 수와 상관없이 한 번).
+  // 못 읽은 이슈(오류·없는 이슈·라벨이나 댓글이 100개를 넘어 다음 쪽이 있음)는 채우지 않아 예전처럼 하나씩 읽는다. 쿼리에는 검증한 양의 정수 이슈 번호만 붙이고 저장소 이름은 모양을 확인하고 -f(문자 그대로)로 넘긴다. -F는 값이 "@"로 시작하면 파일을 읽고 숫자 모양은 정수로 바꾼다.
+  const GRAPHQL_ISSUE = 'number title state body url labels(first:100){pageInfo{hasNextPage} nodes{id name description color}} comments(first:100){pageInfo{hasNextPage} nodes{databaseId author{login __typename} body url createdAt updatedAt}}';
+  // prefetch가 같은 쿼리로 읽은 저장소 라벨(이름 → { color, description }). ensureLabels가 한 번 쓰고 버린다. 다음 쪽이 있거나 못 읽으면 null.
+  let repoLabels = null;
+  // 선읽기가 못 읽은 이슈와 이유. 하달 기록(dispatch.json의 prefetchFailed)에 남긴다: 못 읽어도 결과는 같고 느려지기만 해서 기록이 없으면 알 수 없다.
+  const failures = [];
+  let afterSession = false;
+  const failed = (reason, issues) => { if (issues.length > 0) failures.push({ when: afterSession ? 'after-session' : 'prep', reason, issues }); };
+  // 이유에는 gh의 stderr 첫 줄이나 오류 코드만 쓴다(오류 message에는 쿼리를 포함한 명령 전문이 들어 있다). 토큰 모양은 가린다.
+  const whyGh = (e) => {
+    const first = String(e?.stderr ?? '').split('\n').map((l) => l.trim()).find(Boolean);
+    return ONE_LINE(`gh 실패: ${first ?? e?.code ?? '알 수 없는 오류'}`.replace(/(gh[pousr]_|github_pat_)[A-Za-z0-9_]{16,}/g, '***'));
+  };
+  const prefetch = (numbers) => {
+    const ns = [...new Set(numbers)].filter((n) => Number.isSafeInteger(n) && n > 0 && !cache.has(n));
+    const [owner, name] = String(repo).split('/');
+    if (ns.length === 0) return;
+    if (!REPO_SHAPE.test(String(repo))) return failed('designatedRepo가 owner/name 모양이 아님', ns);
+    try {
+      const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){pageInfo{hasNextPage} nodes{name color description}} ${ns.map((n) => `i${n}:issue(number:${n}){${GRAPHQL_ISSUE}}`).join(' ')}}}`;
+      // 일부 번호를 못 읽으면 gh는 읽힌 값을 stdout에 쓰고도 실패 코드로 끝난다: 그 stdout의 읽힌 이슈는 쓴다.
+      let out;
+      let error = null;
+      try { out = exec('gh', ['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`]); } catch (e) { error = whyGh(e); out = e?.stdout; }
+      let found;
+      try { found = JSON.parse(String(out ?? ''))?.data?.repository; } catch { /* 아래에서 이유를 남긴다 */ }
+      if (!found || typeof found !== 'object') return failed(error ?? '응답을 읽을 수 없음', ns);
+      const missing = [];
+      const tooMany = [];
+      if (found.labels?.pageInfo?.hasNextPage === false && Array.isArray(found.labels.nodes)) repoLabels = new Map(found.labels.nodes.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
+      for (const n of ns) {
+        const issue = found[`i${n}`];
+        if (issue?.labels?.pageInfo?.hasNextPage === true || issue?.comments?.pageInfo?.hasNextPage === true) { tooMany.push(n); continue; }
+        if (!issue || typeof issue !== 'object' || issue.labels?.pageInfo?.hasNextPage !== false || issue.comments?.pageInfo?.hasNextPage !== false) { missing.push(n); continue; }
+        const nodes = Array.isArray(issue.comments.nodes) ? issue.comments.nodes.filter((c) => c && typeof c === 'object') : [];
+        const comments = nodes.map((c) => ({ id: c.databaseId, author: { login: c.author ? `${c.author.login}${c.author.__typename === 'Bot' ? '[bot]' : ''}` : 'ghost' }, body: c.body, url: c.url, createdAt: c.createdAt, updatedAt: c.updatedAt }));
+        const t = (c) => Date.parse(c.createdAt);
+        comments.sort((a, b) => (t(a) - t(b)) || (Number(a.id) - Number(b.id)) || 0);
+        cache.set(n, {
+          number: issue.number, title: issue.title, state: issue.state, body: issue.body, url: issue.url,
+          labels: (issue.labels.nodes ?? []).filter(Boolean),
+          comments: comments.map((c) => ({ body: c.body, url: c.url, createdAt: c.createdAt, author: c.author })),
+          restComments: comments,
+        });
+      }
+      failed(error ?? '응답에 이슈가 없음', missing);
+      failed('라벨·댓글이 100개를 넘음', tooMany);
+    } catch { failed('응답을 읽을 수 없음', ns.filter((n) => !cache.has(n))); /* 못 읽은 이슈는 하나씩 읽는다 */ }
+  };
+  const fetchOne = makeFetchIssueData(exec, repo, read);
   const stateLabels = (n, data) => {
     const found = (data.labels ?? []).map((l) => l.name).filter((name) => STATES.includes(name));
     if (found.length > 1) throw new Error(`이슈 #${n}의 상태 라벨이 둘 이상입니다(${found.length}개).`);
@@ -127,38 +187,65 @@ export function makeGhDeps(repo, exec = defaultExec()) {
   };
   const COLORS = { 진행중: '1D76DB', 리뷰대기: 'FBCA04', 허용됨: '0E8A16', 미완료: 'D93F0B', 막힘: 'B60205', 거부목록: '5319E7', 보류: 'C5DEF5', 반영됨: '006B75', 대기: 'BFD4F2', 결정대기: 'F9D0C4', 결정필요: 'E99695', 취소: 'EDEDED' };
   return {
-    // 상태 라벨 9개와 취소 라벨을 만든다(이미 있으면 --force로 색·설명만 갱신). 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
+    // 읽어 둔 이슈 값을 모두 버린다. 세션이 끝난 뒤(라벨·댓글을 워커·리뷰어가 바꿨다) 다시 읽기 전에 부른다.
+    refresh() { cache.clear(); repoLabels = null; afterSession = true; },
+    prefetch,
+    prefetchFailures: () => failures.map((f) => ({ ...f, issues: [...f.issues] })),
+    // 상태 라벨·취소 라벨·결정필요 라벨이 같은 색·설명으로 있게 한다. 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
+    // 목록을 한 번(gh label list) 읽어 없거나 색·설명이 다른 것만 --force로 만든다(전부 같으면 gh 한 번). 목록을 못 읽으면 예전처럼 모두 만든다.
     async ensureLabels() {
-      for (const name of ENSURED_LABELS) exec('gh', ['label', 'create', name, '--repo', repo, '--force', '--color', COLORS[name], '--description', STATES.includes(name) ? `하네스 상태: ${name}` : `하네스: ${name}`]);
+      const spec = (name) => ({ color: COLORS[name], description: STATES.includes(name) ? `하네스 상태: ${name}` : `하네스: ${name}` });
+      let have = repoLabels; // prefetch가 이슈와 같이 읽어 둔 목록(있으면 gh를 더 부르지 않는다)
+      repoLabels = null;
+      if (!have) {
+        try {
+          const list = JSON.parse(exec('gh', ['label', 'list', '--repo', repo, '--limit', '200', '--json', 'name,color,description']));
+          if (Array.isArray(list)) have = new Map(list.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
+        } catch { /* 목록을 못 읽으면 모두 만든다 */ }
+      }
+      for (const name of ENSURED_LABELS) {
+        const { color, description } = spec(name);
+        const cur = have?.get(name);
+        if (cur && String(cur.color ?? '').toLowerCase() === color.toLowerCase() && (cur.description ?? '') === description) continue;
+        exec('gh', ['label', 'create', name, '--repo', repo, '--force', '--color', color, '--description', description]);
+      }
     },
     async fetchIssue(n) {
-      const data = view(n);
+      const data = read(n);
       const [state] = stateLabels(n, data);
       const report = [...(data.comments ?? [])].reverse().find((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD));
       return { state, url: report?.url || data.url };
     },
     // 이 이슈에 올라온 결과 보고서 댓글 수(재작업 횟수를 세는 데 쓴다. 보고서 없이 끝난 하달은 세지 않는다).
     async countReports(n) {
-      return (view(n).comments ?? []).filter((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD)).length;
+      return (read(n).comments ?? []).filter((c) => typeof c.body === 'string' && c.body.startsWith(REPORT_HEAD)).length;
     },
     // 리뷰어 판정을 받은 보고서 수(재작업 한도에 센다, run-8). 판정 없이 끝난 보고서(워커 실패·하네스 결함)는 세지 않는다.
     async countReviewed(n) {
-      return reviewedReports(view(n).comments ?? []);
+      return reviewedReports(read(n).comments ?? []);
     },
     // 이슈 본문의 `## 의존하는 이슈` 번호. 절이 없거나 읽을 수 없으면 빈 목록(대기 판단에만 쓴다).
     async fetchDependsOn(n) {
-      return parseDependsOn(view(n, 'body').body) ?? [];
+      return parseDependsOn(read(n).body) ?? [];
     },
     // 이슈 본문의 `- 담당 팀:` 값(결정 8-29). 없거나 모르는 값이면 null.
     async fetchTeam(n) {
-      return parseTeam(view(n, 'body').body);
+      return parseTeam(read(n).body);
     },
     // 대기 판단용: 본문·라벨·댓글(수정 시각 포함). 합치기 스크립트와 같은 방식으로 읽어 같은 허용 판정 기준(collectAllowed)을 쓴다.
-    fetchIssueData: makeFetchIssueData(exec, repo),
+    // 미리 읽은 값(restComments)이 있으면 그것으로, 없으면 하나씩(issue view + 댓글 REST) 읽는다.
+    async fetchIssueData(n) {
+      const e = read(n);
+      if (!e.restComments) return fetchOne(n);
+      const { restComments, ...view } = e;
+      return { ...view, number: n, comments: restComments };
+    },
+    // 뺄 라벨은 그 순간 새로 읽은 것으로 정한다(읽어 둔 값은 낡았을 수 있다). 바꾼 뒤에는 그 이슈의 읽어 둔 값을 버린다.
     async setState(n, state) {
-      const data = view(n);
+      const data = view(n, 'labels');
       const remove = (data.labels ?? []).map((l) => l.name).filter((name) => STATES.includes(name) && name !== state);
       exec('gh', ['issue', 'edit', String(n), '--repo', repo, '--add-label', state, ...remove.flatMap((l) => ['--remove-label', l])]);
+      cache.delete(n);
     },
     // 결정 이슈(결정 8-44): 본문은 파일로 넘긴다. 새 이슈 번호를 돌려준다.
     async createIssue({ title, body, labels }) {
@@ -171,6 +258,7 @@ export function makeGhDeps(repo, exec = defaultExec()) {
     },
     async comment(n, body) {
       withBodyFile(body, (f) => exec('gh', ['issue', 'comment', String(n), '--repo', repo, '--body-file', f]));
+      cache.delete(n);
     },
   };
 }
@@ -200,9 +288,10 @@ export async function main(argv, env = process.env, deps = {}) {
   const write = deps.write ?? ((line) => console.log(line));
   // 하달 폴더를 만든 뒤에 실패하면 하달 기록의 끝을 채운다(세션 없이 끝난 것도 기록에 남는다).
   let record = null;
+  let failureNote = () => ({}); // 선읽기 실패가 있을 때만 하달 기록에 prefetchFailed를 넣는다
   const closeRecord = (extra) => {
     if (!record) return;
-    record.data = { ...record.data, endedAt: new Date().toISOString(), ...extra };
+    record.data = { ...record.data, ...failureNote(), endedAt: new Date().toISOString(), ...extra };
     writeDispatch(record.run, record.handoff, record.data);
     record = null;
   };
@@ -220,6 +309,8 @@ export async function main(argv, env = process.env, deps = {}) {
     const git = deps.git ?? ((cwd, args) => execFileSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim());
     const gh = deps.fetchIssue && deps.setState ? deps : makeGhDeps(config.designatedRepo, defaultExec(env));
 
+    failureNote = () => { const f = gh.prefetchFailures?.(); return f?.length ? { prefetchFailed: f } : {}; };
+    gh.prefetch?.(issues); // 넘긴 이슈를 한 번에 미리 읽는다(gh 호출 수를 줄인다)
     // 담당 팀(결정 8-29): 하달 하나는 한 팀의 이슈만 받는다. 섞이면 하달 폴더를 만들기 전에 거부한다. 모두 팀 없음이면 옛 방식이다.
     let team = null;
     if (gh.fetchTeam) {
@@ -271,7 +362,7 @@ export async function main(argv, env = process.env, deps = {}) {
       } catch { /* 옛 하달(기록 없음)은 main에서 시작한 것이다 */ }
     }
     const baseNote = baseWanted !== undefined && base === null ? { baseRequested: baseWanted, baseNote: `${baseWanted}은 이미 main에 반영돼 main에서 시작함` } : {};
-    record = { run, handoff, data: { team, mode: 'work', requested: issues, live: null, excluded: [], base, ...baseNote, issueBases, startedAt, endedAt: null, sessionOk: null, rows: null } };
+    record = { run, handoff, data: { team, mode: 'work', requested: issues, live: null, excluded: [], base, ...baseNote, issueBases, startedAt, endedAt: null, sessionOk: null, rows: null, ...failureNote() } };
     writeDispatch(run, handoff, record.data);
     const launch = deps.launchSession ?? launchSession;
     const cleanup = deps.cleanupHandoff ?? cleanupHandoff;
@@ -415,6 +506,8 @@ export async function main(argv, env = process.env, deps = {}) {
       if (isStopped(run, handoff)) return stopped;
       ok = r.code === 0 && !r.timedOut;
     }
+    gh.refresh?.(); // 세션 동안 워커·리뷰어가 라벨·댓글을 바꿨다: 아래 읽기는 새로 읽는다
+    gh.prefetch?.(issues);
     // 세션이 끝났다: 이 하달의 워커 작업 폴더를 지운다(브랜치는 리뷰·반영에 쓰므로 남긴다). 실패해도 결과는 바꾸지 않는다.
     try { (deps.removeHandoffWorktrees ?? removeHandoffWorktrees)({ handoff, run, memo }); } catch { /* 다음 정리(반영 뒤·멈춤·다시 띄우기)에서 지운다 */ }
 

@@ -244,17 +244,18 @@
 - **해결방안:** 정하지 않음. 2026-12-08에 더한 업데이트 뒤 점검 실패 안내(`app/lib/recheck.mjs`)는 오른쪽 위 톱니로 적었다.
 - **이유:** 스모크 화면 캡처와 README의 설명을 대조했다.
 
-### 38. 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초를 씀 (남음, 2026-12-15)
+### 38. 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초를 씀 (해결, 2026-12-15 발견, 2026-12-16 고침)
 - **문제 내용:** 하달 기록을 쓴 뒤 오퍼레이터 세션이 뜨기까지 중앙 12초(25건, 9~20초)가 걸린다. 하달 시간의 중앙 9.8%(범위 1~32%)이고, 하네스가 직접 쓰는 시간 가운데 가장 크다.
-- **원인:** `run-operator.mjs`의 `ensureLabels()`가 라벨 12개를 `gh label create --force`로 하나씩 만들고(하달마다), 이슈마다 `gh issue view`를 목적별로 따로 부른다(`fetchTeam`·`fetchIssue`·`fetchDependsOn`·`countReports`·`countReviewed`·`fetchIssueData`). 가짜 `gh`로 현재 코드를 돌려 센 호출 수: 이슈 1개 21번, 이슈 2개 30번(라벨 12 + 이슈 읽기 이슈당 9). `gh` 한 번이 약 400ms라서 준비 26번 ≈ 10.4초에 `git`·Node 1~2초가 더해져 측정한 12초와 맞는다.
-- **해결방안:** 정하지 않음. 후보: 라벨은 실행 폴더에 만들었다는 표시를 두고 한 번만, 같은 이슈의 읽기는 한 번에 가져와 나눠 쓰기, 독립된 읽기는 병렬로. 언어(Node·Rust)와 무관하게 줄어든다.
-- **이유:** `scripts/bench/run-timing.mjs`로 25건의 기록을 나눠 보고, `gh api rate_limit` 8회로 지연을 쟀다. 자세한 것은 [rust-harness-baseline.md](rust-harness-baseline.md).
-
+- **원인:** `run-operator.mjs`의 `ensureLabels()`가 라벨 12개를 `gh label create --force`로 하나씩 만들고(하달마다), 이슈마다 `gh issue view`를 목적별로 따로 부른다(`fetchTeam`·`fetchIssue`·`fetchDependsOn`·`countReports`·`countReviewed`·`fetchIssueData`). 가짜 `gh`로 센 호출 수: 이슈 1개 21번, 이슈 2개 30번(라벨 12 + 이슈 읽기 이슈당 9). `gh` 한 번이 약 400ms라서 준비 26번 ≈ 10.4초에 `git`·Node 1~2초가 더해져 측정한 12초와 맞는다. 언어(Node·Rust)와 무관하다.
+- **해결방안:** (1) `makeGhDeps`가 이슈 하나의 상태·보고서 수·URL·의존·팀·본문을 `gh issue view` 한 번으로 읽고 `fetchIssueData`도 같은 읽기를 쓴다. 세션이 끝나면 `refresh()`로 버리고 다시 읽는다(`run-operator`·`run-research`). `setState`는 뺄 라벨을 그 순간 새로 읽고, `setState`·`comment`는 그 이슈의 읽어 둔 값을 버린다. (2) `ensureLabels`가 `gh label list`를 한 번 읽어 없거나 색·설명이 다른 라벨만 만든다(목록을 못 읽으면 예전처럼 모두 만든다). (3) 하달 준비 맨 앞(`prefetch`)과 세션이 끝난 뒤에 넘긴 이슈 전부를 `gh api graphql` 한 번으로 읽는다(못 읽거나 라벨·댓글이 100개를 넘는 이슈는 하나씩). 가짜 `gh`로 센 호출 수(`scripts/bench/gh-census.mjs`), 라벨이 이미 있을 때: 이슈 2개 30번→2번, 이슈 1개 21번→2번(`gh-loop` 반복 1~2회차, `gh-loop-log.md`: 2회차에서 라벨 목록도 같은 GraphQL로 읽는다). **실제 gh로 잰 하달 한 번의 gh 시간: 약 1.15초**(이슈 2개, 5회 중앙, `scripts/bench/gh-real-timing.mjs`, 공개 저장소 읽기 전용). 처음 약 12초에서 약 1/10. **정정(2026-12-16): 위 값은 이슈에 상태 라벨이 이미 있는 다시 하달의 값이다.** 같은 범위(예전·지금 `run-operator`를 실제 `gh`로 5번씩, 세션만 가짜)로 재면 이슈 2개 다시 하달 30번·15.5초 → 2번·1.4초, 처음 하달(상태 라벨 없음) 34번·16.8초 → 6번·3.1초다. 처음 하달의 4번은 이슈마다 `setState(진행중)`의 읽기 1 + 쓰기 1이고, **2초 목표는 처음 하달에서는 아직 달성하지 못했다.** 가짜 `gh`의 이슈가 `리뷰대기` 라벨을 달고 있어서 앞선 측정에서 빠졌다. 시험: `operator-gh-calls.test.mjs`(호출 수 예산 포함).
+- **이유:** 호출 수 × 약 0.4초로 어림하면 하달마다 약 11초(이슈 2개)를 아낀다. **실제 하달을 시간 재어 비교하지는 않았다.** 실제 `gh label list --json name,color,description`의 출력 모양(색은 `#` 없는 소문자 16진수, 설명은 없으면 빈 문자열)은 공개 저장소 하나로 확인했고, 이 하네스의 라벨을 가진 실제 저장소로는 확인하지 않았다. GraphQL 선읽기는 실제 공개 저장소의 이슈 3개(삭제된 사용자의 댓글 포함)에서 하나씩 읽을 때와 값이 같음을 확인했다(삭제된 사용자는 REST처럼 `ghost`로 읽는다). 이 하네스의 지정 저장소(비공개)로는 확인하지 않았다.
+- **남은 것:** `setup.mjs`(307행)는 같은 라벨을 색 없이, 설명은 모두 `하네스 상태: <이름>`으로 만든다. `setup`을 돌린 직후 첫 하달은 색·설명이 다른 12개를 다시 만들고(예전과 같은 12번), 그다음부터 평소 호출 수가 된다. `setup`의 색·설명을 `ensureLabels`와 맞추는 것은 하지 않았다.
 ### 39. Rust 도구가 이 PC에 없고, 설치 시도가 자동 모드 분류기에 막힘 (해결, 2026-12-15)
 - **문제 내용:** 2-a(하네스를 Rust로)를 하려면 `rustc`·`cargo`가 필요한데 이 PC에는 없다(`cargo`·`rustc`·`rustup` 모두 없음). Visual Studio 2022 Community는 있지만 C++ 도구(MSVC)와 Windows SDK는 깔려 있지 않다.
 - **원인:** 처음부터 없었다. Windows의 기본 Rust(MSVC)는 C++ 빌드 도구가 있어야 링크된다.
 - **해결방안:** 어시스턴트가 정한 설치안: 공식 `rustup-init`(받은 파일의 SHA-256을 공식 해시와 대조해 같음 확인)을 관리자 권한 없이, 별도 폴더(`%LOCALAPPDATA%\terrarium-rust\{rustup,cargo}`)에 `--no-modify-path --profile minimal --default-host x86_64-pc-windows-gnu`로 설치한다. GNU 호스트는 MSVC·Windows SDK 없이 순수 Rust 코드를 링크한다고 알려져 있다(설치 뒤 헬로 월드로 확인). Visual Studio Build Tools는 설치하지 않는다(PC 전체 변경, 관리자 권한, 수 GB). 되돌리는 법: 그 폴더를 지우면 된다(PATH·레지스트리를 바꾸지 않는다).
-  자동 모드 분류기가 이 설치 호출을 한 번 거부했다. 우회하지 않고 설치 없이 되는 일(코퍼스 도구, 시험 대응표)을 먼저 했다. 소유자가 허용해 설치했다(결정 8-66). ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 것을 헬로 월드와 본 크레이트로 확인했다.
+  자동 모드 분류기가 이 설치 호출을 한 번 거부했다. 우회하지 않고 설치 없이 되는 일(코퍼스 도구, 시험 대응표)을 먼저 했다. 소유자가 허용해 설치했다(결정 8-66). 
+ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 것을 헬로 월드와 본 크레이트로 확인했다.
 - **이유:** `Get-Command`로 확인했고, `vswhere`로 VS 구성 요소를, `C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC`와 `Windows Kits\10`이 없음을 확인했다.
 
 ### 40. Rust 웹뷰 껍데기(2-b)가 이 PC의 도구로 빌드되지 않음 (남음, 2026-12-16)
@@ -280,6 +281,5 @@
 | PowerShell에서 돌리면 bash를 쓰는 시험 4개가 실패(35) | 남음 |
 | 동시 워커 수 시험이 빠른 시험·CI에 빠짐(36) | 남음 |
 | 안내문 두 곳의 설정 단추 위치가 화면과 다름(37) | 남음 |
-| 하달 준비가 `gh`를 순차로 많이 불러 하달마다 약 10초(38) | 남음(해결안 후보만 적음) |
 | Rust 도구 설치(39) | 해결(소유자 허용, 결정 8-66) |
 | Rust 웹뷰 껍데기(2-b)가 dlltool 없음으로 빌드 안 됨(40) | 남음(허용 범위 밖) |

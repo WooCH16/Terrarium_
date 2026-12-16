@@ -1,7 +1,7 @@
 // 하달 한 번의 준비~마무리(run-operator)에서 gh·git이 몇 번 불리는지 센다. 모델·네트워크는 쓰지 않는다(가짜 gh, 세션은 바로 성공).
-//   node scripts/bench/gh-census.mjs [--issues 7,8] [--json]
-// 하네스를 바꾼 뒤에도 같은 방법으로 세어 호출 수를 비교한다. 가짜 gh는 scripts/bench/fake-gh.mjs.
-// 임시 실행 폴더에서만 돌고 끝나면 지운다.
+//   node scripts/bench/gh-census.mjs [--issues 7,8] [--new-issues] [--json]
+// --new-issues는 상태 라벨이 없는 처음 하달(진행중을 붙이는 호출이 더 든다), 없으면 리뷰대기 라벨이 있는 다시 하달이다.
+// 같은 임시 실행 폴더에서 두 번 돌린다: 1회째는 라벨이 없는 저장소(처음), 2회째는 라벨이 이미 있는 저장소(평소). 끝나면 지운다.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -23,25 +23,33 @@ try {
   writeFileSync(`${memo}/a.txt`, 'a'); git('add', '-A'); git('commit', '-q', '-m', 'init');
   const config = { designatedRepo: 'o/r', issuesClone: `${run}/issues`, targetProject: memo, worktrees: `${run}/worktrees`, harnessDir: join(repoRoot, 'harness').replace(/\\/g, '/'), runDir: run };
   writeFileSync(`${run}/harness.json`, JSON.stringify(config));
-  const ghLog = `${run}/gh.log`;
-  const gitCalls = [];
-  const realGit = (cwd, args) => { gitCalls.push(args[0]); return execFileSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); };
-  const lines = [];
-  const env = { ...process.env, HARNESS_RUN_DIR: run, HARNESS_GH_BIN: join(here, 'fake-gh.mjs'), FAKE_GH_LOG: ghLog };
-  process.env.FAKE_GH_LOG = ghLog; // run-operator의 gh 실행은 부모 환경을 그대로 물려준다
-  const t = process.hrtime.bigint();
-  const code = await main(['--issues', issuesArg], env, {
-    write: (l) => lines.push(l), git: realGit,
-    launchSession: async () => ({ code: 0, timedOut: false }),
-    removeHandoffWorktrees: () => {}, cleanupHandoff: () => {},
-  });
-  const ms = Number(process.hrtime.bigint() - t) / 1e6;
-  const calls = existsSync(ghLog) ? readFileSync(ghLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
-  const ghByKind = {};
-  for (const c of calls) { const k = c.replace(/ --json.*/, '').replace(/\d+/g, 'N').split(' ').slice(0, 2).join(' '); ghByKind[k] = (ghByKind[k] ?? 0) + 1; }
-  const out = { issues: issuesArg, exit: code, ghCalls: calls.length, ghByKind, gitCalls: gitCalls.length, inProcessMs: Math.round(ms) };
-  process.stdout.write(argv.includes('--json') ? JSON.stringify(out) + '\n' : `이슈 ${issuesArg}: 종료 ${out.exit}, gh ${out.ghCalls}번 ${JSON.stringify(out.ghByKind)}, git ${out.gitCalls}번, 가짜 gh 프로세스 포함 ${out.inProcessMs}ms\n`);
-  if (code !== 0) { process.stderr.write(`하달이 실패했다: ${lines.join(' / ')}\n`); process.exitCode = 1; }
+  const results = [];
+  for (const round of ['처음(라벨 없음)', '평소(라벨 있음)']) {
+    const ghLog = `${run}/gh-${results.length}.log`;
+    const gitCalls = [];
+    const realGit = (cwd, args) => { gitCalls.push(args[0]); return execFileSync('git', ['-C', cwd, '-c', 'core.fsmonitor=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); };
+    const lines = [];
+    // 라벨 기억 파일을 두 번 사이에 이어 쓰려고 로그 이름과 별개로 고정한다.
+    const labelState = `${run}/gh-labels`;
+    const env = { ...process.env, HARNESS_RUN_DIR: run, HARNESS_GH_BIN: join(here, 'fake-gh.mjs'), FAKE_GH_LOG: labelState };
+    process.env.FAKE_GH_LOG = labelState; // run-operator의 gh 실행은 부모 환경을 그대로 물려준다
+    process.env.FAKE_GH_NEW_ISSUES = argv.includes('--new-issues') ? '1' : '';
+    const before = existsSync(labelState) ? readFileSync(labelState, 'utf8').split('\n').filter(Boolean).length : 0;
+    const t = process.hrtime.bigint();
+    const code = await main(['--issues', issuesArg], env, {
+      write: (l) => lines.push(l), git: realGit,
+      launchSession: async () => ({ code: 0, timedOut: false }),
+      removeHandoffWorktrees: () => {}, cleanupHandoff: () => {},
+    });
+    const ms = Number(process.hrtime.bigint() - t) / 1e6;
+    const all = existsSync(labelState) ? readFileSync(labelState, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+    const calls = all.slice(before);
+    const ghByKind = {};
+    for (const c of calls) { const k = c.replace(/ --json.*/, '').replace(/\d+/g, 'N').split(' ').slice(0, 2).join(' '); ghByKind[k] = (ghByKind[k] ?? 0) + 1; }
+    results.push({ round, issues: issuesArg, exit: code, ghCalls: calls.length, ghByKind, gitCalls: gitCalls.length, inProcessMs: Math.round(ms) });
+    if (code !== 0) { process.stderr.write(`하달이 실패했다: ${lines.join(' / ')}\n`); process.exitCode = 1; }
+  }
+  for (const r of results) process.stdout.write(argv.includes('--json') ? JSON.stringify(r) + '\n' : `${r.round} 이슈 ${r.issues}: 종료 ${r.exit}, gh ${r.ghCalls}번 ${JSON.stringify(r.ghByKind)}, git ${r.gitCalls}번, 가짜 gh 프로세스 포함 ${r.inProcessMs}ms\n`);
 } finally {
   rmSync(run, { recursive: true, force: true });
 }
