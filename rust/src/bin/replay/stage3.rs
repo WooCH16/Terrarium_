@@ -2,7 +2,9 @@
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use terrarium_harness::jsx::{get, js_str, str_or_empty, truthy};
+use terrarium_harness::port::cmd::preflight::{format_report, run_preflight, Deps, Options, Run};
 use terrarium_harness::port::exec::Env;
+use terrarium_harness::port::model_exec::Launch;
 use terrarium_harness::port::{ask, background, jev, launch, merge, model_exec, observer, runners};
 
 type Args<'a> = &'a [Option<Value>];
@@ -21,6 +23,62 @@ fn full_env(over: Option<&Value>) -> Env {
 fn outcome(r: Result<Value, String>) -> Value {
     match r {
         Ok(v) => json!({ "value": v }),
+        Err(e) => json!({ "error": e }),
+    }
+}
+
+struct Fake<'a> {
+    f: &'a Value,
+    env: Env,
+}
+impl Deps for Fake<'_> {
+    fn env(&self) -> &Env {
+        &self.env
+    }
+    fn exec(&self, bin: &str, args: &[String], _extra: &[(String, String)]) -> Run {
+        let mut key = vec![bin.to_string()];
+        key.extend_from_slice(args);
+        match self.f["exec"].get(json!(key).to_string()) {
+            Some(r) => Run {
+                status: r["status"].as_i64(),
+                stdout: str_or_empty(r.get("stdout")),
+                stderr: str_or_empty(r.get("stderr")),
+                error: r.get("error").map(|e| js_str(Some(e))),
+            },
+            None => Run { status: Some(1), stderr: "모르는 호출".into(), ..Default::default() },
+        }
+    }
+    fn launcher(&self, name: &str) -> Option<Launch> {
+        let l = self.f["launchers"].get(name).filter(|l| !l.is_null())?;
+        Some(Launch { bin: js_str(l.get("bin")), args: l["args"].as_array().into_iter().flatten().map(|x| js_str(Some(x))).collect() })
+    }
+    fn node_version(&self) -> String {
+        js_str(self.f.get("nodeVersion"))
+    }
+    fn harness_dir(&self) -> String {
+        String::new()
+    }
+    fn config(&self, _run: Option<&str>) -> Result<Value, String> {
+        Ok(self.f["cfg"].clone())
+    }
+    fn jev_key_source(&self) -> Option<String> {
+        self.f["jev"].get("source").map(|s| js_str(Some(s)))
+    }
+    fn secret(&self, name: &str) -> Option<String> {
+        self.f["secrets"].get(name).map(|s| js_str(Some(s)))
+    }
+    fn agy_refusal(&self, _run: Option<&str>) -> Option<String> {
+        self.f["agyRefusal"].as_str().map(str::to_string)
+    }
+    fn agy_usage(&self) -> Option<String> {
+        self.f["agyUsage"].as_str().map(str::to_string)
+    }
+}
+fn preflight_case(opts: &Value, f: &Value) -> Value {
+    let text = |k: &str| opts.get(k).map(|v| js_str(Some(v)));
+    let opts = Options { repo: text("repo"), target_repo: text("targetRepo"), run: text("run") };
+    match run_preflight(&opts, &Fake { f, env: env_of(f.get("env")) }) {
+        Ok(res) => json!({ "json": serde_json::to_string_pretty(&res).unwrap_or_default(), "text": format_report(&res) }),
         Err(e) => json!({ "error": e }),
     }
 }
@@ -62,6 +120,7 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
                 _ => json!(ask::tool_text(&answer, arg(1).and_then(Value::as_f64).unwrap_or(3.0))),
             }
         }
+        "preflight" => preflight_case(arg(0).unwrap_or(&null), arg(1).unwrap_or(&null)),
         "publicOkOf" => json!(runners::public_ok_of(&text(0))),
         "difficultyOf" => json!(runners::difficulty_of(&text(0))),
         "resolveModel" => {

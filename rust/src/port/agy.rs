@@ -118,7 +118,42 @@ pub fn agy_version(env: &Env, merged: &Env) -> Option<String> {
     VERSION.find(&out).map(|m| m.as_str().to_string())
 }
 
+static USAGE_ROW: LazyLock<Regex> = LazyLock::new(|| {
+    let ws = crate::port::ask::JS_WS;
+    Regex::new(&format!(r"(?m)^Gemini Models[{ws}]+([^\r\n\x{{2028}}\x{{2029}}]+?) Limit Remaining[{ws}]+([0-9]+)%(?:[ \t]+([^{ws}]+))?")).expect("regex")
+});
+
+/// `agy usage`의 Gemini 한도 줄
+pub fn parse_usage(text: &str) -> Option<String> {
+    let rows: Vec<String> = USAGE_ROW.captures_iter(text).map(|m| format!("{} {}%", &m[1], m[2].parse::<f64>().unwrap_or(0.0))).collect();
+    (!rows.is_empty()).then(|| rows.join(", "))
+}
+
+/// 로그인 확인(모델 호출 없음): 빈 가짜 홈에서 `agy usage`가 Gemini 한도를 내는지 본다.
+pub fn agy_usage(env: &Env, merged: &Env) -> Option<String> {
+    let home = format!("{}/agy-usage-{}-{}", tmp_dir(merged), std::process::id(), crate::port::sys::now_ms());
+    std::fs::create_dir(&home).ok()?;
+    let result = (|| {
+        let l = launcher("agy", env)?;
+        let mut args = l.args;
+        args.push("usage".into());
+        let mut child_env = allowed_env(merged);
+        for name in ["USERPROFILE", "HOME"] {
+            child_env.retain(|k, _| !k.eq_ignore_ascii_case(name));
+            child_env.insert(name.to_string(), home.clone());
+        }
+        let cwd = tmp_dir(merged);
+        let out = exec_file(&l.bin, &args, Opts { env: Some(&child_env), cwd: Some(&cwd), timeout: Some(Duration::from_secs(30)), ..Default::default() }).ok()?;
+        parse_usage(&out)
+    })();
+    let _ = std::fs::remove_dir_all(&home);
+    result
+}
+
 fn verified_version(run: &str) -> Option<Value> {
+    if run.is_empty() {
+        return None;
+    }
     let r: Value = serde_json::from_slice(&std::fs::read(format!("{run}/{VERIFIED_FILE}")).ok()?).ok()?;
     if get(&r, "check").and_then(Value::as_u64) != Some(CHECK) {
         return None;

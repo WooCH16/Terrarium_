@@ -3,6 +3,7 @@ pub mod agy;
 pub mod ask_advisor;
 pub mod issues;
 pub mod merge_adapter;
+pub mod preflight;
 pub mod push_branch;
 pub mod result_draft;
 pub mod route_issue;
@@ -130,6 +131,7 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "agy-guard" => Some((agy::guard_main, &["write", "writeErr"])),
         "agy-mcp" => Some((agy::mcp_main, &["write", "writeErr"])),
         "compact-notice" => Some((agy::notice_main, &["write", "writeErr"])),
+        "preflight" => Some((preflight::main, &["write", "writeErr"])),
         "local-enqueue" => Some((merge_adapter::adapter_enqueue, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         "local-land" => Some((merge_adapter::adapter_land, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         _ => None,

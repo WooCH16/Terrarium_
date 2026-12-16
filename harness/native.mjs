@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const exe = fileURLToPath(new URL('./bin/terrarium-harness.exe', import.meta.url));
 
-export function runNative(command, argv) {
+// extra: 실행 파일이 Node만 아는 값을 받아야 할 때의 환경 변수
+export function runNative(command, argv, extra) {
   if (!existsSync(exe)) return null;
-  const r = spawnSync(exe, [command, ...argv], { stdio: 'inherit', windowsHide: true });
+  const r = spawnSync(exe, [command, ...argv], { stdio: 'inherit', windowsHide: true, ...(extra ? { env: { ...process.env, ...extra } } : {}) });
   if (r.error) return null; // 띄우지 못했으면 아무것도 실행되지 않았다
   return r.status ?? 1;
 }

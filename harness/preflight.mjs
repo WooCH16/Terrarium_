@@ -202,6 +202,9 @@ export function formatReport(res) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url).replace(/\\/g, '/') === process.argv[1].replace(/\\/g, '/')) {
+  const { runNative } = await import('./native.mjs');
+  const native = runNative('preflight', process.argv.slice(2), { HARNESS_NATIVE_NODE_VERSION: process.versions.node });
+  if (native !== null) process.exit(native);
   const argv = process.argv.slice(2);
   const known = new Set(['--repo', '--target-repo', '--run', '--json']);
   const valueOf = (name) => { const i = argv.indexOf(name); return i === -1 ? { given: false } : { given: true, v: argv[i + 1] }; };

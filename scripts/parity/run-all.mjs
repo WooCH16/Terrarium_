@@ -44,6 +44,7 @@ try {
     if (node('무작위 흐름 만들기', 'fuzz-flow.mjs', '1', quick ? '200' : '1500', file('w'), file('w.jsonl'))) node('무작위 흐름', 'replay-fn.mjs', file('w.jsonl'), '--cmd', fnReplay);
     if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
     if (node('무작위 합치기 판단 만들기', 'fuzz-merge.mjs', file('m.jsonl'), quick ? '600' : '6000')) node('무작위 합치기 판단', 'replay-fn.mjs', file('m.jsonl'), '--cmd', fnReplay);
+  if (node('무작위 사전 점검 만들기', 'fuzz-preflight.mjs', file('pf.jsonl'), quick ? '300' : '3000')) node('무작위 사전 점검', 'replay-fn.mjs', file('pf.jsonl'), '--cmd', fnReplay);
   if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), quick ? '2000' : '30000')) node('무작위 명령 판별', 'replay-fn.mjs', file('a.jsonl'), '--cmd', fnReplay);
   if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
     node('직접 대조', 'live-diff.mjs', fnReplay);
