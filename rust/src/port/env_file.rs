@@ -1,4 +1,5 @@
 //! operator/env-file.mjs: 비밀값 한 줄 읽기(환경 변수 → 실행 폴더 .env → 하네스 저장소 루트 .env). 값은 출력·기록에 남기지 않는다.
+use super::exec::env_get;
 use crate::jsx::{js_trim, posix_dirname};
 use regex::Regex;
 use std::collections::HashMap;
@@ -37,7 +38,7 @@ pub fn read_secret(name: &str, env: &HashMap<String, String>, run: Option<&str>,
     if !valid_name(name) {
         return Err(format!("비밀값 이름이 올바르지 않습니다: {name}"));
     }
-    if let Some(v) = env.get(name).map(|v| js_trim(v)).filter(|v| !v.is_empty()) {
+    if let Some(v) = env_get(env, name).map(|v| js_trim(v)).filter(|v| !v.is_empty()) {
         return Ok(Some(Secret { value: v.to_string(), source: format!("환경 변수 {name}") }));
     }
     let mut files = Vec::new();

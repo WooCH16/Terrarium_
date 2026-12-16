@@ -41,6 +41,7 @@ try {
     if (node('무작위 잎 모듈 만들기', 'fuzz-fn.mjs', '1', count, file('f.jsonl'))) node('무작위 잎 모듈', 'replay-fn.mjs', file('f.jsonl'), '--cmd', fnReplay);
     if (node('무작위 설정 만들기', 'fuzz-config.mjs', '1', quick ? '300' : '2500', file('c'), file('c.jsonl'))) node('무작위 설정', 'replay-fn.mjs', file('c.jsonl'), '--cmd', fnReplay, '--loose');
     if (node('무작위 흐름 만들기', 'fuzz-flow.mjs', '1', quick ? '200' : '1500', file('w'), file('w.jsonl'))) node('무작위 흐름', 'replay-fn.mjs', file('w.jsonl'), '--cmd', fnReplay);
+    if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

@@ -2,6 +2,7 @@
 //! 값 표시: {"$u":1}은 undefined, {"$n":"NaN"}은 유한하지 않은 숫자.
 use serde_json::{json, Map, Value};
 use std::io::{BufRead, Write};
+use std::time::Duration;
 use terrarium_harness::jsx::{get, js_str, str_or_empty};
 use terrarium_harness::port::{config, decision, env_file, github_flow, handoff, issue_body, protocol, report, worker_env, worker_slots};
 
@@ -50,6 +51,8 @@ fn constant(module: &str, name: &str) -> Option<Value> {
         "RESULT_FIELDS" => json!(protocol::RESULT_FIELDS),
         "ENSURED_LABELS" => json!(protocol::ensured_labels()),
         "TEAMS" => json!(issue_body::TEAMS),
+        "ENV_PASS" => sorted(worker_env::ENV_PASS),
+        "ENV_PASS_PREFIX" => sorted(&worker_env::ENV_PASS_PREFIX),
         "TEAM_NAMES" => Value::Object(issue_body::TEAM_NAMES.iter().map(|(k, v)| (k.to_string(), json!(v))).collect()),
         "LABEL" => Value::Object(protocol::ensured_labels().into_iter().map(|s| (s.to_string(), json!(s))).collect()),
         _ => return None,
@@ -127,6 +130,27 @@ fn call(module: &str, f: &str, a: &[Option<Value>]) -> Result<Value, String> {
             json!({ "waitMs": ms(wait), "pollMs": ms(poll) })
         }
         "readChecks" => github_flow::checks_from(&str_or_empty(arg(0))),
+        "findPrGh" | "readChecksGh" | "hasWorkflowGh" => gh_case(f, a),
+        "remoteShaGit" => {
+            let rgit = github_flow::RemoteGit::new(std::env::vars().collect(), Duration::from_secs(60));
+            outcome(github_flow::remote_sha(&rgit, &str_or_empty(arg(0)), &str_or_empty(arg(1)), &str_or_empty(arg(2))).map(|s| json!(s)).map_err(|_| ()))
+        }
+        "readRunConfig" => {
+            let run = scratch_dir("run");
+            if let Some(Value::String(content)) = arg(0) {
+                std::fs::write(format!("{run}/harness.json"), content).map_err(|e| e.to_string())?;
+            }
+            let env = [("HARNESS_RUN_DIR".to_string(), run)].into_iter().collect();
+            outcome(github_flow::read_run(&env).map(|(_, config)| config).map_err(|_| ()))
+        }
+        "nextHandoffIn" => {
+            let run = scratch_dir("handoff");
+            for t in arg(0).and_then(Value::as_array).into_iter().flatten() {
+                std::fs::create_dir_all(format!("{run}/handoffs/{}", js_str(Some(t)))).map_err(|e| e.to_string())?;
+            }
+            json!(handoff::next_handoff(&run).map_err(|e| e.to_string())?)
+        }
+        "acquireSlotIn" => acquire_case(a)?,
         other => return Err(format!("모르는 함수 {other}")),
     })
 }
@@ -135,9 +159,82 @@ fn call(module: &str, f: &str, a: &[Option<Value>]) -> Result<Value, String> {
 fn number(f: f64) -> Value {
     if f.fract() == 0.0 { json!(f as i64) } else { json!(f) }
 }
+fn sorted(list: &[&str]) -> Value {
+    let mut v = list.to_vec();
+    v.sort_unstable();
+    json!(v)
+}
+fn outcome(r: Result<Value, ()>) -> Value {
+    match r {
+        Ok(v) => json!({ "value": v }),
+        Err(()) => json!({ "threw": true }),
+    }
+}
+/// 이 실행에서만 쓰는 임시 폴더의 뿌리(끝날 때 지운다).
+fn scratch_root() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("fn-replay-{}", std::process::id()))
+}
+/// 부를 때마다 새 빈 폴더.
+fn scratch_dir(tag: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let dir = scratch_root().join(format!("{tag}-{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+    std::fs::create_dir_all(&dir).expect("임시 폴더");
+    dir.to_string_lossy().replace('\\', "/")
+}
+
+/// 가짜 gh를 거치는 호출: [응답, 가짜 gh 경로, [base, head, sha, state, number]]. 결과에 받은 인자도 싣는다.
+fn gh_case(f: &str, a: &[Option<Value>]) -> Value {
+    let at = |i: usize| a.get(i).and_then(|x| x.as_ref());
+    let log = format!("{}/gh.log", scratch_dir("gh"));
+    let mut env: github_flow::Env = std::env::vars().collect();
+    env.insert("HARNESS_GH_BIN".into(), str_or_empty(at(1)));
+    env.insert("STUB_SPEC".into(), at(0).map(Value::to_string).unwrap_or_default());
+    env.insert("STUB_LOG".into(), log.clone());
+    let gh = github_flow::Gh::new(env, Duration::from_secs(60));
+    let call = at(2).and_then(Value::as_array).cloned().unwrap_or_default();
+    let text = |i: usize| call.get(i).and_then(Value::as_str);
+    let got = match f {
+        "findPrGh" => github_flow::find_pr(&gh, "o/r", text(1).unwrap_or(""), text(0).unwrap_or(""), text(2), text(3).unwrap_or("all")).map(|v| v.unwrap_or(Value::Null)).map_err(|_| ()),
+        "readChecksGh" => github_flow::read_checks(&gh, "o/r", call.get(4).and_then(Value::as_u64).unwrap_or(0)).map_err(|_| ()),
+        _ => Ok(json!(github_flow::has_workflow(&gh, "o/r", github_flow::WORKFLOW_TRAIN))),
+    };
+    let mut out = outcome(got);
+    out["argv"] = std::fs::read_to_string(&log).unwrap_or_default().lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
+    out
+}
+
+/// 자리 표 [{at, n, kind}]를 놓고 받는다: 내 순번(못 받으면 null), 남은 표 수.
+fn acquire_case(a: &[Option<Value>]) -> Result<Value, String> {
+    let run = scratch_dir("slot");
+    let dir = worker_slots::slots_dir(&run);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for c in a.first().and_then(|x| x.as_ref()).and_then(Value::as_array).into_iter().flatten() {
+        let kind = js_str(get(c, "kind"));
+        let at = get(c, "at").and_then(Value::as_u64).unwrap_or(0);
+        let stamp = if kind == "later" { "999999999999999".to_string() } else { format!("{at:015}") };
+        let file = format!("{dir}/{stamp}-{:08}-x.json", get(c, "n").and_then(Value::as_u64).unwrap_or(0));
+        let pid = if kind == "dead" { 999_999_999 } else { std::process::id() };
+        let content = if kind == "broken" { "{".to_string() } else { json!({ "pid": pid }).to_string() };
+        std::fs::write(&file, content).map_err(|e| e.to_string())?;
+        if kind == "stale" {
+            let old = std::time::SystemTime::now() - Duration::from_secs(13 * 3600);
+            std::fs::File::options().write(true).open(&file).and_then(|f| f.set_modified(old)).map_err(|e| e.to_string())?;
+        }
+    }
+    let limit = a.get(1).and_then(|x| x.as_ref()).and_then(Value::as_i64).unwrap_or(0);
+    let count = || std::fs::read_dir(&dir).map(|d| d.count()).unwrap_or(0);
+    let slot = worker_slots::acquire_slot(worker_slots::Acquire { run: &run, limit: &|_| limit, pid: std::process::id(), poll: Duration::from_millis(1), is_stopped: &|| true, on_wait: &mut |_, _| {} }).map_err(|e| e.to_string())?;
+    let rank = slot.as_ref().map(|s| s.running);
+    let held = count();
+    if let Some(s) = &slot {
+        s.release();
+    }
+    Ok(json!({ "rank": rank, "held": held, "left": count() }))
+}
+
 /// 파일 하나만 든 임시 실행 폴더.
 fn scratch(name: &str, content: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("fn-replay-{}", std::process::id()));
+    let dir = scratch_root();
     std::fs::create_dir_all(&dir).expect("임시 폴더");
     std::fs::write(dir.join(name), content).expect("임시 파일");
     dir.to_string_lossy().replace('\\', "/")
@@ -162,4 +259,5 @@ fn main() {
         };
         writeln!(out, "{reply}").expect("stdout");
     }
+    let _ = std::fs::remove_dir_all(scratch_root());
 }

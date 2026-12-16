@@ -25,9 +25,9 @@
 ## 순서
 | 단계 | 내용 | 끝남 확인 | 상태 |
 |---|---|---|---|
-| 0 | beta 병합, 전체 시험 기준선, 시험 대응표 다시 계산 | 시험 실패 0 | 병합 `01e7aa0` |
+| 0 | beta 병합, 전체 시험 기준선, 시험 대응표 다시 계산 | 시험 실패 0 | 병합 `01e7aa0`, 기준선 통과. 시험 대응표 다시 계산은 아직 |
 | 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | **통과**(아래) |
-| 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **완료**(2026-12-16): 10개. 함수 코퍼스 1,179건과 무작위 대조(잎 모듈·설정·흐름)가 모두 같음. `node scripts/parity/run-all.mjs`로 한 번에 돌린다. 아직 명령에 연결하지 않음 |
+| 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **옮김**(2026-12-16): 10개와 프로세스 실행 도우미. 함수 코퍼스 1,181건과 무작위 대조(잎 모듈·설정·흐름·가짜 gh·로컬 저장소·자리 표)가 모두 같음. 대조 없음: 자원 측정(`createSampler`), 메모리 실측에 따르는 자동 한도(`currentLimit`), `poll`, 자리를 기다리는 반복(Rust 단위 시험만). `node scripts/parity/run-all.mjs`로 한 번에 돌린다. 아직 명령에 연결하지 않음 |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | |
 | 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | |
 | 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | |

@@ -1,5 +1,5 @@
 //! operator/github-flow.mjs: 대상 저장소의 GitHub Actions와 주고받는 공통 도우미. gh·git 호출 모양을 여기서 고정한다.
-use super::exec::{exec_file, script_aware, ExecError, Opts};
+use super::exec::{env_get, exec_file, script_aware, ExecError, Opts};
 use crate::jsx::{js_str, js_trim, JS_WS_CLASS};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -35,7 +35,7 @@ pub fn is_repo(s: &str) -> bool {
 
 /// 실행 폴더의 harness.json. (실행 폴더, 설정)
 pub fn read_run(env: &Env) -> Result<(String, Value), String> {
-    let dir = env.get("HARNESS_RUN_DIR").filter(|d| !d.is_empty()).cloned().unwrap_or_else(|| ".".into());
+    let dir = env_get(env, "HARNESS_RUN_DIR").filter(|d| !d.is_empty()).cloned().unwrap_or_else(|| ".".into());
     let abs = std::path::absolute(Path::new(&dir)).map_err(|e| e.to_string())?;
     let run = fwd(&abs.to_string_lossy());
     let file = format!("{run}/harness.json");
@@ -73,7 +73,7 @@ impl Gh {
         Gh { env, timeout }
     }
     pub fn run(&self, args: &[&str], ok_codes: &[i32]) -> Result<String, ExecError> {
-        let (bin, mut full) = match self.env.get("HARNESS_GH_BIN").filter(|b| !b.is_empty()) {
+        let (bin, mut full) = match env_get(&self.env, "HARNESS_GH_BIN").filter(|b| !b.is_empty()) {
             Some(custom) => script_aware(custom),
             None => ("gh".to_string(), Vec::new()),
         };
@@ -189,10 +189,10 @@ fn num(v: Option<&String>, default: u64) -> Duration {
 }
 /// (기다림 한도, 간격)
 pub fn ci_wait(env: &Env) -> (Duration, Duration) {
-    (num(env.get("HARNESS_CI_WAIT_MS"), 30 * 60 * 1000), num(env.get("HARNESS_CI_POLL_MS"), 15000))
+    (num(env_get(env, "HARNESS_CI_WAIT_MS"), 30 * 60 * 1000), num(env_get(env, "HARNESS_CI_POLL_MS"), 15000))
 }
 pub fn train_wait(env: &Env) -> (Duration, Duration) {
-    (num(env.get("HARNESS_TRAIN_WAIT_MS"), 60 * 60 * 1000), num(env.get("HARNESS_CI_POLL_MS"), 15000))
+    (num(env_get(env, "HARNESS_TRAIN_WAIT_MS"), 60 * 60 * 1000), num(env_get(env, "HARNESS_CI_POLL_MS"), 15000))
 }
 
 #[cfg(test)]

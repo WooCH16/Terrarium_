@@ -4,12 +4,14 @@ import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { envPassRows } from './env-pass-rows.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
 const body = await load('operator/issue-body.mjs');
 const report = await load('operator/report.mjs');
 const decision = await load('operator/decision.mjs');
+const handoff = await load('operator/handoff.mjs');
 const [seedArg = '1', countArg = '5000', out = 'fuzz-fn.jsonl'] = process.argv.slice(2);
 let seed = Number(seedArg) >>> 0 || 1;
 const rand = (n) => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed % n; };
@@ -28,6 +30,21 @@ const rows = [];
 const add = (module, fn, impl, args) => {
   try { rows.push(JSON.stringify({ module, fn, args: encode(args), result: encode(impl(...args)) })); } catch (e) { rows.push(JSON.stringify({ module, fn, args: encode(args), error: String(e?.message ?? e) })); }
 };
+const HANDOFFS = ['h1', 'H1', 'h2', 'h10', 'h01', 'h', 'h1\n', 'h\uFF11', 'h1/..', ' h1', 'h1.', '', 1, null, undefined];
+const ISSUES = [7, 0, '7', '', null, undefined, '7/../x', 'a b'];
+const RUNS = ['C:/run', 'C:\\run\\', 'c:/RUN//', '/c/run', 'C:/run/x/..', '', 'run', undefined];
+const UNDER = ['worktrees/h1', 'worktrees/h1/', 'worktrees/h1/a.txt', 'worktrees/h10/a', 'worktrees/h1/../h2/a', 'WorkTrees/H1/A', 'logs/h1/x.log', 'logs/h1.', 'logs/h1 /x', 'worktrees/h1/issue-7/../../h1x', 'handoffs/h1', 'worktrees\\h1\\b', 'worktrees//h1//c', ''];
+const WORDS = ['\uC81C\uBAA9', '  a  b ', 'a\nb', '', '0', 7, 0, null, undefined, '2', '1', ' 3 ', 'x', true, 1.5, '\uFEFFx\u0085'];
+for (let i = 0; i < Number(countArg); i += 1) {
+  const h = pick(HANDOFFS);
+  const run = pick(RUNS);
+  add('operator/handoff.mjs', 'handoffNames', handoff.handoffNames, [h, pick(ISSUES), run]);
+  add('operator/handoff.mjs', 'ownsPath', handoff.ownsPath, [pick(['h1', 'H1', 'h2', 'h', 'h1\n']), pick([`${run}/${pick(UNDER)}`, `C:/run/${pick(UNDER)}`, `/c/run/${pick(UNDER)}`, pick(UNDER), undefined]), run]);
+  const arg = { origin: pick([3, '3', undefined]), title: pick(WORDS), item: pick(WORDS), index: pick(WORDS), count: pick([1, 2, 0, '2', '1', ' 3 ', '', 'x', true, null, undefined]), verdictUrl: pick(['https://x', '', null, undefined]) };
+  add('operator/decision.mjs', 'decisionIssueTitle', decision.decisionIssueTitle, [arg]);
+  add('operator/decision.mjs', 'decisionIssueBody', decision.decisionIssueBody, [arg]);
+  add('operator/decision.mjs', 'decisionLinksComment', decision.decisionLinksComment, [Array.from({ length: rand(4) }, () => pick([1, 23, '4', 0]))]);
+}
 for (let i = 0; i < Number(countArg); i += 1) {
   const t = text();
   for (const fn of ['plainLines', 'parseTeam', 'parseKind', 'parseDependsOn']) add('operator/issue-body.mjs', fn, body[fn], [t]);
@@ -37,5 +54,6 @@ for (let i = 0; i < Number(countArg); i += 1) {
   add('operator/report.mjs', 'formatLine', report.formatLine, [pick([row, row, row, null, 3, 'x', [], {}])]);
   add('operator/report.mjs', 'exitCode', report.exitCode, [pick([[row], [], [row, { state: '보류' }], 'x']), pick([{}, { failure: true }, { stopped: false }, { failure: 'y' }, { stopped: true }, []])]);
 }
+rows.push(...envPassRows(root));
 writeFileSync(out, rows.join('\n') + '\n');
 process.stdout.write(`${rows.length}건\n`);

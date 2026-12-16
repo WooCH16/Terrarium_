@@ -43,7 +43,14 @@ pub fn decision_plan(comments: Option<&Value>) -> Value {
 }
 
 pub fn decision_issue_title(arg: &Value) -> String {
-    let count_gt_1 = get(arg, "count").and_then(Value::as_f64).is_some_and(|c| c > 1.0);
+    // `count > 1`: JS는 문자열·불리언·null을 숫자로 바꿔 비교한다
+    let count = match get(arg, "count") {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => Some(js_trim(s)).map(|t| if t.is_empty() { 0.0 } else { t.parse().unwrap_or(f64::NAN) }),
+        Some(Value::Bool(b)) => Some(f64::from(u8::from(*b))),
+        _ => None,
+    };
+    let count_gt_1 = count.is_some_and(|c| c > 1.0);
     let title = match get(arg, "title") {
         None | Some(Value::Null) => String::new(),
         v => js_str(v),

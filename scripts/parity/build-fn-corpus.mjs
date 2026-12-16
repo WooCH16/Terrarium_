@@ -5,6 +5,7 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { envPassRows } from './env-pass-rows.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [dir, out] = process.argv.slice(2);
@@ -41,6 +42,7 @@ for (const pass of [undefined, '', 'FAKE_DIR', 'fake_*', ' MY_KEY , FAKE_DIR ', 
     seen.add(JSON.stringify({ module: 'operator/worker-env.mjs', fn: 'workerEnv', args: encode([env]), result: encode(workerEnv(env)) }));
   }
 }
+for (const row of envPassRows(root)) seen.add(row);
 const lines = [...seen].sort();
 writeFileSync(out, lines.join('\n') + '\n');
 const byFn = {};

@@ -2,7 +2,7 @@
 use crate::jsx::{js_str, js_trim};
 use serde_json::{Map, Value};
 
-const ENV_PASS: &[&str] = &[
+pub const ENV_PASS: &[&str] = &[
     "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
     "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "USERNAME", "USER", "LOGNAME", "SHELL",
     "LANG", "LANGUAGE", "TERM", "TZ", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES", "PROGRAMDATA",
@@ -10,7 +10,7 @@ const ENV_PASS: &[&str] = &[
     "MSYSTEM", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
     "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "HARNESS_CLI_TRAP_LOG",
 ];
-const ENV_PASS_PREFIX: [&str; 3] = ["LC_", "PI_", "GIT_CONFIG_"];
+pub const ENV_PASS_PREFIX: [&str; 3] = ["LC_", "PI_", "GIT_CONFIG_"];
 
 pub fn worker_env(base: &Map<String, Value>) -> Map<String, Value> {
     let extra: Vec<String> = match base.get("HARNESS_WORKER_PASS_ENV") {

@@ -35,6 +35,7 @@ extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut u8;
     fn WaitForSingleObject(handle: *mut u8, ms: u32) -> u32;
     fn CloseHandle(handle: *mut u8) -> i32;
+    fn GetLastError() -> u32;
 }
 
 #[derive(Clone, Copy)]
@@ -71,12 +72,13 @@ impl Job {
     }
 }
 
-/// 그 pid의 프로세스가 아직 살아 있는가(열 수 없으면 죽은 것으로 본다).
+/// 그 pid의 프로세스가 아직 살아 있는가.
 pub fn process_alive(pid: u32) -> bool {
     unsafe {
         let h = OpenProcess(0x0010_0000 /* SYNCHRONIZE */, 0, pid);
         if h.is_null() {
-            return false;
+            // 접근 거부는 프로세스가 있다는 뜻이다(Node의 process.kill(pid, 0)이 EPERM일 때와 같게).
+            return GetLastError() == 5;
         }
         let r = WaitForSingleObject(h, 0);
         CloseHandle(h);
