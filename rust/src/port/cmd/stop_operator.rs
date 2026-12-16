@@ -1,4 +1,5 @@
 //! operator/stop-operator.mjs: 하달 중단.
+use super::Failure;
 use crate::jsx::{get, js_str, truthy, utf16_prefix};
 use crate::job::process_alive;
 use crate::port::config::load_operator_config;
@@ -18,17 +19,6 @@ const MAX_PIDS: usize = 64;
 static HANDOFF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^h[1-9][0-9]{0,8}$").expect("regex"));
 static IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^"([^"]*)""#).expect("regex"));
 static ALLOWED_IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(node|claude)(\.exe)?$").expect("regex"));
-
-enum Failure {
-    Usage(String),
-    Config(String),
-    Other(String),
-}
-impl From<String> for Failure {
-    fn from(m: String) -> Failure {
-        Failure::Other(m)
-    }
-}
 
 /// pid 하나를 프로세스 트리째 종료한다. 이미 없으면 성공. 이미지가 node·claude가 아니면 거부한다(pid 재사용 대비).
 fn default_kill(pid: u64) -> Result<(), String> {
@@ -191,12 +181,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> 
 
 pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, String> {
     Ok(run(argv, env, host).unwrap_or_else(|e| {
-        let reason = match e {
-            Failure::Usage(m) => format!("인자 오류: {m}"),
-            Failure::Config(m) => format!("설정 오류: {m}"),
-            Failure::Other(m) => m,
-        };
-        host.write(&format!("오류: {}", one_line(&reason)));
+        host.write(&format!("오류: {}", one_line(&e.reason())));
         2
     }))
 }

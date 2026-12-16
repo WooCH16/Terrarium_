@@ -17,6 +17,8 @@ export const PORTED = {
   'ask-advisor': ['advisor-escalation.test.mjs'],
   'result-draft': ['result-draft-facts.test.mjs', 'run8-fixes.test.mjs'],
   'route-issue': ['route-issue.test.mjs'],
+  'run-operator': ['operator-launch.test.mjs', 'operator-gh-calls.test.mjs', 'operator-research-stop.test.mjs', 'operator-rework.test.mjs', 'owner-decision.test.mjs', 'roles-base.test.mjs', 'run8-fixes.test.mjs', 'scenario.test.mjs', 'github-flow.test.mjs'],
+  'run-research': ['operator-research-stop.test.mjs', 'roles-base.test.mjs'],
 };
 const commands = Object.keys(PORTED);
 const files = [...new Set(Object.values(PORTED).flat())].map((f) => join(root, 'harness', 'test', f));
@@ -24,7 +26,7 @@ const work = mkdtempSync(join(tmpdir(), 'cmdt-'));
 const counter = join(work, 'calls.log');
 const env = {
   ...process.env,
-  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${pathToFileURL(join(here, 'rust-main-register.mjs')).href}`.trim(),
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --no-warnings --import ${pathToFileURL(join(here, 'rust-main-register.mjs')).href}`.trim(),
   TERRARIUM_PARITY_EXE: exe,
   TERRARIUM_PARITY_COMMANDS: commands.join(','),
   TERRARIUM_PARITY_COUNT: counter,

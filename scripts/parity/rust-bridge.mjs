@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 // fetch가 돌려주는 Response는 JSON으로 옮길 수 없어 필요한 것만 옮긴다.
 async function invoke(deps, name, args) {
   const value = await deps[name](...args);
+  if (value instanceof Set) return [...value];
   if (name !== 'fetch') return value;
   const retryAfter = typeof value.headers?.get === 'function' ? value.headers.get('retry-after') : 'NaN';
   let text = '';

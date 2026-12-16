@@ -131,6 +131,7 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
                 prompt: &prompt,
                 timeout_ms: get(o, "timeoutMs").and_then(Value::as_u64).unwrap_or(0),
                 base_handoff: None,
+                driver_pid: std::process::id(),
             };
             outcome(launch::launch_session(&session, &full_env(arg(1))).map(|r| json!({ "code": r.code, "timedOut": r.timed_out, "stdout": r.stdout, "spawnError": r.spawn_error.is_some() })))
         }

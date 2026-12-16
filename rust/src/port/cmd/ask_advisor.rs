@@ -196,8 +196,8 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<End, String> {
     let r: Value = if host.injected("advise") {
         host.call("advise", json!([{ "mode": "advise", "handoff": handoff, "run": run, "harnessDir": harness_dir, "issue": issue, "prompt": prompt, "timeoutMs": timeout_ms, "capture": true }])).map_err(|e| unexpected(e.message))?
     } else {
-        let session = Session { mode: "advise", handoff: &handoff, run: &run, harness_dir: &harness_dir, issue: Some(issue), issues: &[], prompt: &prompt, timeout_ms, base_handoff: None };
-        let r = launch_session(&session, env).map_err(unexpected)?;
+        let session = Session { mode: "advise", handoff: &handoff, run: &run, harness_dir: &harness_dir, issue: Some(issue), issues: &[], prompt: &prompt, timeout_ms, base_handoff: None, driver_pid: host.pid() };
+        let r = launch_session(&session, &super::process_env()).map_err(unexpected)?;
         let mut v = json!({ "code": r.code, "timedOut": r.timed_out, "stdout": r.stdout });
         if let Some(e) = r.spawn_error {
             v["spawnError"] = json!(e);

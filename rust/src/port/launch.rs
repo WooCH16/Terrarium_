@@ -268,6 +268,8 @@ pub struct Session<'a> {
     pub prompt: &'a str,
     pub timeout_ms: u64,
     pub base_handoff: Option<&'a str>,
+    /// session.json의 driverPid(이 명령을 실행한 프로세스)
+    pub driver_pid: u32,
 }
 
 #[derive(Default)]
@@ -321,7 +323,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
         cmd.spawn().map_err(|e| error_code(&e))
     });
     if !advise {
-        let mut session = json!({ "pid": spawned.as_ref().ok().map(std::process::Child::id), "startedAt": sys::iso_from_ms(sys::now_ms()), "mode": s.mode, "driverPid": std::process::id() });
+        let mut session = json!({ "pid": spawned.as_ref().ok().map(std::process::Child::id), "startedAt": sys::iso_from_ms(sys::now_ms()), "mode": s.mode, "driverPid": s.driver_pid });
         if !s.issues.is_empty() {
             session["issues"] = json!(s.issues);
         } else if let Some(i) = s.issue {
