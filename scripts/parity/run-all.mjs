@@ -44,6 +44,7 @@ try {
     if (node('무작위 흐름 만들기', 'fuzz-flow.mjs', '1', quick ? '200' : '1500', file('w'), file('w.jsonl'))) node('무작위 흐름', 'replay-fn.mjs', file('w.jsonl'), '--cmd', fnReplay);
     if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
     if (node('무작위 합치기 판단 만들기', 'fuzz-merge.mjs', file('m.jsonl'), quick ? '600' : '6000')) node('무작위 합치기 판단', 'replay-fn.mjs', file('m.jsonl'), '--cmd', fnReplay);
+  if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), quick ? '2000' : '30000')) node('무작위 명령 판별', 'replay-fn.mjs', file('a.jsonl'), '--cmd', fnReplay);
   if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
     node('직접 대조', 'live-diff.mjs', fnReplay);
     node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
@@ -51,6 +52,7 @@ try {
     node('진입 파일 대조(Node·Rust)', 'entry-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('합치기 대조(Node·Rust)', 'merge-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('올리기·트레인 대조(Node·Rust)', 'push-diff.mjs', join(rel, 'terrarium-harness.exe'));
+    node('agy 훅·묻기 대조(Node·Rust)', 'agy-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

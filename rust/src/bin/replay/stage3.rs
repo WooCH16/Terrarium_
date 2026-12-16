@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use terrarium_harness::jsx::{get, js_str, str_or_empty, truthy};
 use terrarium_harness::port::exec::Env;
-use terrarium_harness::port::{background, jev, launch, merge, model_exec, observer, runners};
+use terrarium_harness::port::{ask, background, jev, launch, merge, model_exec, observer, runners};
 
 type Args<'a> = &'a [Option<Value>];
 
@@ -43,6 +43,24 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
         "orderAllowed" => {
             let (ordered, cyclic) = merge::order_allowed(arg(0).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]));
             json!({ "ordered": ordered, "cyclic": cyclic })
+        }
+        "classifyCommand" => json!(ask::classify_command(arg(0))),
+        "addedDependencies" => json!(ask::added_dependencies(&text(0), opt(1).as_deref(), &text(2))),
+        "permissionQuestion" => json!(ask::permission_question(&text(0))),
+        "commandFound" => json!(ask::command_found(arg(0).unwrap_or(&null))),
+        "dependencyFound" => json!(ask::dependency_found(&text(0), &arg(1).and_then(Value::as_array).into_iter().flatten().map(|x| js_str(Some(x))).collect::<Vec<_>>())),
+        "allowed" | "refusal" | "toolText" => {
+            let r = arg(if f == "refusal" { 1 } else { 0 }).unwrap_or(&null);
+            let answer = match get(r, "answer").filter(|a| truthy(Some(a))) {
+                Some(a) => ask::Answer::Text(js_str(Some(a))),
+                None if truthy(get(r, "limit")) => ask::Answer::Limit,
+                None => ask::Answer::None,
+            };
+            match f {
+                "allowed" => json!(ask::allowed(&answer)),
+                "refusal" => json!(ask::refusal(&text(0), &answer)),
+                _ => json!(ask::tool_text(&answer, arg(1).and_then(Value::as_f64).unwrap_or(3.0))),
+            }
         }
         "publicOkOf" => json!(runners::public_ok_of(&text(0))),
         "difficultyOf" => json!(runners::difficulty_of(&text(0))),

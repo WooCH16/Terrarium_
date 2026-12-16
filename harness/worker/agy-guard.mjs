@@ -75,6 +75,9 @@ export async function judge(payload, { worktree, readRoots = [], ask }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { runNative } = await import('../native.mjs');
+  const native = runNative('agy-guard', process.argv.slice(2));
+  if (native !== null) process.exit(native);
   let reason;
   try {
     let raw = '';

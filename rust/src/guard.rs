@@ -164,6 +164,51 @@ fn join_resolved(root: &str, segs: &[String]) -> String {
     format!("{root}{}", segs.join("\\"))
 }
 
+/// path.win32.resolve(p)
+pub fn resolve(p: &str) -> String {
+    let (root, segs) = win_resolve(p);
+    join_resolved(&root, &segs)
+}
+/// path.win32.resolve(base, p)
+pub fn resolve_from(base: &str, p: &str) -> String {
+    let s = p.replace('/', "\\");
+    let (root, rest) = split_root(&s);
+    let (broot, _) = win_resolve(base);
+    if root.is_empty() {
+        return resolve(&format!("{}\\{s}", resolve(base)));
+    }
+    if root == "\\" {
+        return resolve(&format!("{broot}{rest}"));
+    }
+    if root.len() == 2 && root.ends_with(':') && broot.to_lowercase().starts_with(&root.to_lowercase()) {
+        return resolve(&format!("{}\\{rest}", resolve(base)));
+    }
+    resolve(&s)
+}
+/// path.win32.relative(from, to): 드라이브가 다르면 to의 절대 경로.
+pub fn relative(from: &str, to: &str) -> String {
+    let (froot, fsegs) = win_resolve(from);
+    let (troot, tsegs) = win_resolve(to);
+    if froot.to_lowercase() != troot.to_lowercase() {
+        return join_resolved(&troot, &tsegs);
+    }
+    let common = fsegs.iter().zip(&tsegs).take_while(|(a, b)| a.to_lowercase() == b.to_lowercase()).count();
+    let mut out: Vec<String> = vec!["..".to_string(); fsegs.len() - common];
+    out.extend_from_slice(&tsegs[common..]);
+    out.join("\\")
+}
+/// (상위 폴더, 마지막 이름). 루트면 None.
+pub fn split_parent(p: &str) -> Option<(String, String)> {
+    let (root, mut segs) = win_resolve(p);
+    let name = segs.pop()?;
+    Some((join_resolved(&root, &segs), name))
+}
+/// path.win32.isAbsolute
+pub fn is_rooted(p: &str) -> bool {
+    let b = p.as_bytes();
+    matches!(b.first(), Some(b'\\' | b'/')) || (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/'))
+}
+
 fn strip_verbatim(p: PathBuf) -> String {
     let s = p.to_string_lossy().to_string();
     if let Some(r) = s.strip_prefix(r"\\?\UNC\") {

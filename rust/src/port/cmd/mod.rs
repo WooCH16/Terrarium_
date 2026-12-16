@@ -1,4 +1,5 @@
 //! 명령줄 진입점들(operator/*.mjs의 main).
+pub mod agy;
 pub mod ask_advisor;
 pub mod issues;
 pub mod merge_adapter;
@@ -126,6 +127,9 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "run-reflect" => Some((merge_adapter::main_reflect, &["write", "writeErr", "fetchIssueData", "setState", "isStopped", "runTests", "afterTest", "beforeFinal", "now", "adapter.enqueue", "adapter.land"])),
         "push-branch" => Some((push_branch::main, &["write", "writeErr", "remoteGit"])),
         "run-train" => Some((run_train::main, &["write", "writeErr"])),
+        "agy-guard" => Some((agy::guard_main, &["write", "writeErr"])),
+        "agy-mcp" => Some((agy::mcp_main, &["write", "writeErr"])),
+        "compact-notice" => Some((agy::notice_main, &["write", "writeErr"])),
         "local-enqueue" => Some((merge_adapter::adapter_enqueue, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         "local-land" => Some((merge_adapter::adapter_land, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         _ => None,
