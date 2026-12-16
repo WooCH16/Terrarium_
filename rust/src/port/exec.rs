@@ -214,7 +214,7 @@ mod tests {
 
     fn cmd(script: &str, timeout: Option<Duration>, max_buffer: usize) -> (Result<String, ExecError>, Duration) {
         let started = Instant::now();
-        let r = exec_file("cmd", &["/d".into(), "/c".into(), script.into()], Opts { env: None, timeout, max_buffer });
+        let r = exec_file("cmd", &["/d".into(), "/c".into(), script.into()], Opts { env: None, timeout, max_buffer, cwd: None });
         (r, started.elapsed())
     }
 
@@ -247,7 +247,7 @@ mod tests {
         let mut env: Env = std::env::vars().collect();
         env.insert("TERRARIUM_TEST_DETACH".into(), "1".into());
         let started = Instant::now();
-        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_detach".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20 });
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_detach".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20, cwd: None });
         assert!(out.is_ok(), "{:?}", out.err().map(|e| (e.code, e.status)));
         assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     }
@@ -270,7 +270,7 @@ mod tests {
         let mut env: Env = std::env::vars().collect();
         env.insert("TERRARIUM_TEST_OUTER".into(), "1".into());
         let started = Instant::now();
-        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_outer".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20 });
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_outer".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20, cwd: None });
         assert!(out.is_ok(), "{:?}", out.err().map(|e| (e.code, e.status)));
         assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
     }
@@ -296,7 +296,7 @@ mod tests {
         let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
         let mut env: Env = std::env::vars().collect();
         env.insert("TERRARIUM_TEST_TIE".into(), "1".into());
-        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_tie".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(20)), max_buffer: 1 << 20 }).ok().expect("도우미");
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_tie".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(20)), max_buffer: 1 << 20, cwd: None }).ok().expect("도우미");
         let pid: u32 = out.split("tied=").nth(1).and_then(|s| s.split_whitespace().next()).and_then(|s| s.parse().ok()).expect("pid");
         std::thread::sleep(Duration::from_millis(500));
         assert!(!crate::job::process_alive(pid), "자식 {pid}이 살아 있다");
