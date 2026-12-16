@@ -26,7 +26,7 @@
 | 단계 | 내용 | 끝남 확인 | 상태 |
 |---|---|---|---|
 | 0 | beta 병합, 전체 시험 기준선, 시험 대응표 다시 계산 | 시험 실패 0 | 병합 `01e7aa0` |
-| 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | 시작 |
+| 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | **통과**(아래) |
 | 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | |
 | 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | |
@@ -37,3 +37,11 @@
 
 ## 앱 업데이트 경로
 설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 조사해 적고 배포하지 않는다.
+
+## 1단계 결과 (2026-12-16, 약 40분)
+- **도구:** WinLibs MinGW(MSVCRT·POSIX, GCC 16.2.0)를 `%LOCALAPPDATA%\terrarium-rust\mingw`에 풀었다(SHA-256 대조, 관리자 권한·PATH 변경 없음). 문제 40(`dlltool` 없음)은 풀렸다.
+- **화면:** `wry 0.50` + `tao 0.32`로 `app/tower`를 **바꾸지 않고** Rust 창(WebView2)에 띄웠다. 터미널(xterm, WebGL)까지 오류 없이 그려졌다. GNU 타깃은 `WebView2Loader.dll`을 정적으로 묶지 못해 실행 파일 옆에 함께 배포해야 한다.
+- **터미널 프로세스:** `portable-pty 0.9`(ConPTY)로 한글 출력, 크기 변경, 종료 코드 전달을 확인했다. ConPTY가 시작할 때 보내는 커서 위치 질의(ESC[6n)에 답해야 진행한다.
+- **기준 자료:** Electron 앱의 스모크 화면 9장(`app/out/ref-electron`, 커밋하지 않음). 마지막 `09-gemini-limits`는 `UnknownVizError`로 두 번 모두 실패했다. 앱 코드는 beta와 같아 이번 작업 때문이 아니다.
+- **계약 기록:** `scripts/shell/record-ipc.cjs`를 `electron -r`로 읽히면 화면에 가는 IPC 결과와 이벤트를 적는다. 스모크 한 번에 310건, 호출 채널 21개, 이벤트 5종. 기록에는 계정 정보가 들어갈 수 있어 저장소에 넣지 않는다.
+- **아직 안 본 것:** 자동 업데이트 경로, 설치 파일 만들기, 화면 픽셀 비교(창 크기를 맞춘 뒤).
