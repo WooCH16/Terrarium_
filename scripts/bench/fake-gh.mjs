@@ -4,7 +4,7 @@ const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify(args.slice(0, 3).join(' ') + (args.includes('--json') ? ' --json ' + args[args.indexOf('--json') + 1] : '')) + '\n');
 const labelFile = `${process.env.FAKE_GH_LOG}.labels`;
 const issue = { number: 1, title: '시험 이슈', url: 'https://example.test/issues/1', state: 'OPEN', createdAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z', author: { login: 'x' },
-  body: '## 담당 팀\n- 담당 팀: dev\n\n## 의존하는 이슈\n없음\n', labels: [{ name: '리뷰대기' }], comments: [] };
+  body: '## 담당 팀\n- 담당 팀: dev\n\n## 의존하는 이슈\n없음\n', labels: process.env.FAKE_GH_NEW_ISSUES === '1' ? [] : [{ name: '리뷰대기' }], comments: [] };
 if (args[0] === 'issue' && args[1] === 'view') { process.stdout.write(JSON.stringify(issue)); }
 else if (args[0] === 'label' && args[1] === 'create') {
   const v = (f) => args[args.indexOf(f) + 1];

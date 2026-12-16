@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { makeGhDeps } from '../operator/run-operator.mjs';
+import { makeGhDeps, defaultExec } from '../operator/run-operator.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { STATES } from '../operator/report.mjs';
 
 const ALL_LABELS = [...STATES, '취소', '결정필요'];
@@ -32,7 +35,7 @@ function stub({ labels = [], body = '## 담당 팀\n- 담당 팀: dev\n\n## 의�
         data[`i${n}`] = state.missing?.includes(n) ? null : {
           number: n, title: 't', state: 'OPEN', body, url: 'https://x/issues/7',
           labels: { pageInfo: { hasNextPage: false }, nodes: state.labels.map((name) => ({ name })) },
-          comments: { pageInfo: { hasNextPage: state.moreComments?.includes(n) ?? false }, nodes: state.comments.map((c, i) => ({ databaseId: i + 1, author: state.ghostComment === i ? null : { login: 'u' }, body: c.body, url: c.url, createdAt: `2026-01-0${i + 1}T00:00:00Z`, updatedAt: `2026-01-0${i + 1}T00:00:00Z` })) },
+          comments: { pageInfo: { hasNextPage: state.moreComments?.includes(n) ?? false }, nodes: state.comments.map((c, i) => ({ databaseId: i + 1, author: state.ghostComment === i ? null : state.botComment === i ? { login: 'triage', __typename: 'Bot' } : { login: 'u', __typename: 'User' }, body: c.body, url: c.url, createdAt: `2026-01-0${i + 1}T00:00:00Z`, updatedAt: `2026-01-0${i + 1}T00:00:00Z` })) },
         };
       }
       if (state.repoLabels) data.labels = { pageInfo: { hasNextPage: state.moreLabels ?? false }, nodes: state.repoLabels };
@@ -186,7 +189,7 @@ test('prefetch: 이슈 둘을 gh api graphql 한 번으로 읽고, 이후 모든
   for (const n of [7, 8]) { await reads(gh, n); await gh.fetchIssueData(n); }
   assert.equal(s.seen.length, 1, JSON.stringify(s.seen.map((a) => a.slice(0, 2))));
   assert.deepEqual(s.seen[0].slice(0, 3), ['api', 'graphql', '-f']);
-  assert.ok(s.seen[0].includes('-F'), '저장소 이름은 쿼리에 붙이지 않고 변수(-F)로 넘긴다');
+  assert.ok(s.seen[0].includes('owner=o') && s.seen[0].includes('name=r'), '저장소 이름은 쿼리에 붙이지 않고 변수로 넘긴다');
 });
 
 test('prefetch: 읽은 값이 이슈를 하나씩 읽을 때와 같다(상태·보고서 수·URL·의존·팀·fetchIssueData)', async () => {
@@ -320,4 +323,68 @@ test('미리 읽은 라벨 목록은 한 번만 쓴다(ensureLabels를 다시 �
   await gh.ensureLabels();
   await gh.ensureLabels();
   assert.equal(s.seen.filter((a) => a[0] === 'label' && a[1] === 'list').length, 1);
+});
+// ---------- 검토에서 찾은 틈(2026-12-16) ----------
+test('prefetch: 봇 댓글의 작성자는 REST처럼 "이름[bot]"으로 읽는다(오퍼레이터 지침의 작성자 표시가 사람과 섞이지 않게)', async () => {
+  const s = stub({ labels: ['진행중'], comments: [{ body: 'a', url: 'u1' }, { body: 'b', url: 'u2' }] });
+  s.state.botComment = 1;
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  assert.deepEqual((await gh.fetchIssueData(7)).comments.map((c) => c.author.login), ['u', 'triage[bot]']);
+  assert.match(s.seen[0].find((a) => a.startsWith('query=')), /author\{login __typename\}/);
+});
+
+test('prefetch: 저장소 이름은 -f(문자 그대로)로 넘긴다. -F는 "@"로 시작하면 파일을 읽고 숫자 이름을 정수로 바꾼다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  await makeGhDeps('o/123', s.exec).prefetch([7]);
+  const args = s.seen[0];
+  assert.ok(!args.includes('-F'), JSON.stringify(args.filter((a) => a !== args.find((x) => x.startsWith('query=')))));
+  assert.equal(args[args.indexOf('owner=o') - 1], '-f');
+  assert.equal(args[args.indexOf('name=123') - 1], '-f');
+});
+
+test('prefetch: 저장소 모양이 owner/name이 아니면 graphql을 부르지 않는다', async () => {
+  for (const repo of ['@secret/x', 'o/r/extra', 'o', 'o/r x']) {
+    const s = stub();
+    await makeGhDeps(repo, s.exec).prefetch([7]);
+    assert.equal(s.seen.length, 0, repo);
+  }
+});
+
+test('prefetch: 실제 gh처럼 일부가 오류면 종료 코드가 실패여도 읽힌 이슈는 쓰고, 못 읽은 이슈만 하나씩 읽는다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  s.state.missing = [8];
+  const exitsOne = (bin, args) => {
+    const out = s.exec(bin, args);
+    if (args[1] === 'graphql') throw Object.assign(new Error('gh: Could not resolve to an Issue'), { stdout: out });
+    return out;
+  };
+  const gh = makeGhDeps('o/r', exitsOne);
+  await gh.prefetch([7, 8]);
+  await gh.fetchIssue(7);
+  assert.equal(s.seen.length, 1, '7은 다시 읽지 않는다');
+  await gh.fetchIssue(8);
+  assert.equal(s.seen.length, 2);
+});
+
+test('defaultExec: 1MB를 넘는 gh 출력도 받는다(이슈를 한 번에 읽으면 응답이 커진다)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-big-'));
+  try {
+    const big = join(dir, 'gh.mjs');
+    writeFileSync(big, "process.stdout.write('x'.repeat(1500000));");
+    assert.equal(defaultExec({ HARNESS_GH_BIN: big })('gh', ['api']).length, 1500000);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('run-operator 하달 전체: 상태 라벨이 없는 처음 하달의 gh 호출 예산(이슈 둘 6번, 하나 4번)', () => {
+  const census = fileURLToPath(new URL('../../scripts/bench/gh-census.mjs', import.meta.url));
+  const calls = (issues) => {
+    const r = spawnSync(process.execPath, [census, '--issues', issues, '--new-issues', '--json'], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    const steady = r.stdout.trim().split('\n').map((l) => JSON.parse(l))[1];
+    assert.ok((steady.ghByKind['issue edit'] ?? 0) >= 1, '처음 하달은 진행중을 붙인다');
+    return steady.ghCalls;
+  };
+  assert.ok(calls('7,8') <= 6);
+  assert.ok(calls('7') <= 4);
 });

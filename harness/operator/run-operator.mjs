@@ -16,6 +16,7 @@ import { decisionPlan, decisionIssueTitle, decisionIssueBody, decisionLinksComme
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const ONE_LINE = (text) => String(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+const REPO_SHAPE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/; // setup·합치기 스크립트가 쓰는 owner/name 모양
 // 새 하달에서 진행중으로 되돌리는 상태: 합치기 스크립트(enqueue)가 건너뛰는 상태와 라벨 없음. 미완료·리뷰대기는 enqueue가 그대로 다시 합친다.
 const REDISPATCH_RESET = new Set([NO_LABEL, LABEL.허용됨, LABEL.보류, LABEL.막힘, LABEL.대기, LABEL.결정대기]);
 
@@ -105,7 +106,8 @@ export function defaultExec(env = process.env) {
     const custom = env.HARNESS_GH_BIN;
     const script = custom && /\.(mjs|js)$/i.test(custom);
     const file = custom ? (script ? process.execPath : custom) : bin;
-    return execFileSync(file, script ? [custom, ...args] : args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    // 이슈 여러 개를 한 번에 읽으면 응답이 기본 상한(1MB)을 넘을 수 있다(합치기 스크립트의 gh 상한과 같게).
+    return execFileSync(file, script ? [custom, ...args] : args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
   };
 }
 
@@ -128,24 +130,27 @@ export function makeGhDeps(repo, exec = defaultExec()) {
     return cache.get(n);
   };
   // 이슈 여러 개를 gh api graphql 한 번으로 미리 읽어 cache를 채운다(이슈마다 issue view + 댓글 REST 두 번이던 것이 이슈 수와 상관없이 한 번).
-  // 못 읽은 이슈(오류·없는 이슈·라벨이나 댓글이 100개를 넘어 다음 쪽이 있음)는 채우지 않아 예전처럼 하나씩 읽는다. 쿼리에는 검증한 양의 정수 이슈 번호만 붙이고 저장소 이름은 변수(-F)로 넘긴다.
-  const GRAPHQL_ISSUE = 'number title state body url labels(first:100){pageInfo{hasNextPage} nodes{id name description color}} comments(first:100){pageInfo{hasNextPage} nodes{databaseId author{login} body url createdAt updatedAt}}';
+  // 못 읽은 이슈(오류·없는 이슈·라벨이나 댓글이 100개를 넘어 다음 쪽이 있음)는 채우지 않아 예전처럼 하나씩 읽는다. 쿼리에는 검증한 양의 정수 이슈 번호만 붙이고 저장소 이름은 모양을 확인하고 -f(문자 그대로)로 넘긴다. -F는 값이 "@"로 시작하면 파일을 읽고 숫자 모양은 정수로 바꾼다.
+  const GRAPHQL_ISSUE = 'number title state body url labels(first:100){pageInfo{hasNextPage} nodes{id name description color}} comments(first:100){pageInfo{hasNextPage} nodes{databaseId author{login __typename} body url createdAt updatedAt}}';
   // prefetch가 같은 쿼리로 읽은 저장소 라벨(이름 → { color, description }). ensureLabels가 한 번 쓰고 버린다. 다음 쪽이 있거나 못 읽으면 null.
   let repoLabels = null;
   const prefetch = (numbers) => {
     const ns = [...new Set(numbers)].filter((n) => Number.isSafeInteger(n) && n > 0 && !cache.has(n));
     const [owner, name] = String(repo).split('/');
-    if (ns.length === 0 || !owner || !name) return;
+    if (ns.length === 0 || !REPO_SHAPE.test(String(repo))) return;
     try {
       const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){pageInfo{hasNextPage} nodes{name color description}} ${ns.map((n) => `i${n}:issue(number:${n}){${GRAPHQL_ISSUE}}`).join(' ')}}}`;
-      const found = JSON.parse(exec('gh', ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`]))?.data?.repository;
+      // 일부 번호를 못 읽으면 gh는 읽힌 값을 stdout에 쓰고도 실패 코드로 끝난다: 그 stdout의 읽힌 이슈는 쓴다.
+      let out;
+      try { out = exec('gh', ['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`]); } catch (e) { out = e?.stdout; }
+      const found = JSON.parse(String(out ?? ''))?.data?.repository;
       if (!found || typeof found !== 'object') return;
       if (found.labels?.pageInfo?.hasNextPage === false && Array.isArray(found.labels.nodes)) repoLabels = new Map(found.labels.nodes.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
       for (const n of ns) {
         const issue = found[`i${n}`];
         if (!issue || typeof issue !== 'object' || issue.labels?.pageInfo?.hasNextPage !== false || issue.comments?.pageInfo?.hasNextPage !== false) continue;
         const nodes = Array.isArray(issue.comments.nodes) ? issue.comments.nodes.filter((c) => c && typeof c === 'object') : [];
-        const comments = nodes.map((c) => ({ id: c.databaseId, author: { login: c.author?.login ?? 'ghost' }, body: c.body, url: c.url, createdAt: c.createdAt, updatedAt: c.updatedAt }));
+        const comments = nodes.map((c) => ({ id: c.databaseId, author: { login: c.author ? `${c.author.login}${c.author.__typename === 'Bot' ? '[bot]' : ''}` : 'ghost' }, body: c.body, url: c.url, createdAt: c.createdAt, updatedAt: c.updatedAt }));
         const t = (c) => Date.parse(c.createdAt);
         comments.sort((a, b) => (t(a) - t(b)) || (Number(a.id) - Number(b.id)) || 0);
         cache.set(n, {

@@ -1,12 +1,14 @@
-﻿// 하달 한 번에서 gh에 쓰는 시간을 실제 gh로 잰다(공개 저장소 읽기 전용, 모델·쓰기 없음).
-//   node scripts/bench/gh-real-timing.mjs [owner/repo] [이슈번호,이슈번호] [반복 횟수]
+// 하달 한 번에서 gh에 쓰는 시간을 실제 gh로 잰다(공개 저장소 읽기 전용, 모델·쓰기 없음).
+//   node scripts/bench/gh-real-timing.mjs <owner/repo> <이슈번호,이슈번호> [반복 횟수]
+// 사용자의 gh 로그인으로 읽으므로 대상 저장소와 이슈는 기본값 없이 직접 적는다. 다시 하달의 순서만 잰다(처음 하달의 진행중 붙이기는 들지 않는다).
 // run-operator가 하는 gh 순서(준비: 이슈+라벨 읽기 → 라벨 보장 / 마무리: 새로 읽기 → 상태·보고서 읽기)를 makeGhDeps로 그대로 돌린다.
 // 쓰기(label create 등)는 가로채 보내지 않는다. "라벨이 이미 있는 평소 상태"를 만들려고 실제 응답의 라벨 목록에 이 하네스의 라벨을 끼워 넣는다.
 import { join, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [repo = 'cli/cli', issuesArg = '1000,2000', roundsArg = '3'] = process.argv.slice(2);
+const [repo, issuesArg, roundsArg = '3'] = process.argv.slice(2);
+if (!repo || !issuesArg) { process.stderr.write('쓰임: node scripts/bench/gh-real-timing.mjs <owner/repo> <이슈번호,…> [반복 횟수]\n'); process.exit(2); }
 const issues = issuesArg.split(',').map(Number);
 const { makeGhDeps, defaultExec } = await import(pathToFileURL(join(here, '..', '..', 'harness/operator/run-operator.mjs')).href);
 
