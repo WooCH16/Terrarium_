@@ -11,6 +11,11 @@ pub fn is_js_ws(c: char) -> bool {
 /// 정규식 안에 넣는 자바스크립트 `\s` 글자 집합(대괄호 안 내용).
 pub const JS_WS_CLASS: &str = r"\t\n\x{0B}\x{0C}\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";
 
+/// String.prototype.trimEnd
+pub fn js_trim_end(s: &str) -> &str {
+    s.trim_end_matches(is_js_ws)
+}
+
 pub fn js_trim(s: &str) -> &str {
     s.trim_matches(is_js_ws)
 }

@@ -40,6 +40,19 @@ pub trait Host {
         std::env::current_exe().ok().and_then(|p| p.parent()?.parent().map(|d| super::launch::fwd(&d.to_string_lossy()))).unwrap_or_default()
     }
 
+    /// 워커가 물었다(원본의 deps.onAsk)
+    fn on_ask(&mut self, info: Value) {
+        if self.injected("onAsk") {
+            let _ = self.call("onAsk", json!([info]));
+        }
+    }
+    /// 물음이 끝났다(원본의 deps.onAnswered)
+    fn on_answered(&mut self) {
+        if self.injected("onAnswered") {
+            let _ = self.call("onAnswered", json!([]));
+        }
+    }
+
     /// 보고 줄(원본의 deps.write)
     fn write(&mut self, line: &str) {
         if self.injected("write") {
@@ -66,5 +79,11 @@ impl Host for RealHost<'_> {
     }
     fn err(&mut self, line: &str) {
         self.0.write_err(line);
+    }
+    fn on_ask(&mut self, info: Value) {
+        self.0.on_ask(info);
+    }
+    fn on_answered(&mut self) {
+        self.0.on_answered();
     }
 }

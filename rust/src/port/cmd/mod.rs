@@ -6,6 +6,7 @@ pub mod route_issue;
 pub mod run_operator;
 pub mod run_research;
 pub mod run_reviewer;
+pub mod run_worker;
 pub mod stop_operator;
 pub mod wait_operator;
 
@@ -61,7 +62,7 @@ pub fn gh_exec(env: &Env, bin: &str, args: &[&str]) -> Result<String, String> {
         None => (bin.to_string(), Vec::new()),
     };
     full.extend(args.iter().map(|a| a.to_string()));
-    exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024 }).map_err(|e| format!("Command failed: {file} {}\n{}", full.join(" "), e.stderr))
+    exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024, ..Default::default() }).map_err(|e| format!("Command failed: {file} {}\n{}", full.join(" "), e.stderr))
 }
 
 /// Jev를 부른다. 시험의 가짜(askJev, fetch, sleep)가 있으면 그것을 쓴다. 실패는 (JevError인가, 말).
@@ -116,6 +117,7 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "run-operator" => Some((run_operator::main, OPERATOR_NAMES)),
         "run-research" => Some((run_research::main, OPERATOR_NAMES)),
         "run-reviewer" => Some((run_reviewer::main, &["write", "writeErr", "git", "gh", "askJev", "fetch", "sleep", "fetchIssue", "postComment"])),
+        "run-worker" => Some((run_worker::main, &["write", "writeErr", "fetchIssueBody", "fetchIssueComments", "available", "git", "probe", "onAsk", "onAnswered"])),
         _ => None,
     }
 }

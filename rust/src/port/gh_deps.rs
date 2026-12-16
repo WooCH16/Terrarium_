@@ -52,7 +52,7 @@ impl GhExec {
         let (file, mut full) = self.command();
         full.extend(args.iter().cloned());
         // 이슈 여러 개를 한 번에 읽으면 응답이 1MB를 넘을 수 있다
-        exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024 })
+        exec_file(&file, &full, Opts { env: None, timeout: None, max_buffer: 16 * 1024 * 1024, ..Default::default() })
     }
     pub fn run(&self, args: &[&str]) -> Result<String, String> {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();

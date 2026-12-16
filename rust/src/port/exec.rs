@@ -20,11 +20,12 @@ pub struct Opts<'a> {
     pub env: Option<&'a HashMap<String, String>>,
     pub timeout: Option<Duration>,
     pub max_buffer: usize,
+    pub cwd: Option<&'a str>,
 }
 impl Default for Opts<'_> {
     fn default() -> Self {
         // execFileSync의 기본 출력 상한
-        Opts { env: None, timeout: None, max_buffer: 1024 * 1024 }
+        Opts { env: None, timeout: None, max_buffer: 1024 * 1024, cwd: None }
     }
 }
 
@@ -143,6 +144,9 @@ pub fn exec_file(bin: &str, args: &[String], opts: Opts) -> Result<String, ExecE
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     if let Some(env) = opts.env {
         cmd.env_clear().envs(env);
+    }
+    if let Some(dir) = opts.cwd {
+        cmd.current_dir(dir);
     }
     #[cfg(windows)]
     {

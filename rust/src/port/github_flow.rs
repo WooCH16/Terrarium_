@@ -76,7 +76,7 @@ impl Gh {
             None => ("gh".to_string(), Vec::new()),
         };
         full.extend(args.iter().map(|s| s.to_string()));
-        match exec_file(&bin, &full, Opts { env: Some(&self.env), timeout: Some(self.timeout), max_buffer: 32 * 1024 * 1024 }) {
+        match exec_file(&bin, &full, Opts { env: Some(&self.env), timeout: Some(self.timeout), max_buffer: 32 * 1024 * 1024, ..Default::default() }) {
             Err(e) if e.code.is_none() && e.status.is_some_and(|s| ok_codes.contains(&s)) => Ok(e.stdout),
             other => other,
         }
@@ -99,7 +99,7 @@ impl RemoteGit {
         let hooks = if cfg!(windows) { r"\\.\NUL" } else { "/dev/null" };
         let mut full: Vec<String> = ["-C", cwd, "-c", &format!("core.hooksPath={hooks}"), "-c", "core.fsmonitor=false"].iter().map(|s| s.to_string()).collect();
         full.extend(args.iter().map(|s| s.to_string()));
-        exec_file("git", &full, Opts { env: Some(&self.env), timeout: Some(self.timeout), max_buffer: 16 * 1024 * 1024 }).map(|o| js_trim(&o).to_string())
+        exec_file("git", &full, Opts { env: Some(&self.env), timeout: Some(self.timeout), max_buffer: 16 * 1024 * 1024, ..Default::default() }).map(|o| js_trim(&o).to_string())
     }
 }
 
