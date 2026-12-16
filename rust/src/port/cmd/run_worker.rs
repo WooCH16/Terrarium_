@@ -591,7 +591,8 @@ fn run_runner(spec: Runner, observer: &mut Observer, hooks: &mut dyn Hooks) -> R
         Ok(c) => c,
         Err(code) => return spawn_fail(format!("spawn {code}")),
     };
-    cmd.args(spec.args).current_dir(spec.cwd).env_clear().envs(spec.env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    crate::port::exec::set_env(&mut cmd, spec.env);
+    cmd.args(spec.args).current_dir(spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => return spawn_fail(format!("spawn {} {}", spec.bin, if e.kind() == std::io::ErrorKind::NotFound { "ENOENT".to_string() } else { e.to_string() })),

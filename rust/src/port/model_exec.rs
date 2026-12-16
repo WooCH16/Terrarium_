@@ -163,7 +163,7 @@ pub fn run_capture(spec: Capture, observer: &mut Observer, on_pid: Option<&mut d
         cmd.current_dir(dir);
     }
     if let Some(env) = spec.env {
-        cmd.env_clear().envs(env);
+        crate::port::exec::set_env(&mut cmd, env);
     }
     let mut child = match cmd.spawn() {
         Ok(c) => c,

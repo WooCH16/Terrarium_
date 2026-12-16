@@ -16,6 +16,23 @@ pub struct ExecError {
     pub stderr: String,
 }
 
+/// libuv가 Windows에서 환경을 새로 지정할 때도 부모에게서 채우는 변수(src/win/process.c의 required_vars).
+const REQUIRED_VARS: [&str; 11] = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"];
+
+/// Node의 spawn(…, { env })처럼 자식의 환경을 정한다.
+pub fn set_env(cmd: &mut Command, env: &HashMap<String, String>) {
+    cmd.env_clear().envs(env);
+    if cfg!(windows) {
+        for name in REQUIRED_VARS {
+            if env_get(env, name).is_none() {
+                if let Some(value) = std::env::var_os(name) {
+                    cmd.env(name, value);
+                }
+            }
+        }
+    }
+}
+
 pub struct Opts<'a> {
     pub env: Option<&'a HashMap<String, String>>,
     pub timeout: Option<Duration>,
@@ -119,7 +136,8 @@ pub fn block_handle_inheritance() {
 
 fn spawn_quiet(bin: &str, args: &[String], env: &Env, flags: u32) -> std::io::Result<std::process::Child> {
     let mut cmd = Command::new(bin);
-    cmd.args(args).env_clear().envs(env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    set_env(&mut cmd, env);
+    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -143,7 +161,7 @@ pub fn exec_file(bin: &str, args: &[String], opts: Opts) -> Result<String, ExecE
     let mut cmd = Command::new(bin);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     if let Some(env) = opts.env {
-        cmd.env_clear().envs(env);
+        set_env(&mut cmd, env);
     }
     if let Some(dir) = opts.cwd {
         cmd.current_dir(dir);

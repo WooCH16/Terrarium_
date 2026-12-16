@@ -319,7 +319,8 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
         child_env.insert(k.clone(), js_str(Some(v)));
     }
     let spawned = new_command(&bin).map_err(str::to_string).and_then(|mut cmd| {
-        cmd.args(&args).current_dir(&cwd).env_clear().envs(&child_env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        crate::port::exec::set_env(&mut cmd, &child_env);
+        cmd.args(&args).current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         cmd.spawn().map_err(|e| error_code(&e))
     });
     if !advise {
