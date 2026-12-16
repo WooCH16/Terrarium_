@@ -218,6 +218,8 @@ fn check() -> i32 {
 }
 
 fn main() {
+    // 부르는 쪽의 출력 핸들이 자식을 거쳐 분리 실행에 넘어가지 않게 한다
+    terrarium_harness::port::exec::block_handle_inheritance();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(|s| s.as_str()) {
         Some("serve") => {

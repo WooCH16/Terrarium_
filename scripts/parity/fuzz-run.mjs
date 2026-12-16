@@ -48,7 +48,7 @@ const piLine = () => pick([J({ type: pick(['message_start', 'message_end', 'turn
 const claudeLine = () => pick([
   J({ type: 'system', subtype: 'init', model: pick(['claude-sonnet-5', '', 3]) }),
   J({ type: 'result', subtype: pick(['success', 'error_max_turns', undefined]), is_error: pick([true, false, undefined]), result: pick(['답', '', undefined, 'x'.repeat(400)]), errors: pick([undefined, ['a', null, 'b'], []]), modelUsage: pick([undefined, {}, { 'claude-a': {} }, { 'claude-a': {}, 'claude-b': {} }, 'x']) }),
-  J({ result: '옛 모양', modelUsage: { 'claude-old': {} } }), J({ type: 'assistant', text: 'x' }), J([1]), J(5), 'not json', '',
+  J({ result: '옛 모양', modelUsage: { 'claude-old': {} } }), '{"type":"result","result":"a\\ud83d b\\\\ud800 c\\ud83d\\ude00 \\udc00"}', J({ type: 'assistant', text: 'x' }), J([1]), J(5), 'not json', '',
 ]);
 const agyLine = () => pick([J({ event: 'init', init: { model: pick(['gemini-4', '', undefined]) } }), J({ event: 'result', result: pick([null, undefined, { status: 'SUCCESS', conversation_id: pick(['c1', '', 3]), response: '답', denied_actions: pick([undefined, [{ action: 'write' }, {}, null]]) }, { status: 'ERROR', error: pick(['x'.repeat(400), undefined, null]) }, { status: pick(['TIMEOUT', undefined]) }]) }), J({ event: 'other' }), 'noise']);
 const LOG = () => pick([undefined, '', 'Print mode: starting (x=1 model="gemini-4-h") done', 'Print mode: starting xmodel="no"', 'Print mode: starting a model="a" b model="b"', 'Print mode: starting\nmodel="n"']);

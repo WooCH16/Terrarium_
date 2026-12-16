@@ -36,13 +36,15 @@ if (cmd) {
     try { outputs.push({ result: encode(mod[row.fn](...decode(row.args))) }); } catch (e) { outputs.push({ error: String(e?.message ?? e) }); }
   }
 }
+// Rust 문자열에는 짝 없는 서로게이트가 있을 수 없어 U+FFFD가 된다. 비교할 때 양쪽을 같게 맞춘다.
+const wellFormed = (v) => (typeof v === 'string' ? v.toWellFormed() : Array.isArray(v) ? v.map(wellFormed) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wellFormed(x)])) : v);
 let bad = 0;
 const byFn = {};
 rows.forEach((row, i) => {
   const want = 'error' in row ? { error: row.error } : { result: row.result };
   const k = `${row.module}:${row.fn}`;
   byFn[k] = (byFn[k] ?? 0) + 1;
-  if (!isDeepStrictEqual(trim(outputs[i]), trim(want))) {
+  if (!isDeepStrictEqual(wellFormed(trim(outputs[i])), wellFormed(trim(want)))) {
     if (bad++ < 8) process.stdout.write(`다름 ${k} 인자=${JSON.stringify(row.args).slice(0, 160)}\n  원본 ${JSON.stringify(want).slice(0, 200)}\n  구현 ${JSON.stringify(outputs[i]).slice(0, 200)}\n`);
   }
 });

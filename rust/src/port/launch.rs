@@ -90,7 +90,7 @@ pub fn load_mode_docs(mode: &str, harness_dir: &str) -> Result<String, String> {
 
 /// os.homedir()
 pub fn home_dir(env: &Env) -> String {
-    env_get(env, "USERPROFILE").cloned().unwrap_or_default()
+    env_get(env, "USERPROFILE").filter(|v| !v.is_empty()).cloned().or_else(|| std::env::home_dir().map(|p| p.to_string_lossy().into_owned())).unwrap_or_default()
 }
 /// os.tmpdir()
 pub fn tmp_dir(env: &Env) -> String {
@@ -365,7 +365,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
                 if keep {
                     let text = utf8.push(&buf[..n]);
                     let mut c = collected.lock().expect("stdout");
-                    if c.len() < 64 * 1024 {
+                    if c.encode_utf16().count() < 64 * 1024 {
                         c.push_str(&text);
                     }
                 }

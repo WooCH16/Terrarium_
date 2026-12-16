@@ -244,6 +244,8 @@ fn scratch(name: &str, content: &str) -> String {
 }
 
 fn main() {
+    // 부르는 쪽의 출력 핸들이 자식을 거쳐 분리 실행에 넘어가지 않게 한다
+    terrarium_harness::port::exec::block_handle_inheritance();
     let stdin = std::io::stdin();
     let out = std::io::stdout();
     let mut out = out.lock();
@@ -252,7 +254,7 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let row: Value = serde_json::from_str(&line).expect("json");
+        let row: Value = terrarium_harness::port::observer::parse_line(&line).expect("json");
         let module = js_str(get(&row, "module"));
         let f = js_str(get(&row, "fn"));
         let args: Vec<Option<Value>> = get(&row, "args").and_then(Value::as_array).map(|a| a.iter().map(decode).collect()).unwrap_or_default();

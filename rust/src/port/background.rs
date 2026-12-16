@@ -41,7 +41,7 @@ pub fn write_bg(run: &str, token: &str, data: &Value) -> Result<(), String> {
     loop {
         match fs::rename(&tmp, &f) {
             Ok(()) => return Ok(()),
-            Err(e) if tries < 50 && e.kind() == std::io::ErrorKind::PermissionDenied => {
+            Err(e) if tries < 50 && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
                 tries += 1;
                 std::thread::sleep(Duration::from_millis(20));
             }

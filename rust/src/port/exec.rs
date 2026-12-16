@@ -240,6 +240,34 @@ mod tests {
         spawn_detached("ping", &["-n".into(), "12".into(), "127.0.0.1".into()], &env).unwrap();
     }
 
+    // 두 단계: 중간 자식(파이프)이 분리 실행을 띄운다. 중간 자식에게 부른 쪽의 출력 핸들이 넘어가면 손자가 그것을 쥔다.
+    // 도우미 A는 실제 실행 파일의 main처럼 동작한다(helper_outer).
+    #[test]
+    fn a_detached_process_two_hops_down_does_not_hold_the_callers_pipe() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let mut env: Env = std::env::vars().collect();
+        env.insert("TERRARIUM_TEST_OUTER".into(), "1".into());
+        let started = Instant::now();
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_outer".into(), "--nocapture".into()], Opts { env: Some(&env), timeout: Some(Duration::from_secs(8)), max_buffer: 1 << 20 });
+        assert!(out.is_ok(), "{:?}", out.err().map(|e| (e.code, e.status)));
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn helper_outer() {
+        if std::env::var("TERRARIUM_TEST_OUTER").is_err() {
+            return;
+        }
+        // 실행 파일의 main이 처음에 하는 일
+        block_handle_inheritance();
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let mut env: Env = std::env::vars().collect();
+        env.remove("TERRARIUM_TEST_OUTER");
+        env.insert("TERRARIUM_TEST_DETACH".into(), "1".into());
+        let out = exec_file(&exe, &["--exact".into(), "port::exec::tests::helper_detach".into(), "--nocapture".into()], Opts { env: Some(&env), ..Default::default() });
+        assert!(out.is_ok());
+    }
+
     // 부모가 죽으면 분리하지 않은 자식도 끝나야 한다(Node의 libuv 작업 객체와 같게).
     #[test]
     fn a_tied_child_dies_with_its_parent() {

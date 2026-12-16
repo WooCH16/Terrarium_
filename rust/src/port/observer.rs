@@ -9,6 +9,42 @@ const MAX_OUT: usize = 4 * 1024 * 1024;
 
 static AGY_LOG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"Print mode: starting[^\n]*(?-u:\b)model="([^"]+)""#).expect("regex"));
 
+/// JSON.parse처럼 짝 없는 서로게이트 이스케이프가 있어도 읽는다(그 자리는 U+FFFD).
+pub fn parse_line(l: &str) -> Option<Value> {
+    serde_json::from_str(l).ok().or_else(|| l.contains("\\u").then(|| serde_json::from_str(&replace_lone_surrogates(l)).ok()).flatten())
+}
+
+fn replace_lone_surrogates(l: &str) -> String {
+    let b = l.as_bytes();
+    let unit = |i: usize| -> Option<u32> {
+        if b.get(i) != Some(&b'\\') || b.get(i + 1) != Some(&b'u') {
+            return None;
+        }
+        u32::from_str_radix(l.get(i + 2..i + 6)?, 16).ok()
+    };
+    let mut out = String::with_capacity(l.len());
+    let (mut from, mut i) = (0, 0);
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        match unit(i) {
+            Some(0xD800..=0xDBFF) if matches!(unit(i + 6), Some(0xDC00..=0xDFFF)) => i += 12,
+            Some(0xD800..=0xDFFF) => {
+                out.push_str(&l[from..i]);
+                out.push_str("\\ufffd");
+                i += 6;
+                from = i;
+            }
+            // 다른 이스케이프(\\\\ 포함)는 두 글자를 건너뛴다
+            _ => i += 2,
+        }
+    }
+    out.push_str(&l[from..]);
+    out
+}
+
 pub fn agy_log_model(log: &str) -> Option<String> {
     AGY_LOG.captures(log).map(|c| c[1].to_string())
 }
@@ -54,7 +90,7 @@ impl Pi {
         if !l.contains(r#""role":"assistant""#) {
             return;
         }
-        let Ok(ev) = serde_json::from_str::<Value>(l) else { return };
+        let Some(ev) = parse_line(l) else { return };
         let Some(m) = get(&ev, "message") else { return };
         if get(m, "role").and_then(Value::as_str) != Some("assistant") {
             return;
@@ -83,7 +119,7 @@ impl Pi {
 }
 impl Claude {
     fn line(&mut self, l: &str) {
-        let Ok(ev) = serde_json::from_str::<Value>(l) else { return };
+        let Some(ev) = parse_line(l) else { return };
         let Some(o) = ev.as_object() else { return };
         let kind = o.get("type");
         if kind.and_then(Value::as_str) == Some("system") && o.get("subtype").and_then(Value::as_str) == Some("init") {
@@ -100,7 +136,7 @@ impl Agy {
         if !l.starts_with(r#"{"event":"init""#) && !l.starts_with(r#"{"event":"result""#) {
             return;
         }
-        let Ok(ev) = serde_json::from_str::<Value>(l) else { return };
+        let Some(ev) = parse_line(l) else { return };
         match get(&ev, "event").and_then(Value::as_str) {
             Some("init") => {
                 if let Some(m) = nonempty(ev.get("init").and_then(|i| i.get("model"))) {
