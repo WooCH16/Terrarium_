@@ -45,6 +45,7 @@ try {
     if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
     if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
     node('직접 대조', 'live-diff.mjs', fnReplay);
+    node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

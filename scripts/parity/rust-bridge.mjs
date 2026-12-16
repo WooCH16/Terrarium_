@@ -2,6 +2,18 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// fetch가 돌려주는 Response는 JSON으로 옮길 수 없어 필요한 것만 옮긴다.
+async function invoke(deps, name, args) {
+  const value = await deps[name](...args);
+  if (name !== 'fetch') return value;
+  const retryAfter = typeof value.headers?.get === 'function' ? value.headers.get('retry-after') : 'NaN';
+  let text = '';
+  try { text = await value.text(); } catch { /* 원본처럼 빈 본문 */ }
+  return { status: value.status, retryAfter, text };
+}
 
 export async function bridgeMain(command, argv, env = process.env, deps = {}) {
   const exe = process.env.TERRARIUM_PARITY_EXE;
@@ -16,12 +28,13 @@ export async function bridgeMain(command, argv, env = process.env, deps = {}) {
   let stderr = '';
   child.stderr.on('data', (c) => { stderr += c; });
   const send = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
-  send({ command, argv: argv.map(String), env: Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)), functions, values, pid: process.pid, ppid: process.ppid });
+  const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'harness').replace(/\\/g, '/');
+  send({ harnessDir, command, argv: argv.map(String), env: Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)), functions, values, pid: process.pid, ppid: process.ppid });
   try {
     for await (const line of createInterface({ input: child.stdout })) {
       const m = JSON.parse(line);
       if (m.call !== undefined) {
-        try { send({ ret: (await deps[m.call](...m.args)) ?? null }); } catch (e) { send({ err: String(e?.message ?? e) }); }
+        try { send({ ret: (await invoke(deps, m.call, m.args)) ?? null }); } catch (e) { send({ err: String(e?.message ?? e), name: e?.constructor?.name ?? 'Error' }); }
       } else if (m.out !== undefined) console.log(m.out);
       else if (m.eout !== undefined) console.error(m.eout);
       else if (m.done !== undefined) return m.done;

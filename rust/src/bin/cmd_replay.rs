@@ -4,9 +4,10 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use terrarium_harness::jsx::{get, js_str};
 use terrarium_harness::port::exec::{block_handle_inheritance, Env};
-use terrarium_harness::port::{cmd, host::Host};
+use terrarium_harness::port::{cmd, host::{Host, HostError}};
 
 struct Bridge {
+    harness: String,
     functions: Vec<String>,
     values: Value,
     pid: u32,
@@ -31,11 +32,14 @@ impl Host for Bridge {
     fn value(&self, name: &str) -> Option<Value> {
         get(&self.values, name).cloned()
     }
-    fn call(&mut self, name: &str, args: Value) -> Result<Value, String> {
+    fn harness_dir(&self) -> String {
+        self.harness.clone()
+    }
+    fn call(&mut self, name: &str, args: Value) -> Result<Value, HostError> {
         send(&json!({ "call": name, "args": args }));
         let reply = receive();
         match get(&reply, "err") {
-            Some(message) => Err(js_str(Some(message))),
+            Some(message) => Err(HostError { name: js_str(get(&reply, "name")), message: js_str(Some(message)) }),
             None => Ok(get(&reply, "ret").cloned().unwrap_or(Value::Null)),
         }
     }
@@ -61,7 +65,7 @@ fn main() {
     let argv = list("argv");
     let env: Env = get(&init, "env").and_then(Value::as_object).map(|o| o.iter().map(|(k, v)| (k.clone(), js_str(Some(v)))).collect()).unwrap_or_default();
     let number = |k: &str| get(&init, k).and_then(Value::as_u64).unwrap_or(0) as u32;
-    let mut host = Bridge { functions: list("functions"), values: get(&init, "values").cloned().unwrap_or(Value::Null), pid: number("pid"), parent_pid: number("ppid") };
+    let mut host = Bridge { harness: js_str(get(&init, "harnessDir")), functions: list("functions"), values: get(&init, "values").cloned().unwrap_or(Value::Null), pid: number("pid"), parent_pid: number("ppid") };
     let Some((main, known)) = cmd::find(&name) else {
         send(&json!({ "fatal": format!("옮기지 않은 명령 {name}") }));
         return;

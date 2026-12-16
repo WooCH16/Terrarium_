@@ -67,7 +67,7 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
         "checkAnswers" => outcome(jev::check_answers(arg(0).unwrap_or(&null), arg(1).unwrap_or(&null)).map(|()| json!(true)).map_err(|e| e.message)),
         "askJev" => {
             let sleeps = std::cell::RefCell::new(Vec::new());
-            let got = jev::ask_jev_with_retry(arg(0).unwrap_or(&null), opt(1).as_deref(), arg(2).unwrap_or(&null), arg(3).unwrap_or(&null), &|ms| sleeps.borrow_mut().push(ms), jev::RETRIES);
+            let got = jev::ask_jev_with_retry(arg(0).unwrap_or(&null), opt(1).as_deref(), arg(2).unwrap_or(&null), arg(3).unwrap_or(&null), &|ms| sleeps.borrow_mut().push(ms), jev::RETRIES, &jev::https);
             let sleeps = sleeps.into_inner();
             match got {
                 Ok((body, attempts)) => json!({ "value": body, "attempts": attempts, "sleeps": sleeps }),

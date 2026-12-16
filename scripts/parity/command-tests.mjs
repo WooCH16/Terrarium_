@@ -13,6 +13,10 @@ if (!exe) { process.stderr.write('쓰임: node scripts/parity/command-tests.mjs 
 // 옮긴 명령 → 그 명령의 main을 부르는 시험 파일
 export const PORTED = {
   'wait-operator': ['background.test.mjs'],
+  'stop-operator': ['operator-research-stop.test.mjs', 'roles-base.test.mjs'],
+  'ask-advisor': ['advisor-escalation.test.mjs'],
+  'result-draft': ['result-draft-facts.test.mjs', 'run8-fixes.test.mjs'],
+  'route-issue': ['route-issue.test.mjs'],
 };
 const commands = Object.keys(PORTED);
 const files = [...new Set(Object.values(PORTED).flat())].map((f) => join(root, 'harness', 'test', f));

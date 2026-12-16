@@ -73,33 +73,62 @@ fn retry_after_ms(header: Option<&str>) -> Option<u64> {
     n.filter(|n| n.is_finite() && *n >= 0.0).map(|n| (n.min(60.0) * 1000.0) as u64)
 }
 
-pub fn ask_jev(jev: &Value, key: Option<&str>, state: &Value, questions: &Value) -> Result<Value, JevError> {
+/// 한 번의 HTTP 요청. 시험은 가짜 fetch를 넣는다.
+pub struct HttpRequest<'a> {
+    pub url: &'a str,
+    pub headers: [(&'static str, String); 2],
+    pub body: &'a str,
+    pub timeout_ms: u64,
+}
+pub struct HttpReply {
+    pub status: u16,
+    pub retry_after: Option<String>,
+    pub text: String,
+}
+pub enum HttpFail {
+    TimedOut,
+    /// 연결 실패 등. 문장은 원본의 fetch 오류 첫 줄
+    Failed(String),
+}
+pub type Transport<'a> = &'a dyn Fn(&HttpRequest) -> Result<HttpReply, HttpFail>;
+
+pub fn https(request: &HttpRequest) -> Result<HttpReply, HttpFail> {
+    let failed = || HttpFail::Failed("fetch failed".into());
+    let tls = native_tls::TlsConnector::new().map_err(|_| failed())?;
+    let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(Duration::from_millis(request.timeout_ms)).build();
+    let mut post = agent.post(request.url);
+    for (name, value) in &request.headers {
+        post = post.set(name, value);
+    }
+    let res = match post.send_string(request.body) {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(ureq::Error::Transport(t)) => return Err(if is_timeout(&t) { HttpFail::TimedOut } else { failed() }),
+    };
+    let status = res.status();
+    let retry_after = res.header("retry-after").map(str::to_string);
+    Ok(HttpReply { status, retry_after, text: res.into_string().unwrap_or_default() })
+}
+
+pub fn ask_jev(jev: &Value, key: Option<&str>, state: &Value, questions: &Value, transport: Transport) -> Result<Value, JevError> {
     let Some(key) = key.filter(|k| !k.is_empty()) else { return Err(fatal(format!("{KEY_NAME}가 없습니다. 환경 변수나 실행 폴더의 .env에 넣으세요."))) };
     if !questions.as_object().is_some_and(|q| !q.is_empty()) {
         return Err(fatal("질문이 없습니다."));
     }
     let timeout_ms = get(jev, "timeoutMs").and_then(Value::as_f64).unwrap_or(0.0).max(1.0) as u64;
-    let failed = || retryable("Jev 호출 실패: fetch failed".into(), None);
-    let tls = native_tls::TlsConnector::new().map_err(|_| failed())?;
-    let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(Duration::from_millis(timeout_ms)).build();
     let mut request_body = json!({ "model": get(jev, "model"), "state": state, "questions": questions });
     if let Some(o) = request_body.as_object_mut() {
         if get(jev, "model").is_none() {
             o.shift_remove("model");
         }
     }
-    let sent = agent.post(&js_str(get(jev, "endpoint"))).set("content-type", "application/json").set("authorization", &format!("Bearer {key}")).send_string(&request_body.to_string());
-    let res = match sent {
-        Ok(r) => r,
-        Err(ureq::Error::Status(_, r)) => r,
-        Err(ureq::Error::Transport(t)) => {
-            let timed_out = is_timeout(&t);
-            return Err(if timed_out { retryable(format!("Jev 호출 시간 초과({timeout_ms}ms)"), None) } else { failed() });
-        }
-    };
-    let status = res.status();
-    let after = res.header("retry-after").map(str::to_string);
-    let text = res.into_string().unwrap_or_default();
+    let url = js_str(get(jev, "endpoint"));
+    let body = request_body.to_string();
+    let request = HttpRequest { url: &url, headers: [("content-type", "application/json".into()), ("authorization", format!("Bearer {key}"))], body: &body, timeout_ms };
+    let HttpReply { status, retry_after: after, text } = transport(&request).map_err(|e| match e {
+        HttpFail::TimedOut => retryable(format!("Jev 호출 시간 초과({timeout_ms}ms)"), None),
+        HttpFail::Failed(m) => retryable(format!("Jev 호출 실패: {}", m.split('\n').next().unwrap_or("")), None),
+    })?;
     if status != 200 {
         let detail = match serde_json::from_str::<Value>(&text) {
             Ok(v) => match get(&v, "detail") {
@@ -119,10 +148,10 @@ pub fn ask_jev(jev: &Value, key: Option<&str>, state: &Value, questions: &Value)
 }
 
 /// 일시적 실패는 retries번까지 다시 부른다. 성공하면 (응답, 몇 번째).
-pub fn ask_jev_with_retry(jev: &Value, key: Option<&str>, state: &Value, questions: &Value, sleep: &dyn Fn(u64), retries: u32) -> Result<(Value, u32), JevError> {
+pub fn ask_jev_with_retry(jev: &Value, key: Option<&str>, state: &Value, questions: &Value, sleep: &dyn Fn(u64), retries: u32, transport: Transport) -> Result<(Value, u32), JevError> {
     let mut attempt = 1;
     loop {
-        match ask_jev(jev, key, state, questions) {
+        match ask_jev(jev, key, state, questions, transport) {
             Ok(v) => return Ok((v, attempt)),
             Err(mut e) => {
                 if !e.retryable || attempt > retries {
