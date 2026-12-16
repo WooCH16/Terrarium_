@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { makeGhDeps, defaultExec } from '../operator/run-operator.mjs';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { makeGhDeps, defaultExec, main } from '../operator/run-operator.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STATES } from '../operator/report.mjs';
@@ -387,4 +387,99 @@ test('run-operator 하달 전체: 상태 라벨이 없는 처음 하달의 gh �
   };
   assert.ok(calls('7,8') <= 6);
   assert.ok(calls('7') <= 4);
+});
+// ---------- 선읽기 실패 이유를 남긴다 ----------
+// graphql 호출만 주어진 방식으로 실패시키는 exec.
+const failGraphql = (s, error) => (bin, args) => {
+  const out = s.exec(bin, args);
+  if (args[1] === 'graphql') throw Object.assign(new Error(`Command failed: gh ${args.join(' ')}`), typeof error === 'function' ? error(out) : error);
+  return out;
+};
+
+test('prefetchFailures: 성공하면 빈 목록이다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  assert.deepEqual(gh.prefetchFailures(), []);
+});
+
+test('prefetchFailures: gh가 실패하면 stderr 첫 줄과 못 읽은 이슈 번호를 남긴다(명령 전문은 남기지 않는다)', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', failGraphql(s, { stderr: 'gh: HTTP 502: Bad Gateway\n두 번째 줄', stdout: '' }));
+  await gh.prefetch([7, 8]);
+  assert.deepEqual(gh.prefetchFailures(), [{ when: 'prep', reason: 'gh 실패: gh: HTTP 502: Bad Gateway', issues: [7, 8] }]);
+});
+
+test('prefetchFailures: stderr가 없으면 오류 코드를 남긴다(출력 상한 초과 ENOBUFS 등)', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', failGraphql(s, { code: 'ENOBUFS', stderr: '', stdout: 'x'.repeat(10) }));
+  await gh.prefetch([7]);
+  const [f] = gh.prefetchFailures();
+  assert.equal(f.reason, 'gh 실패: ENOBUFS');
+  assert.ok(!f.reason.includes('query='));
+});
+
+test('prefetchFailures: 일부만 못 읽으면 그 이슈만, 다음 쪽이 있으면 100개 초과로 남긴다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  s.state.missing = [8];
+  s.state.moreComments = [9];
+  const gh = makeGhDeps('o/r', failGraphql(s, (out) => ({ stderr: 'gh: Could not resolve to an Issue', stdout: out })));
+  await gh.prefetch([7, 8, 9]);
+  assert.deepEqual(gh.prefetchFailures(), [
+    { when: 'prep', reason: 'gh 실패: gh: Could not resolve to an Issue', issues: [8] },
+    { when: 'prep', reason: '라벨·댓글이 100개를 넘음', issues: [9] },
+  ]);
+});
+
+test('prefetchFailures: 세션 뒤(refresh 뒤)의 실패는 after-session으로 더해지고 앞의 것이 남는다', async () => {
+  const s = stub({ labels: ['진행중'] });
+  const gh = makeGhDeps('o/r', failGraphql(s, { stderr: 'gh: timeout', stdout: '' }));
+  await gh.prefetch([7]);
+  gh.refresh();
+  await gh.prefetch([7]);
+  assert.deepEqual(gh.prefetchFailures().map((f) => f.when), ['prep', 'after-session']);
+});
+
+test('prefetchFailures: 토큰 모양은 가리고 긴 이유는 300자에서 자른다. owner/name이 아닌 저장소 값은 옮기지 않는다', async () => {
+  const s = stub();
+  const gh = makeGhDeps('o/r', failGraphql(s, { stderr: `gh: bad ghp_${'a'.repeat(36)} ${'z'.repeat(400)}`, stdout: '' }));
+  await gh.prefetch([7]);
+  const [f] = gh.prefetchFailures();
+  assert.ok(!f.reason.includes('ghp_aaaa'), f.reason);
+  assert.ok(f.reason.length <= 320);
+  const bad = makeGhDeps('@secret/x', stub().exec);
+  await bad.prefetch([7]);
+  assert.deepEqual(bad.prefetchFailures(), [{ when: 'prep', reason: 'designatedRepo가 owner/name 모양이 아님', issues: [7] }]);
+});
+
+// run-operator main: 하달 기록(dispatch.json)에 남는다.
+async function handoffWith(exec) {
+  const run = mkdtempSync(join(tmpdir(), 'gh-rec-')).replace(/\\/g, '/');
+  try {
+    const memo = `${run}/memo`;
+    mkdirSync(memo, { recursive: true });
+    const git = (...a) => spawnSync('git', ['-C', memo, ...a]);
+    git('init', '-q', '-b', 'main'); git('config', 'user.name', 't'); git('config', 'user.email', 't@t');
+    writeFileSync(`${memo}/a.txt`, 'a'); git('add', '-A'); git('commit', '-q', '-m', 'init');
+    const harnessDir = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
+    writeFileSync(`${run}/harness.json`, JSON.stringify({ designatedRepo: 'o/r', issuesClone: `${run}/issues`, targetProject: memo, worktrees: `${run}/worktrees`, harnessDir, runDir: run }));
+    const lines = [];
+    const code = await main(['--issues', '7'], { HARNESS_RUN_DIR: run }, { ...makeGhDeps('o/r', exec), write: (l) => lines.push(l), launchSession: async () => ({ code: 0, timedOut: false }), removeHandoffWorktrees: () => {}, cleanupHandoff: () => {} });
+    return { code, lines, record: JSON.parse(readFileSync(`${run}/handoffs/h1/dispatch.json`, 'utf8')) };
+  } finally { rmSync(run, { recursive: true, force: true }); }
+}
+
+test('run-operator: 선읽기가 실패하면 하달 기록에 prefetchFailed가 남고 결과와 보고 줄은 그대로다', async () => {
+  const one = () => stub({ labels: ['리뷰대기'], body: '## 담당 팀\n- 담당 팀: dev\n' });
+  const ok = await handoffWith(one().exec);
+  assert.equal(ok.code, 0, ok.lines.join(' / '));
+  assert.equal('prefetchFailed' in ok.record, false, '성공하면 필드를 넣지 않는다');
+  const bad = await handoffWith(failGraphql(one(), { stderr: 'gh: HTTP 502', stdout: '' }));
+  assert.equal(bad.code, ok.code);
+  assert.deepEqual(bad.lines, ok.lines);
+  assert.deepEqual(bad.record.prefetchFailed, [
+    { when: 'prep', reason: 'gh 실패: gh: HTTP 502', issues: [7] },
+    { when: 'after-session', reason: 'gh 실패: gh: HTTP 502', issues: [7] },
+  ]);
+  assert.equal(bad.record.sessionOk, true);
 });
