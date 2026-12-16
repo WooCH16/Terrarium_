@@ -1,0 +1,39 @@
+# 계획: 전체를 Rust로 (화면은 그대로)
+
+상태: **진행 중.** 소유자 승인 2026-12-16 19:57(결정 8-68). 앞선 시험 결과는 [rust-harness-report.md](checks/rust-harness-report.md)이며, 그때의 "나머지 이식은 폐기" 권고는 소유자가 뒤집었다.
+
+## 목표와 끝나는 조건
+하네스와 앱의 동작이 Rust 실행 파일에서 나오고, 화면(`app/tower`)은 한 줄도 바뀌지 않는다.
+- 옮긴 명령마다 같은 입력에 Node 판과 같은 출력·종료 코드·파일 결과(대조 시험).
+- 가짜 gh·가짜 모델 하달 시나리오 통과.
+- 앱: `git diff`에 `app/tower` 변경 0, `window.terrarium` 40개 함수, 같은 화면 캡처, 앱 시험 통과.
+- 실제 하달 최대 3번(시험용 저장소는 첫 하달 직전에 소유자에게 묻는다. 만들거나 고르지 않는다).
+- 안 되는 항목은 이유와 함께 "미완료"로 남긴다.
+
+## 안전 한도
+3일(2026-12-19 19:57까지), 실제 하달 3번. 푸시·병합·릴리스 없음. Node 코드는 마지막 단계에서 소유자 판단으로만 지운다. 권한 확대·안전장치 약화 없음.
+
+## JavaScript로 남는 것
+`app/tower`와 렌더러(화면), `harness/worker/pi-ask.js`(Pi가 확장으로 읽는다), 시험용 `stubs/`·`fixtures/`, 그리고 아래 방식의 얇은 진입 파일.
+
+## 방식 (어시스턴트가 정한 것, 결정 8-69)
+- **명령 모양은 바꾸지 않는다.** 안전장치의 허용 목록이 `node <하네스>/operator/<이름>.mjs` 모양이라, 그 파일은 남기고 안에서 같은 인자로 Rust 실행 파일을 부른다. 지침·옛 실행 폴더가 그대로 동작한다. exe를 직접 부르게 바꾸는 것(허용 목록 수정, Node 제거)은 마지막의 별도 단계이며 소유자가 정한다.
+- 실행 파일은 `harness/bin/`(안전장치가 쓰기를 막는 하네스 폴더 안)에 둔다. 환경 변수로 아무 실행 파일이나 고르게 하지 않는다(시험 전용 제외).
+- 실행 파일이 없으면 Node 판이 그대로 돈다.
+- 함수 단위 시험은 손으로 다시 쓰지 않고, 시험이 부르는 함수의 입력·결과를 기록해 Rust에 재생한다(1차의 코퍼스 방식 확장). Node 모듈은 대응하는 Rust 시험이 생긴 뒤에만 지운다.
+
+## 순서
+| 단계 | 내용 | 끝남 확인 | 상태 |
+|---|---|---|---|
+| 0 | beta 병합, 전체 시험 기준선, 시험 대응표 다시 계산 | 시험 실패 0 | 병합 `01e7aa0` |
+| 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | 시작 |
+| 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | |
+| 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | |
+| 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | |
+| 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | |
+| 6 | `setup`·`preflight`·`github-workflows`·`guard` 연결·`agy-guard`·`agy-mcp`·`agy-verify`(`classifyCommand`는 `pi-ask.js`와 두 벌이 되므로 별도 대조 코퍼스) | 설치 → 사전 점검 → 하달 | |
+| 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | |
+| 8 | 실제 하달 확인 | 하달 1~3번 | |
+
+## 앱 업데이트 경로
+설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 조사해 적고 배포하지 않는다.
