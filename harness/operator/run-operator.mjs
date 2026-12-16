@@ -130,14 +130,17 @@ export function makeGhDeps(repo, exec = defaultExec()) {
   // 이슈 여러 개를 gh api graphql 한 번으로 미리 읽어 cache를 채운다(이슈마다 issue view + 댓글 REST 두 번이던 것이 이슈 수와 상관없이 한 번).
   // 못 읽은 이슈(오류·없는 이슈·라벨이나 댓글이 100개를 넘어 다음 쪽이 있음)는 채우지 않아 예전처럼 하나씩 읽는다. 쿼리에는 검증한 양의 정수 이슈 번호만 붙이고 저장소 이름은 변수(-F)로 넘긴다.
   const GRAPHQL_ISSUE = 'number title state body url labels(first:100){pageInfo{hasNextPage} nodes{id name description color}} comments(first:100){pageInfo{hasNextPage} nodes{databaseId author{login} body url createdAt updatedAt}}';
+  // prefetch가 같은 쿼리로 읽은 저장소 라벨(이름 → { color, description }). ensureLabels가 한 번 쓰고 버린다. 다음 쪽이 있거나 못 읽으면 null.
+  let repoLabels = null;
   const prefetch = (numbers) => {
     const ns = [...new Set(numbers)].filter((n) => Number.isSafeInteger(n) && n > 0 && !cache.has(n));
     const [owner, name] = String(repo).split('/');
     if (ns.length === 0 || !owner || !name) return;
     try {
-      const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${ns.map((n) => `i${n}:issue(number:${n}){${GRAPHQL_ISSUE}}`).join(' ')}}}`;
+      const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){pageInfo{hasNextPage} nodes{name color description}} ${ns.map((n) => `i${n}:issue(number:${n}){${GRAPHQL_ISSUE}}`).join(' ')}}}`;
       const found = JSON.parse(exec('gh', ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`]))?.data?.repository;
       if (!found || typeof found !== 'object') return;
+      if (found.labels?.pageInfo?.hasNextPage === false && Array.isArray(found.labels.nodes)) repoLabels = new Map(found.labels.nodes.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
       for (const n of ns) {
         const issue = found[`i${n}`];
         if (!issue || typeof issue !== 'object' || issue.labels?.pageInfo?.hasNextPage !== false || issue.comments?.pageInfo?.hasNextPage !== false) continue;
@@ -163,17 +166,20 @@ export function makeGhDeps(repo, exec = defaultExec()) {
   const COLORS = { 진행중: '1D76DB', 리뷰대기: 'FBCA04', 허용됨: '0E8A16', 미완료: 'D93F0B', 막힘: 'B60205', 거부목록: '5319E7', 보류: 'C5DEF5', 반영됨: '006B75', 대기: 'BFD4F2', 결정대기: 'F9D0C4', 결정필요: 'E99695', 취소: 'EDEDED' };
   return {
     // 읽어 둔 이슈 값을 모두 버린다. 세션이 끝난 뒤(라벨·댓글을 워커·리뷰어가 바꿨다) 다시 읽기 전에 부른다.
-    refresh() { cache.clear(); },
+    refresh() { cache.clear(); repoLabels = null; },
     prefetch,
     // 상태 라벨·취소 라벨·결정필요 라벨이 같은 색·설명으로 있게 한다. 훅이 걸린 세션 밖에서, 세션을 띄우기 전에 부른다.
     // 목록을 한 번(gh label list) 읽어 없거나 색·설명이 다른 것만 --force로 만든다(전부 같으면 gh 한 번). 목록을 못 읽으면 예전처럼 모두 만든다.
     async ensureLabels() {
       const spec = (name) => ({ color: COLORS[name], description: STATES.includes(name) ? `하네스 상태: ${name}` : `하네스: ${name}` });
-      let have = null;
-      try {
-        const list = JSON.parse(exec('gh', ['label', 'list', '--repo', repo, '--limit', '200', '--json', 'name,color,description']));
-        if (Array.isArray(list)) have = new Map(list.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
-      } catch { /* 목록을 못 읽으면 모두 만든다 */ }
+      let have = repoLabels; // prefetch가 이슈와 같이 읽어 둔 목록(있으면 gh를 더 부르지 않는다)
+      repoLabels = null;
+      if (!have) {
+        try {
+          const list = JSON.parse(exec('gh', ['label', 'list', '--repo', repo, '--limit', '200', '--json', 'name,color,description']));
+          if (Array.isArray(list)) have = new Map(list.filter((l) => l && typeof l.name === 'string').map((l) => [l.name, l]));
+        } catch { /* 목록을 못 읽으면 모두 만든다 */ }
+      }
       for (const name of ENSURED_LABELS) {
         const { color, description } = spec(name);
         const cur = have?.get(name);

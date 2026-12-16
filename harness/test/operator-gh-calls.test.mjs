@@ -35,6 +35,7 @@ function stub({ labels = [], body = '## 담당 팀\n- 담당 팀: dev\n\n## 의�
           comments: { pageInfo: { hasNextPage: state.moreComments?.includes(n) ?? false }, nodes: state.comments.map((c, i) => ({ databaseId: i + 1, author: state.ghostComment === i ? null : { login: 'u' }, body: c.body, url: c.url, createdAt: `2026-01-0${i + 1}T00:00:00Z`, updatedAt: `2026-01-0${i + 1}T00:00:00Z` })) },
         };
       }
+      if (state.repoLabels) data.labels = { pageInfo: { hasNextPage: state.moreLabels ?? false }, nodes: state.repoLabels };
       return JSON.stringify({ data: { repository: data } });
     }
     if (args[0] === 'api') return JSON.stringify(state.rest ?? []);
@@ -158,7 +159,7 @@ test('fetchIssueData도 같은 읽기를 쓴다: 이슈 하나의 모든 읽기�
   for (const f of ['number', 'title', 'state', 'labels', 'body', 'url']) assert.ok(fields.split(',').includes(f), `${f}를 읽어야 한다`);
 });
 // 하달 한 번 전체(run-operator main, 가짜 gh)의 호출 수 예산. 늘어나면 하달마다 약 0.4초씩 느려진다.
-test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘도, 이슈 하나도 gh 호출이 3번 이하', () => {
+test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘도, 이슈 하나도 gh 호출이 2번 이하', () => {
   const census = fileURLToPath(new URL('../../scripts/bench/gh-census.mjs', import.meta.url));
   const steady = (issues) => {
     const r = spawnSync(process.execPath, [census, '--issues', issues, '--json'], { encoding: 'utf8', timeout: 120000 });
@@ -169,8 +170,8 @@ test('run-operator 하달 전체: 라벨이 이미 있을 때 이슈 둘도, 이
     assert.equal(rounds[1].ghByKind['label create'] ?? 0, 0, '평소에는 라벨을 만들지 않는다');
     return rounds[1].ghCalls;
   };
-  assert.ok(steady('7,8') <= 3);
-  assert.ok(steady('7') <= 3);
+  assert.ok(steady('7,8') <= 2);
+  assert.ok(steady('7') <= 2);
 });
 // ---------- 이슈 여러 개를 GraphQL 한 번으로 미리 읽기 ----------
 const reads = async (gh, n) => ({
@@ -266,4 +267,57 @@ test('prefetch: GraphQL 쿼리가 라벨의 id·name·description·color를 읽�
   await gh.prefetch([7]);
   const query = s.seen[0].find((a) => a.startsWith('query='));
   assert.match(query, /labels\(first:100\)\{pageInfo\{hasNextPage\} nodes\{id name description color\}\}/);
+});
+// ---------- 라벨 목록도 같은 GraphQL로 ----------
+// 처음 만들어지는 라벨의 색·설명(gh label list 모양)을 모은다.
+async function knownLabels() {
+  const first = stub();
+  await makeGhDeps('o/r', first.exec).ensureLabels();
+  return first.seen.filter((a) => a[1] === 'create').map((a) => ({ name: a[2], color: a[a.indexOf('--color') + 1].toLowerCase(), description: a[a.indexOf('--description') + 1] }));
+}
+
+test('prefetch가 라벨 목록도 같이 읽으면 ensureLabels는 gh를 더 부르지 않는다(이슈와 라벨이 gh 한 번)', async () => {
+  const s = stub({ labels: ['리뷰대기'] });
+  s.state.repoLabels = await knownLabels();
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  await gh.ensureLabels();
+  assert.equal(s.seen.length, 1, JSON.stringify(s.seen.map((a) => a.slice(0, 2))));
+  assert.match(s.seen[0].find((a) => a.startsWith('query=')), /labels\(first:100\)\{pageInfo\{hasNextPage\} nodes\{name color description\}\}/);
+});
+
+test('prefetch로 읽은 라벨 목록에서 없거나 다른 라벨만 만든다(label list는 부르지 않는다)', async () => {
+  const s = stub({ labels: ['리뷰대기'] });
+  const all = await knownLabels();
+  s.state.repoLabels = all.filter((l) => l.name !== '막힘').map((l) => (l.name === '진행중' ? { ...l, color: 'ffffff' } : l));
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  await gh.ensureLabels();
+  assert.deepEqual(s.seen.filter((a) => a[1] === 'create').map((a) => a[2]).sort(), ['막힘', '진행중']);
+  assert.ok(!s.seen.some((a) => a[0] === 'label' && a[1] === 'list'));
+});
+
+test('라벨이 100개를 넘거나(다음 쪽 있음) 목록이 없으면 ensureLabels는 예전처럼 gh label list로 읽는다', async () => {
+  const more = stub({ labels: ['리뷰대기'] });
+  more.state.repoLabels = [];
+  more.state.moreLabels = true;
+  const g1 = makeGhDeps('o/r', more.exec);
+  await g1.prefetch([7]);
+  await g1.ensureLabels();
+  assert.ok(more.seen.some((a) => a[0] === 'label' && a[1] === 'list'));
+  const none = stub({ labels: ['리뷰대기'] });
+  const g2 = makeGhDeps('o/r', none.exec);
+  await g2.prefetch([7]);
+  await g2.ensureLabels();
+  assert.ok(none.seen.some((a) => a[0] === 'label' && a[1] === 'list'));
+});
+
+test('미리 읽은 라벨 목록은 한 번만 쓴다(ensureLabels를 다시 부르면 새로 읽는다)', async () => {
+  const s = stub({ labels: ['리뷰대기'] });
+  s.state.repoLabels = await knownLabels();
+  const gh = makeGhDeps('o/r', s.exec);
+  await gh.prefetch([7]);
+  await gh.ensureLabels();
+  await gh.ensureLabels();
+  assert.equal(s.seen.filter((a) => a[0] === 'label' && a[1] === 'list').length, 1);
 });

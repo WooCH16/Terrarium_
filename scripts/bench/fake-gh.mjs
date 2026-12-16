@@ -20,6 +20,7 @@ else if (args[0] === 'api' && args[1] === 'graphql') {
     data[`i${m[1]}`] = { number: Number(m[1]), title: issue.title, state: issue.state, body: issue.body, url: `https://example.test/issues/${m[1]}`,
       labels: { pageInfo: { hasNextPage: false }, nodes: issue.labels }, comments: { pageInfo: { hasNextPage: false }, nodes: [] } };
   }
+  data.labels = { pageInfo: { hasNextPage: false }, nodes: Object.values(existsSync(labelFile) ? JSON.parse(readFileSync(labelFile, 'utf8')) : {}) };
   process.stdout.write(JSON.stringify({ data: { repository: data } }));
 } else if (args[0] === 'api') process.stdout.write('[]');
 else process.stdout.write('{}');
