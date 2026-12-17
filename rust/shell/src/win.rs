@@ -15,7 +15,7 @@ use windows::Win32::UI::Controls::{TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIA
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, GetSystemMetrics, GetWindowRect, MINMAXINFO, SWP_NOACTIVATE, WM_GETMINMAXINFO, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYFRAME, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOWNORMAL, WM_NCCALCSIZE,
+    FindWindowW, GetClientRect, GetSystemMetrics, GetWindowRect, MINMAXINFO, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, SWP_NOACTIVATE, WM_GETMINMAXINFO, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYFRAME, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOWNORMAL, WM_NCCALCSIZE,
 };
 
 pub fn hwnd_of(raw: isize) -> HWND {
@@ -65,6 +65,13 @@ pub fn local_time(sec: f64) -> (u32, u32, u32, u32) {
     let mut local = SYSTEMTIME::default();
     let ok = unsafe { FileTimeToSystemTime(&file, &mut utc).is_ok() && SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).is_ok() };
     if ok { (local.wMonth.into(), local.wDay.into(), local.wHour.into(), local.wMinute.into()) } else { (0, 0, 0, 0) }
+}
+
+/// 주 모니터 작업 영역의 (폭, 높이)(물리 픽셀)
+pub fn work_area() -> Option<(i32, i32)> {
+    let mut rect = RECT::default();
+    unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(std::ptr::from_mut(&mut rect).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.ok()?;
+    Some((rect.right - rect.left, rect.bottom - rect.top))
 }
 
 pub fn memory() -> (f64, f64) {

@@ -439,9 +439,9 @@ fn main() {
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
-    // 처음 크기는 1440×900이되 화면보다 크지 않게
-    let screen = event_loop.primary_monitor().map(|m| m.size().to_logical::<f64>(m.scale_factor()));
-    let (width, height) = screen.map_or((1440.0, 900.0), |s| (s.width.min(1440.0), (s.height - 48.0).min(900.0)));
+    // 처음 크기는 1440×900이되 화면의 작업 영역(작업 표시줄을 뺀 곳)보다 크지 않게
+    let factor = event_loop.primary_monitor().map_or(1.0, |m| m.scale_factor());
+    let (width, height) = win::work_area().map_or((1440.0, 900.0), |(w, h)| ((f64::from(w) / factor).min(1440.0), (f64::from(h) / factor).min(900.0)));
     let window = WindowBuilder::new()
         .with_title("Terrarium")
         .with_window_icon(icon(&format!("{}/tower/icon.png", paths.app)))
