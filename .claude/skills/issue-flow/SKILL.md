@@ -7,7 +7,7 @@ description: Use when the user asks to handle, process, or work on a numbered Gi
 
 이슈 번호 하나를 받아 **분석 → ADR 점검 → 스펙 → 스펙 리뷰 → 계획 → 계획 리뷰 → 구현 → 구현 리뷰** 순서로 처리한다. 단계를 건너뛰지 않는다. 리뷰 세 번은 모두 **리뷰어 서브에이전트**가 한다. 구현은 **시험 먼저**다.
 
-이 스킬은 **PR을 만들지 않고, 머지·push도 하지 않는다.** 그 일은 `docs/adr/workflow.md`의 GitHub Actions 흐름이 맡는다.
+이 스킬은 **PR을 만들지 않고, 머지·push도 하지 않는다.** 올리고 병합할지는 사용자가 정한다(이 저장소에서는 ci-batch-flow 스킬이 그 흐름이다).
 
 ## 시작
 
@@ -22,6 +22,7 @@ description: Use when the user asks to handle, process, or work on a numbered Gi
 # 이슈 #N 진행: <이슈 제목>
 
 - 상태: <단계 이름> | 완료 | 중단(예산 소진)
+- 시작 커밋: <`git rev-parse HEAD`, 이 파일을 만들 때의 값. 이어 할 때 바꾸지 않는다>
 - 예산: 리뷰 단계마다 <k>바퀴
 - 마지막 갱신: <YYYY-MM-DD HH:MM>
 
@@ -58,7 +59,7 @@ description: Use when the user asks to handle, process, or work on a numbered Gi
 **통과한 시험은 다시 돌리지 않는다.** 이 세션과 리뷰어를 포함해 이 세션이 시킨 에이전트 모두에 적용한다.
 - 시험이 통과하면 그때의 커밋을 `기록`에 적는다(예: `스모크 40개 통과 @ 3d3ba93`).
 - 다음에 돌릴지는 `git diff --name-only <통과 때 커밋>`으로 정한다. 바뀐 파일에 닿는 시험만 돌린다.
-- 앱 스모크(`npm run smoke`)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다.
+- 앱 스모크(`npm run smoke`)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다.
 - 돌리지 않은 시험은 보고에 `다시 돌리지 않음: <시험> — <통과 때 커밋> 뒤 관련 파일 변경 없음`으로 적는다. 관련 여부를 가릴 수 없으면 돌린다.
 
 시험을 먼저 쓸 수 없는 단계(문서만 바꾸는 단계 등)는 계획에 "시험 없음: <이유>"와 대신 확인할 방법을 적고, 계획 리뷰에서 리뷰어가 받아들여야 한다.
@@ -91,4 +92,4 @@ ADR 점검의 부딪힘(2단계)도 같은 방식으로 멈춘다. 결정은 사
 ## 끝
 
 - `상태: 완료`면 바뀐 파일, 커밋, 시험 결과, 리뷰 바퀴를 보고한다.
-- PR·머지·push는 하지 않는다. 다음은 사용자 또는 `docs/adr/workflow.md`의 흐름이 한다.
+- PR·머지·push는 하지 않는다. 다음 단계는 사용자가 정한다.

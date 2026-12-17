@@ -609,3 +609,12 @@ test('run-research: 라벨 없는 조사 이슈도 보고하고(라벨 없음), 
   assert.deepEqual(order, ['labels', 'launch']);
   assert.deepEqual(out.lines, ['#9 | 라벨 없음 | https://example.test/issues/9']);
 });
+
+test('run-research: 세션이 끝난 뒤에는 읽어 둔 이슈 값을 버리고 새로 읽는다(refresh → fetchIssue)', async () => {
+  const s = setup();
+  const order = [];
+  const g = { async fetchTeam() { order.push('fetchTeam'); return null; }, async fetchIssue() { order.push('fetchIssue'); return { state: '리뷰대기', url: 'u' }; }, async setState() {}, refresh() { order.push('refresh'); } };
+  const code = await research(['--issue', '9'], s.env, { ...g, write: () => {}, launchSession: async () => { order.push('launch'); return { code: 0, timedOut: false }; } });
+  assert.equal(code, 0);
+  assert.deepEqual(order, ['fetchTeam', 'launch', 'refresh', 'fetchIssue']);
+});

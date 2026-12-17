@@ -424,7 +424,7 @@ test('makeGhDeps.fetchIssue: 단일 상태 라벨과 마지막 결과 보고서 
   };
   const gh = makeGhDeps('o/r', exec);
   assert.deepEqual(await gh.fetchIssue(7), { state: '리뷰대기', url: 'https://x/issues/7#c3' });
-  assert.deepEqual(seen[0], ['gh', 'issue', 'view', '7', '--repo', 'o/r', '--json', 'labels,comments,url']);
+  assert.deepEqual(seen[0], ['gh', 'issue', 'view', '7', '--repo', 'o/r', '--json', 'number,title,state,labels,comments,url,body']);
 });
 
 test('makeGhDeps.fetchIssue: 보고서 댓글이 없으면 이슈 URL', async () => {
@@ -439,9 +439,9 @@ test('makeGhDeps.fetchIssue: 상태 라벨이 없으면 "라벨 없음", 둘 이
   await assert.rejects(() => two.fetchIssue(7), /상태 라벨/);
 });
 
-test('makeGhDeps.ensureLabels: 상태 라벨 10개와 취소·결정필요 라벨을 gh label create --force로 만든다(멱등)', async () => {
+test('makeGhDeps.ensureLabels: 목록을 읽을 수 없으면 상태 라벨 10개와 취소·결정필요 라벨을 gh label create --force로 모두 만든다(멱등)', async () => {
   const seen = [];
-  await makeGhDeps('o/r', (bin, args) => { seen.push([bin, ...args]); return ''; }).ensureLabels();
+  await makeGhDeps('o/r', (bin, args) => { if (args[1] === 'list') throw new Error('목록 실패'); seen.push([bin, ...args]); return ''; }).ensureLabels();
   assert.equal(seen.length, 12);
   assert.deepEqual(seen.map((c) => c[3]).sort(), [...STATES, '취소', '결정필요'].sort());
   for (const c of seen) {
@@ -869,6 +869,23 @@ test('makeGhDeps.fetchDependsOn: 본문의 의존하는 이슈 번호, 읽을 �
   const seen = [];
   const make = (body) => makeGhDeps('o/r', (bin, args) => { seen.push(args); return JSON.stringify({ body }); });
   assert.deepEqual(await make('## 의존하는 이슈\n#3, #4\n').fetchDependsOn(7), [3, 4]);
-  assert.deepEqual(seen[0], ['issue', 'view', '7', '--repo', 'o/r', '--json', 'body']);
+  assert.deepEqual(seen[0], ['issue', 'view', '7', '--repo', 'o/r', '--json', 'number,title,state,labels,comments,url,body']);
   assert.deepEqual(await make('의존 절 없음').fetchDependsOn(7), []);
+});
+
+test('run-operator: 세션이 끝난 뒤에는 읽어 둔 이슈 값을 버린다(세션 뒤 읽기보다 먼저 refresh)', async () => {
+  const ctx = makeRun();
+  fakeEnv();
+  const order = [];
+  const s = stubs({ 7: '리뷰대기' });
+  const fetch = s.fetchIssue;
+  s.fetchIssue = async (n) => { order.push('fetchIssue'); return fetch(n); };
+  s.refresh = () => { order.push('refresh'); };
+  const { code } = await runMain(['--issues', '7'], ctx, { ...s, launchSession: async () => { order.push('launch'); return { code: 0, timedOut: false }; } });
+  assert.equal(code, 0);
+  const launchAt = order.indexOf('launch');
+  const refreshAt = order.indexOf('refresh');
+  assert.ok(launchAt >= 0 && refreshAt > launchAt, `refresh가 세션 뒤에 없다: ${order}`);
+  assert.ok(order.slice(refreshAt).includes('fetchIssue'), '세션 뒤 읽기가 refresh 뒤에 있다');
+  assert.ok(!order.slice(launchAt, refreshAt).includes('fetchIssue'), 'launch와 refresh 사이에 읽지 않는다');
 });
