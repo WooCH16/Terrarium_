@@ -3,3 +3,4 @@ pub mod flow;
 pub mod services;
 pub mod status;
 pub mod ui;
+pub mod updater;

@@ -5,6 +5,7 @@
 
 mod handlers;
 mod term;
+mod update;
 mod win;
 
 use serde_json::{json, Value};
@@ -111,6 +112,7 @@ pub struct App {
     pub testing: Testing,
     pub flow_log: Option<Vec<Value>>,
     pub closing: bool,
+    updates: Option<update::Updates>,
 }
 
 pub fn fwd(p: &str) -> String {
@@ -147,8 +149,8 @@ impl App {
         let base = serde_json::to_string(&format!("{ORIGIN}/node_modules/@xterm")).unwrap_or_default();
         let script = PRELOAD.replace("__XTERM_BASE__", &base);
         let mut args = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-features=RemoveRedirectionBitmap".to_string();
-        // 시험에서만: 스모크가 개발자 도구 규약(CDP)으로 화면을 움직인다. 설치본에서는 무시한다.
-        if let Some(port) = self.env.get("TERRARIUM_CDP_PORT").filter(|p| self.testing.on && p.chars().all(|c| c.is_ascii_digit())) {
+        // 시험에서만: 스모크와 업데이트 연습이 개발자 도구 규약(CDP)으로 화면을 움직인다. 배포 빌드에는 컴파일되지 않는다.
+        if let Some(port) = self.env.get("TERRARIUM_CDP_PORT").filter(|p| cfg!(feature = "testhooks") && p.chars().all(|c| c.is_ascii_digit())) {
             args.push_str(&format!(" --remote-debugging-port={port} --disable-backgrounding-occluded-windows --disable-background-timer-throttling"));
         }
         let window = &self.window;
@@ -388,9 +390,22 @@ fn find_paths(env: &Env) -> Option<Paths> {
         .get("TERRARIUM_USER_DATA")
         .filter(|_| !packaged)
         .cloned()
-        .unwrap_or_else(|| format!("{}\\Terrarium", env.iter().find(|(k, _)| k.eq_ignore_ascii_case("APPDATA")).map(|x| x.1.as_str()).unwrap_or(".")));
+        .unwrap_or_else(|| {
+            // Electron의 userData처럼 %APPDATA%\<productName>. 설치 연습(TerrariumRehearsal)은 진짜 데이터를 건드리지 않는다.
+            let name = package(&app).and_then(|p| p["productName"].as_str().filter(|n| n.chars().all(|c| c.is_ascii_alphanumeric())).map(str::to_string));
+            format!("{}\\{}", env_var(env, "APPDATA").unwrap_or("."), name.as_deref().unwrap_or("Terrarium"))
+        });
     let text = |p: std::path::PathBuf| fwd(&p.to_string_lossy());
     Some(Paths { app: text(app), harness: text(harness), data: fwd(&data), packaged })
+}
+
+/// 이름의 대소문자를 가리지 않는 환경 변수
+fn env_var<'a>(env: &'a Env, name: &str) -> Option<&'a str> {
+    env.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|x| x.1.as_str())
+}
+
+fn package(app: &Path) -> Option<Value> {
+    serde_json::from_slice(&std::fs::read(app.join("package.json")).ok()?).ok()
 }
 
 fn icon(file: &str) -> Option<Icon> {
@@ -431,11 +446,11 @@ fn main() {
     if !testing && !win::single_instance(&paths.data) {
         return;
     }
-    let version = std::fs::read(format!("{}/package.json", paths.app))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .and_then(|v| v.get("version").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into());
+    let manifest = package(Path::new(&paths.app)).unwrap_or_default();
+    let version = manifest["version"].as_str().unwrap_or(env!("CARGO_PKG_VERSION")).to_string();
+    // 업데이트 확인은 설치판만(update.rs). 주소를 바꾸는 것은 testhooks 빌드의 설치 연습뿐이다.
+    let url = env_var(&env, "TERRARIUM_UPDATE_URL").filter(|_| cfg!(feature = "testhooks"));
+    let updates = std::env::current_exe().ok().and_then(|exe| update::Updates::new(&exe, &manifest, env_var(&env, "LOCALAPPDATA")?, url));
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -490,6 +505,7 @@ fn main() {
         rechecking: None,
         verifying: false,
         closing: false,
+        updates,
     };
     let (w, h) = app.logical_size();
     match app.webview(View::Tower, "app://localhost/tower/index.html", App::bounds(0.0, 0.0, w, h)) {
@@ -521,6 +537,7 @@ fn main() {
         }
         let now = Instant::now();
         app.play_testgo(now);
+        app.poll_update(now);
         if now >= next_poll {
             app.poll_flow();
             next_poll = now + POLL;
@@ -531,6 +548,7 @@ fn main() {
             return;
         }
         let wake = app.testgo.as_ref().and_then(|t| t.first()).map_or(next_poll, |t| t.0.min(next_poll));
+        let wake = app.update_due().map_or(wake, |t| t.min(wake));
         *control_flow = ControlFlow::WaitUntil(wake);
     });
 }

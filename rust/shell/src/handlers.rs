@@ -60,7 +60,7 @@ impl HasDisplayHandle for Parent {
 impl App {
     // ---- 공통 ----
     /// 작업 스레드에서 work를 돌리고 결과를 주 스레드에서 받는다.
-    fn background<T: Send + 'static>(&self, work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(&mut App, &EventLoopWindowTarget<UserEvent>, T) + Send + 'static) {
+    pub(crate) fn background<T: Send + 'static>(&self, work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(&mut App, &EventLoopWindowTarget<UserEvent>, T) + Send + 'static) {
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
             let result = work();
@@ -609,9 +609,11 @@ impl App {
     fn invoke(&mut self, channel: &str, arg: Value, reply: Reply) {
         let field = |k: &str| arg.get(k).cloned();
         match channel {
-            "update:status" => reply(self, json!({ "state": "idle" })),
-            // 자동 업데이트는 옮기지 않았다(docs/plan-rust-port.md "앱 업데이트 경로")
-            "update:install" => reply(self, json!(false)),
+            "update:status" => {
+                let status = self.update_status();
+                reply(self, status);
+            }
+            "update:install" => self.update_install(reply),
             "preflight" => {
                 let repo = field("repo");
                 if repo.as_ref().is_some_and(|r| !r.as_str().is_some_and(svc::is_repo_name)) {

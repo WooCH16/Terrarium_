@@ -1,17 +1,19 @@
 // Rust 껍데기 앱을 만들어 그대로 실행되는 폴더(rust/shell/dist/Terrarium/)로 모은다. cargo와 MinGW dlltool이 PATH에 있어야 한다.
-//   node scripts/build-shell.mjs
-// 설치 프로그램과 자동 업데이트는 만들지 않는다(docs/plan-rust-port.md "앱 업데이트 경로"). 화면(app/tower, app/renderer)은 그대로 복사한다.
+//   node scripts/build-shell.mjs [--out <폴더>] [--testhooks]
+// 설치 프로그램은 scripts/build-release.mjs가 이 폴더로 만든다. 화면(app/tower, app/renderer)은 그대로 복사한다.
 import { execFileSync } from 'node:child_process';
 import { cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const shell = join(repo, 'rust', 'shell');
-const out = join(shell, 'dist', 'Terrarium');
+const args = process.argv.slice(2);
+const out = resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : join(shell, 'dist', 'Terrarium'));
+const hooks = args.includes('--testhooks');
 
-// testhooks를 켜지 않는다: 배포 폴더의 앱에는 시험용 통로가 컴파일되지 않는다
-execFileSync('cargo', ['build', '--release'], { cwd: shell, stdio: 'inherit' });
+// 배포 폴더의 앱에는 시험용 통로가 컴파일되지 않는다(--testhooks는 설치 연습에서만)
+execFileSync('cargo', ['build', '--release', ...(hooks ? ['--features', 'testhooks'] : [])], { cwd: shell, stdio: 'inherit' });
 // 하네스 실행 파일은 모은 폴더에만 넣는다(저장소의 harness/bin에 두면 뒤의 시험이 조용히 Rust로 돈다)
 execFileSync('cargo', ['build', '--release', '--bin', 'terrarium-harness'], { cwd: join(repo, 'rust'), stdio: 'inherit' });
 
