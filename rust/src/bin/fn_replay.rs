@@ -4,6 +4,8 @@ use serde_json::{json, Map, Value};
 use std::io::{BufRead, Write};
 use std::time::Duration;
 
+#[path = "replay/app.rs"]
+mod app_replay;
 #[path = "replay/stage3.rs"]
 mod stage3;
 use terrarium_harness::jsx::{get, js_str, str_or_empty};
@@ -66,6 +68,9 @@ fn constant(module: &str, name: &str) -> Option<Value> {
 
 fn call(module: &str, f: &str, a: &[Option<Value>]) -> Result<Value, String> {
     let arg = |i: usize| a.get(i).and_then(|x| x.as_ref());
+    if module == "app" {
+        return app_replay::call(f, a);
+    }
     if let Some(name) = f.strip_prefix("const:") {
         return constant(module, name).ok_or_else(|| format!("모르는 상수 {name}"));
     }

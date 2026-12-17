@@ -644,6 +644,7 @@ dependencies = [
 name = "terrarium-harness"
 version = "0.0.1"
 dependencies = [
+ "base64",
  "native-tls",
  "regex",
  "serde_json",
@@ -651,6 +652,7 @@ dependencies = [
  "sha2",
  "unicode-normalization",
  "ureq",
+ "url",
 ]
 
 [[package]]

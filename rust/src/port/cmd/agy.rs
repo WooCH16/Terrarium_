@@ -194,7 +194,8 @@ pub fn mcp_main(_argv: &[String], env: &Env, _host: &mut dyn Host) -> Result<i32
     let asker = Arc::new(Asker::new(env));
     let busy = Arc::new(AtomicUsize::new(0));
     let on_line = |line: &str| {
-        let Ok(message) = serde_json::from_str::<Value>(line) else { return };
+        // JSON.parse처럼 짝 없는 서로게이트가 든 줄에도 답한다(답이 없으면 부른 쪽이 끝없이 기다린다)
+        let Some(message) = crate::port::observer::parse_line(line) else { return };
         // 답을 기다리는 동안에도 ping에는 답해야 한다
         if message.get("method").and_then(Value::as_str) != Some("tools/call") {
             if let Some(response) = handle(&message, &asker) {

@@ -72,7 +72,7 @@ pub fn reviewed_reports(comments: &[Value]) -> usize {
 }
 
 /// Date.parse(ISO 8601). 읽지 못하면 None(원본의 NaN).
-pub(crate) fn date_parse(v: Option<&Value>) -> Option<i64> {
+pub fn date_parse(v: Option<&Value>) -> Option<i64> {
     let s = v.and_then(Value::as_str)?;
     let (body, offset) = if let Some(b) = s.strip_suffix('Z') {
         (b, 0)

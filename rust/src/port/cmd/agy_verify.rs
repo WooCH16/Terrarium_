@@ -151,7 +151,7 @@ fn probe(run: &str, dir: &str, harness: &str, env: &Env, version: &str, failures
         failures.push("확인하는 동안 agy 버전이 바뀌었습니다. 다시 돌리세요.".into());
     }
     if failures.is_empty() {
-        let record = json!({ "version": version, "check": 2, "at": sys::iso_from_ms(sys::now_ms()) });
+        let record = json!({ "version": version, "check": crate::port::agy::CHECK, "at": sys::iso_from_ms(sys::now_ms()) });
         std::fs::write(format!("{run}/{VERIFIED_FILE}"), format!("{}\n", serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
     }
     Ok(())

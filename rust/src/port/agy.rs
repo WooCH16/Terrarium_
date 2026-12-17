@@ -15,7 +15,7 @@ const AGY_READ_DOMAINS: [&str; 1] = ["registry.npmjs.org"];
 /// agy가 작업 폴더에서 읽는 설정 폴더. 그 안의 hooks.json은 샌드박스 밖에서 돌아서 빈 채로 만들고 쓰기를 거부한다.
 pub const AGY_DIRS: [&str; 4] = [".agents", ".agent", "_agents", "_agent"];
 pub const VERIFIED_FILE: &str = "agy-verified.json";
-const CHECK: u64 = 2;
+pub const CHECK: u64 = 2;
 
 static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)[0-9]+\.[0-9]+\.[0-9]+(?-u:\b)").expect("regex"));
 
@@ -123,7 +123,18 @@ static USAGE_ROW: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"(?m)^Gemini Models[{ws}]+([^\r\n\x{{2028}}\x{{2029}}]+?) Limit Remaining[{ws}]+([0-9]+)%(?:[ \t]+([^{ws}]+))?")).expect("regex")
 });
 
-/// `agy usage`의 Gemini 한도 줄
+/// `agy usage`의 Gemini 한도 줄: { window, remaining, resetsAt }
+pub fn usage_rows(text: &str) -> Vec<Value> {
+    USAGE_ROW
+        .captures_iter(text)
+        .map(|m| {
+            let remaining = m[2].parse::<f64>().unwrap_or(0.0);
+            let remaining = if remaining < 9e15 { json!(remaining as i64) } else { json!(remaining) };
+            json!({ "window": &m[1], "remaining": remaining, "resetsAt": m.get(3).map(|v| v.as_str()) })
+        })
+        .collect()
+}
+
 pub fn parse_usage(text: &str) -> Option<String> {
     let rows: Vec<String> = USAGE_ROW.captures_iter(text).map(|m| format!("{} {}%", &m[1], m[2].parse::<f64>().unwrap_or(0.0))).collect();
     (!rows.is_empty()).then(|| rows.join(", "))
@@ -150,7 +161,7 @@ pub fn agy_usage(env: &Env, merged: &Env) -> Option<String> {
     result
 }
 
-fn verified_version(run: &str) -> Option<Value> {
+pub fn verified_version(run: &str) -> Option<Value> {
     if run.is_empty() {
         return None;
     }

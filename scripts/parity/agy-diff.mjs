@@ -104,6 +104,8 @@ try {
     { id: 3, method: 'tools/call', params: { name: 'ask_operator', arguments: { question: '파랑?' } } }, { id: 4, method: 'tools/call', params: { name: 'other' } }, { id: 5, method: 'nope' }, { id: 6, method: 'tools/call' },
     { id: 7, method: 'tools/call', params: { name: 'ask_operator' } }, null, 5, [], 'x',
   ].map((m) => JSON.stringify(m));
+  // 짝 없는 서로게이트가 든 줄에도 둘 다 답한다(문구는 뺀 메서드 오류)
+  lines.push('{"id":8,"method":"no\\ud800pe"}');
   const input = [...lines, 'not json', ''].join('\n') + '\n';
   const sorted = (r) => ({ code: r.code, out: r.out.split('\n').sort() });
   const [n, r] = [await run('node', 'agy-mcp', [], input), await run('rust', 'agy-mcp', [], input)];
