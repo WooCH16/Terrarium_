@@ -54,6 +54,8 @@ try {
     node('합치기 대조(Node·Rust)', 'merge-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('올리기·트레인 대조(Node·Rust)', 'push-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('agy 훅·묻기 대조(Node·Rust)', 'agy-diff.mjs', join(rel, 'terrarium-harness.exe'));
+    node('설치 대조(Node·Rust)', 'setup-diff.mjs', join(rel, 'terrarium-harness.exe'));
+    node('agy 확인 대조(Node·Rust)', 'agy-verify-diff.mjs', join(rel, 'terrarium-harness.exe'));
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
   }
 } finally {

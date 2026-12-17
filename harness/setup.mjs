@@ -27,6 +27,11 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ENSURED_LABELS } from './operator/report.mjs';
 import { claudeMdExcludes } from './operator/launch.mjs';
+import { runNative } from './native.mjs';
+
+// Rust 실행 파일이 있으면 그것으로(docs/plan-rust-port.md)
+const native = runNative('setup', process.argv.slice(2), { HARNESS_NATIVE_NODE_EXEC: process.execPath });
+if (native !== null) process.exit(native);
 
 const fwd = (p) => resolve(p).replace(/\\/g, '/');
 const harnessDir = fwd(dirname(fileURLToPath(import.meta.url)));

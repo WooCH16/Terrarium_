@@ -1,5 +1,6 @@
 //! 명령줄 진입점들(operator/*.mjs의 main).
 pub mod agy;
+pub mod agy_verify;
 pub mod ask_advisor;
 pub mod issues;
 pub mod merge_adapter;
@@ -12,6 +13,7 @@ pub mod run_research;
 pub mod run_reviewer;
 pub mod run_train;
 pub mod run_worker;
+pub mod setup;
 pub mod stop_operator;
 pub mod wait_operator;
 
@@ -132,6 +134,8 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "agy-mcp" => Some((agy::mcp_main, &["write", "writeErr"])),
         "compact-notice" => Some((agy::notice_main, &["write", "writeErr"])),
         "preflight" => Some((preflight::main, &["write", "writeErr"])),
+        "setup" => Some((setup::main, &["write", "writeErr"])),
+        "agy-verify" => Some((agy_verify::main, &["write", "writeErr"])),
         "local-enqueue" => Some((merge_adapter::adapter_enqueue, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         "local-land" => Some((merge_adapter::adapter_land, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         _ => None,
