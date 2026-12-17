@@ -45,4 +45,5 @@ cpSync(harness, join(out, 'resources', 'harness'), { recursive: true, filter: (f
 mkdirSync(join(out, 'resources', 'harness', 'bin'), { recursive: true });
 copyFileSync(join(repo, 'rust', 'target', 'release', 'terrarium-harness.exe'), join(out, 'resources', 'harness', 'bin', 'terrarium-harness.exe'));
 copyFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), join(out, 'resources', 'THIRD_PARTY_NOTICES.md'));
+copyFileSync(join(repo, 'rust', 'THIRD_PARTY_LICENSES.txt'), join(out, 'resources', 'THIRD_PARTY_LICENSES.txt'));
 console.log(`만들었습니다: ${out}`);
