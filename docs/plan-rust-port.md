@@ -32,13 +32,45 @@
 | 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **옮김**(2026-12-16): 명령 9개를 옮기고 진입 파일에 연결. `harness/bin/terrarium-harness.exe`가 있으면 Rust로, 없으면 Node로 돈다(`harness/native.mjs`, 만들기 `node scripts/build-native.mjs`, 지우기 `--remove`). 실행 파일은 저장소와 설치 파일에 넣지 않는다(`.gitignore`, `extraResources`의 `!bin/**`). 대조: 기존 시험 487개가 Rust `main`으로 통과, 워커 16가지 상황의 결과물(`worker-diff.mjs`), 진입 파일 22건과 분리 실행·대기의 교차 읽기(`entry-diff.mjs`). 대조 없음: 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우(Rust·Node 섞임) |
 | 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | **옮김**(2026-12-17): `merge-adapter`(enqueue·land·reflect)·`push-branch`·`run-train`을 옮기고 진입 파일에 연결. 합치기 시험은 어댑터 자체(`createLocalSequential`)도 Rust로 바꿔 끼워 돌린다(`enqueue` 52번·`land` 94번). 판단 함수 4개는 무작위 13,000건, 진짜 git·진짜 `node --test`·가짜 gh로 enqueue→reflect가 같음(`merge-diff.mjs`). 대조 없음: 진짜 원격 저장소와 Actions, Node와 Rust가 같은 순간에 잠금을 겨루는 경우(잠금 파일 모양은 같음) |
 | 6 | `setup`·`preflight`·`github-workflows`·`guard` 연결·`agy-guard`·`agy-mcp`·`agy-verify`(`classifyCommand`는 `pi-ask.js`와 두 벌이 되므로 별도 대조 코퍼스) | 설치 → 사전 점검 → 하달 | **옮김**(2026-12-17): `setup`(워크플로 넣기 포함)·`preflight`·`agy-guard`·`agy-mcp`·`agy-verify`·압축 알림. 훅과 설정에 적는 명령(`node "<하네스>/guard.mjs"` …)은 그대로다. 대조: 설치 56번의 만든 폴더 전체와 서로의 폴더 `--refresh --check`(`setup-diff.mjs`), 사전 점검 4,000건과 이 PC의 진짜 도구, 명령 판별 4만 건, `agy` 훅·묻기 581건(`agy-diff.mjs`), 가짜 `agy` 확인 18가지(`agy-verify-diff.mjs`). 대조 없음: 진짜 `agy`, 진짜 GitHub 저장소 만들기, 터미널에서의 워크플로 질문 |
-| 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | |
+| 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | **옮김, 일부 미완료**(2026-12-17): `rust/src/app/`(판단)와 `rust/shell/`(창·웹뷰·터미널). `app/tower`·`app/renderer` 변경 0. 아래 "7단계 결과". 미완료: 설치 프로그램, 자동 업데이트 |
 | 8 | 실제 하달 확인 | 하달 1~3번 | |
 
+## 7단계에서 대조하지 않은 것
+- 앱 시험 72개는 Node 모듈(`app/lib`)만 돌린다. Rust 쪽 `app/`의 판단(터미널 입력, 링크, 미리보기, 한도 창, 관제탑 흐름, 실행 폴더 읽기)은 무작위 대조(`fuzz-app.mjs`)가 보지만, 실행 파일 호출·설치·규칙 갱신·Gemini·키 저장의 입력 검사는 함수 대조가 없다(스모크와 키 호환 시험이 일부만 지난다).
+- 폴더 고르기 창, 로그인 창, 설치의 동의 대화상자는 스모크에서 건너뛴다.
+
+## 7단계 화면 비교 규칙 (재기 전에 정함, 2026-12-17)
+- 원본(Electron)과 Rust 껍데기를 같은 스모크 상황에서 새로 찍는다. 화면 안쪽 크기를 같게 맞춘다(`rust/shell/test/smoke.mjs --size`).
+- R·G·B 중 하나라도 16 넘게 다른 점을 "다른 점"으로 센다. 장마다 비율과 차이 그림을 남긴다(`rust/shell/test/compare.ps1`).
+- 다른 곳은 하나하나 보고 원인을 적는다. 원인이 글의 내용(임시 폴더 이름, 시각)이나 움직이는 그림(불빛·깜빡임·전환)이 아닌 차이(위치, 크기, 색, 글꼴, 빠지거나 더해진 요소)가 하나라도 있으면 실패다.
+- 화면 캡처에는 창 단추(최소화·최대화·닫기)가 들어가지 않으므로 창 전체를 따로 찍어 눈으로 확인한다.
+
+## 7단계 결과 (2026-12-17)
+- **만들기:** 시험용 `cargo build --release --features testhooks`(`rust/shell`), 배포 폴더 `node scripts/build-shell.mjs`(31MB, 설치 프로그램 아님).
+- **스모크:** 원본 `app/main.js`의 스모크와 같은 항목을 개발자 도구 규약으로 돌려 51/51 통과(`rust/shell/test/smoke.mjs`). 원본 Electron 스모크는 49개 중 48개 통과, 마지막 캡처의 `UnknownVizError`는 1단계에도 있던 것이다.
+- **화면 대조:** 같은 시간에 두 앱을 찍어 9장을 맞댐. 02~06장은 다른 점 0.004~0.012%로, 시계 글자와 흐르는 점선, 그리고 02·02b의 터미널 빈 커서다(원본 스모크는 창을 `showInactive`로 띄워 첫 입력 전까지 터미널이 초점을 받지 않는다. 초점을 받은 Electron 창을 따로 찍어 확인하지는 않았다). 01장 0.71%는 원본 쪽이 터미널과 알림 띠를 그리기 전에 찍힌 것, 07장 0.56%는 흐르는 점선과 막 생기는 워커다. 위치·크기·색·글꼴의 차이는 없다. **규칙에 더함(그림을 본 뒤):** "찍은 시점에 아직 그려지지 않은 것"도 원인이 글·움직임인 차이와 같이 본다.
+- **창:** 창 단추·설정 화면 겹침·동의 대화상자를 창째 찍어 확인(`window.mjs`). 대화상자는 닫으면 "취소"로 답한다. 배포 폴더의 앱은 시험용 환경 변수를 무시한다(디버깅 포트가 열리지 않음).
+- **그 밖:** `window.terrarium` 계약 5개(`bridge.test.mjs`), 저장한 키의 양방향 호환(`keys-compat.mjs`, 가짜 키), statusline 12건 같음(`statusline.mjs`), 앱 로직 무작위 41,073건 같음.
+- **대조가 찾은 것:** 처음에 쓴 `portable-pty`는 ConPTY 생성 옵션이 고정돼 있어 터미널 화면과 입력 방식이 원본과 달랐다. 원본(`node-pty`)과 같은 옵션으로 직접 만든다(문제 기록 51).
+
 ## 앱 업데이트 경로
-설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 조사해 적고 배포하지 않는다.
+설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 적고 배포하지 않는다.
+- **넘어가는 릴리스(설계, 시험 안 함):** `electron-updater`는 `latest.yml`이 가리키는 설치 파일을 받아 SHA-512를 맞춰 보고 실행할 뿐이다. 다음 버전의 NSIS 설치 파일이 같은 설치 위치에 Rust 앱(`scripts/build-shell.mjs`가 모으는 폴더)을 깔고 Electron 파일을 지우면 옮겨 간다. `%APPDATA%\Terrarium`의 설정·실행 폴더·키는 Rust 앱이 같은 곳에서 읽는다(키 호환은 시험함).
+- **미완료:** 그 설치 파일 만들기, Rust 앱의 업데이트 확인(지금 `update:status`는 늘 `idle`), 서명, Rust 의존성의 라이선스 고지(`THIRD_PARTY_NOTICES.md`). 이것들이 끝나기 전에는 Rust 앱을 릴리스하지 않는다.
 
 ## 원본과 일부러 다르게 한 것
+
+앱 껍데기:
+- 창 단추(최소화·최대화·닫기)는 Electron의 `titleBarOverlay` 대신 작은 웹뷰를 위쪽 32px 오른쪽에 겹친다(관제탑 화면에는 아무것도 넣지 않는다).
+- 확인 대화상자는 Windows의 작업 대화상자다(단추 글·기본값·취소는 같다).
+- 코디네이터의 statusline 명령은 `node statusline.mjs` 대신 앱 실행 파일의 `--statusline`이다. 입력이 `null`이면 원본은 오류로 끝나고 Rust는 기본 줄을 낸다.
+- 터미널 링크 검사는 `xn--` 주소를 원본보다 엄하게 거른다(원본이 거르는 것을 여는 일은 없다, 대조함).
+- 업데이트 알림은 옮기지 않았다(위 "앱 업데이트 경로").
+- 하나만 뜨기는 Rust 앱끼리만 본다. Electron 앱과는 서로를 보지 못해 둘이 같은 `%APPDATA%\Terrarium`에서 함께 뜰 수 있다.
+- 시험용 통로(`test:*`, 원격 디버깅 포트, `TERRARIUM_*`)는 `--features testhooks`로 빌드한 것에만 있다. 배포 빌드(`scripts/build-shell.mjs`)에는 컴파일되지 않는다.
+- `agy-mcp`는 `1e400`처럼 너무 큰 수가 든 요청 줄에는 답하지 않는다(원본은 무한대로 읽는다).
+
+하네스:
 
 - `setup`에서 git이 잡히지 않고 실패하면 원본은 Node의 스택 추적을, Rust는 `Error: Command failed: …`부터 낸다(첫 줄과 종료 코드는 같다).
 - `agy-guard`는 더 막는 쪽으로만 다르다(원본이 막는 것은 모두 막는다, `agy-diff.mjs`가 확인): 경로를 글자 그대로와 윈도우가 여는 방식 두 가지로 풀어 둘 다 통과해야 승인하고(문제 기록 48), `package.json.`·`package.json::$DATA`도 의존성을 묻고, 읽지 못하는 입력(짝 없는 대리 문자, 128겹 넘는 중첩)은 막는다.

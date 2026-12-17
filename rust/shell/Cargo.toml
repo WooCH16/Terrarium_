@@ -1,0 +1,53 @@
+[package]
+name = "terrarium-shell"
+version = "0.3.15"
+edition = "2021"
+description = "Terrarium 데스크톱 앱의 Rust 껍데기: app/의 화면을 그대로 WebView2에 띄운다"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+[features]
+# 스모크·대조 시험용 통로(임시 앱 데이터, 가짜 코디네이터, test:* 채널, 원격 디버깅 포트). 배포 빌드에는 넣지 않는다.
+testhooks = []
+
+[dependencies]
+terrarium-harness = { path = ".." }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+wry = { version = "0.50", features = ["devtools"] }
+tao = "0.32"
+rfd = { version = "0.15", default-features = false }
+aes-gcm = "0.10"
+base64 = "0.22"
+url = "2"
+raw-window-handle = "0.6"
+png = "0.17"
+windows = { version = "0.60", features = [
+  "Win32_Foundation",
+  "Win32_Security_Cryptography",
+  "Win32_System_Com",
+  "Win32_System_Console",
+  "Win32_System_Pipes",
+  "Win32_Security",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Dwm",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-manifest = "1.4"
+
+[[bin]]
+name = "Terrarium"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
