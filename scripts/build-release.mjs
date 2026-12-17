@@ -43,7 +43,9 @@ const config = {
 if (rehearsal) {
   renameSync(join(stage, 'Terrarium.exe'), join(stage, `${productName}.exe`));
   const file = join(stage, 'resources', 'app', 'package.json');
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), name: 'terrarium-rehearsal', productName, version }, null, 2));
+  // 배포처를 빼서 연습판이 실제 릴리스를 알리거나 받지 않게 한다(업데이트 연습은 TERRARIUM_UPDATE_URL로만)
+  const { build, ...manifest } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...manifest, name: 'terrarium-rehearsal', productName, version }, null, 2));
 }
 
 const builder = createRequire(join(repo, 'app', 'package.json'))('electron-builder');

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const KEEP = new Set([
-  'bench-run-timing', 'changed-tests', 'links', 'operator-docs', 'reviewer-doc', 'worker-doc', 'skills', 'third-party',
+  'bench-run-timing', 'changed-tests', 'links', 'operator-docs', 'reviewer-doc', 'worker-doc', 'skills', 'third-party', 'rust-licenses',
   'merge-queue', 'bundle-pr', 'issue-flow-skill', 'test-runner', 'claude-md-excludes', 'evidence-names', 'setup-workflows', 'workflows',
 ]);
 

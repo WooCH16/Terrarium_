@@ -3,16 +3,23 @@
 !define WEBVIEW2_CLIENT "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 ; 화면은 WebView2 런타임이 그린다. 없으면 옛 판을 지우기 전에 멈춘다(자동 업데이트로 멀쩡한 앱이 안 뜨는 앱이 되지 않게).
+; 자리마다 따로 본다: 한 곳의 0.0.0.0(지워진 흔적)이 다른 곳의 설치를 가리지 않게.
+!macro findWebView2 ROOT KEY
+  ${if} $1 == ""
+    ReadRegStr $0 ${ROOT} "${KEY}" "pv"
+    ${if} $0 != ""
+    ${andIf} $0 != "0.0.0.0"
+      StrCpy $1 $0
+    ${endIf}
+  ${endIf}
+!macroend
+
 !macro customInit
-  ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WEBVIEW2_CLIENT}" "pv"
-  ${if} $0 == ""
-    ReadRegStr $0 HKLM "SOFTWARE\${WEBVIEW2_CLIENT}" "pv"
-  ${endIf}
-  ${if} $0 == ""
-    ReadRegStr $0 HKCU "Software\${WEBVIEW2_CLIENT}" "pv"
-  ${endIf}
-  ${if} $0 == ""
-  ${orIf} $0 == "0.0.0.0"
+  StrCpy $1 ""
+  !insertmacro findWebView2 HKLM "SOFTWARE\WOW6432Node\${WEBVIEW2_CLIENT}"
+  !insertmacro findWebView2 HKLM "SOFTWARE\${WEBVIEW2_CLIENT}"
+  !insertmacro findWebView2 HKCU "Software\${WEBVIEW2_CLIENT}"
+  ${if} $1 == ""
     MessageBox MB_OK|MB_ICONEXCLAMATION "Microsoft Edge WebView2 런타임이 필요합니다.$\n$\nhttps://developer.microsoft.com/microsoft-edge/webview2/ 에서 설치한 뒤 다시 실행하세요.$\n$\nThe Microsoft Edge WebView2 Runtime is required."
     SetErrorLevel 2
     Quit
@@ -26,14 +33,24 @@
     ; 업데이트를 시킨 앱이 스스로 닫힐 때를 준다
     Sleep 1000
   ${endIf}
-  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if (@(Get-CimInstance Win32_Process | ? { $$_.ExecutablePath -eq '$INSTDIR\${APP_EXECUTABLE_FILENAME}' }).Count) { exit 0 } else { exit 1 }"`
+  ; PowerShell을 못 쓰면 기본 설치 파일처럼 tasklist로 이름을 본다. 하네스 실행 파일은 이름이 달라 그대로 남는다.
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  ${if} $IsPowerShellAvailable == 0
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if (@(Get-CimInstance Win32_Process | ? { $$_.ExecutablePath -eq '$INSTDIR\${APP_EXECUTABLE_FILENAME}' }).Count) { exit 0 } else { exit 1 }"`
+  ${else}
+    nsExec::Exec `"$CmdPath" /C tasklist /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
+  ${endIf}
   Pop $0
   ${if} $0 == 0
     ${ifNot} ${isUpdated}
       MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK +2
       Quit
     ${endIf}
-    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance Win32_Process | ? { $$_.ExecutablePath -eq '$INSTDIR\${APP_EXECUTABLE_FILENAME}' } | % { Stop-Process -Id $$_.ProcessId -Force }"`
+    ${if} $IsPowerShellAvailable == 0
+      nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "Get-CimInstance Win32_Process | ? { $$_.ExecutablePath -eq '$INSTDIR\${APP_EXECUTABLE_FILENAME}' } | % { Stop-Process -Id $$_.ProcessId -Force }"`
+    ${else}
+      nsExec::Exec `"$CmdPath" /C taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%"`
+    ${endIf}
     Pop $0
     Sleep 1000
   ${endIf}

@@ -62,7 +62,7 @@
 | 명령 | 7 | 116 | 명령 시험을 Rust `main`으로 다시 돌림(`run-all.mjs`, 함수 분류의 명령 시험까지 609개 통과) |
 | 판정 | 9 | 182 | 판정 코퍼스 재생 |
 | 함수 | 29 | 589 | 함수 코퍼스 재생과 무작위 대조. **Rust 단위 시험으로 옮기지는 않았다** |
-| 남김 | 15 | 111 | 하네스 동작이 아니어서 Node 그대로 |
+| 남김 | 16 | 112 | 하네스 동작이 아니어서 Node 그대로 |
 | 앱 | 9 | 72 | Node `app/lib`만 돌린다. Rust는 "7단계 결과"의 시험 |
 
 따라서 Node 모듈은 아직 지울 수 없다(함수 시험을 대신할 Rust 시험이 없다).
@@ -75,8 +75,9 @@
 
 ## 릴리스 준비 (2026-12-18)
 커밋 제목의 "8단계"는 이 절이다(위 표의 8은 실제 하달 확인이고 아직이다).
-- **설치·업데이트 연습(`rust/shell/test/upgrade.mjs`, 13항목 통과):** Electron 판 설치 → 0.3.15 업데이터가 넘기는 인자로 Rust 판 → 앱 안 [업데이트]로 다음 Rust 판 → 도는 앱 위에 다시 설치. 설치 폴더에서 도는 작업은 살아남는다. 다른 appId(`TerrariumRehearsal`)를 써서 설치해 둔 앱은 그대로였다. 업데이트 배포처는 이 PC의 임시 서버였다.
+- **설치·업데이트 연습(`rust/shell/test/upgrade.mjs`, 16항목 통과):** Electron 판을 깔고 켜 둔 채 → 0.3.15 업데이터가 넘기는 인자(`--updated /S --force-run`)로 Rust 판 → 앱 안 [업데이트]로 다음 Rust 판 → 도는 앱 위에 다시 설치. 설치 훅에서 PowerShell을 못 쓰는 길도 강제로 태워 같은 16항목이 통과했다. 설치 폴더에서 도는 작업은 살아남는다. 다른 appId(`TerrariumRehearsal`)를 써서 설치해 둔 앱은 그대로였다. 업데이트 배포처는 이 PC의 임시 서버였다.
 - **실제 배포처:** 릴리스 태그·`latest.yml` 읽기와 0.3.15 설치 파일 내려받기·SHA-512 대조가 됐다(`cargo test --features testhooks live_release -- --ignored`).
+- **미리보기 버전:** `X.Y.Z-beta.N`도 `latest.yml`로 나온다(파일 확인 스크립트와 업데이터가 읽는 이름).
 - **WebView2가 없을 때:** 감지 키를 없는 값으로 바꾼 설치 파일이 안내를 띄우고 종료 코드 2로 끝나며 아무것도 깔지 않았다.
 - **고지:** `rust/THIRD_PARTY_LICENSES.txt`(`node scripts/rust-licenses.mjs`). `Cargo.lock`이 바뀌면 `harness/test/rust-licenses.test.mjs`가 잡는다.
 - **설치 처리 대조:** `install`·`originRepo` 4,000건을 더해 45,073건 같음(결과와 부른 명령줄).
