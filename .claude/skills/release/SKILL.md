@@ -12,6 +12,7 @@ metadata:
 ## 시작 전에 확인 (한 번에 묻는다)
 
 - 버전 번호. 정식(`X.Y.Z`)인지 미리보기(`X.Y.Z-beta.N`)인지.
+- Electron 판인지 Rust 판인지("Rust 판" 절).
 - 릴리스에는 `main` 병합이 들어간다는 것. 사용자의 말에 없으면 승인을 받는다.
 
 요청에 이미 있는 것은 묻지 않는다.
@@ -44,6 +45,15 @@ metadata:
    미리보기면 `--latest` 대신 `--prerelease`, 제목 끝에 ` (미리보기)`.
 8. **올린 뒤 확인:** `gh release view v<버전> --json tagName,isPrerelease,assets`로 자산 이름 세 개를 본다. `gh release download v<버전> --pattern latest.yml`을 빈 임시 폴더에 받아 6단계의 것과 같은지 본다.
 9. **보고:** 링크, 자산 3개, 돌린 시험, 확인하지 않은 것(설치판 자동 업데이트는 사용자의 설치본에서만 확인된다).
+
+## Rust 판
+
+Rust 판을 내기로 했을 때만 아래가 바뀐다. 나머지 순서는 같다.
+
+- **2단계:** `Cargo.lock`이 바뀌었으면 `node scripts/rust-licenses.mjs`를 돌려 커밋한다.
+- **4단계:** `npm run dist` 대신 저장소 루트에서 `node scripts/build-release.mjs`(cargo가 필요하다). 결과는 `rust/shell/dist/release`.
+- **5단계:** 더해서 `node rust/shell/test/run.mjs`와 `node rust/shell/test/upgrade.mjs <없는 폴더>`. 둘 다 창이 뜬다.
+- **6단계:** `--dist rust/shell/dist/release`를 붙인다.
 
 ## 멈추는 조건
 

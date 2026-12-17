@@ -8,7 +8,9 @@ use tao::event_loop::EventLoopWindowTarget;
 use terrarium_harness::app::flow::FlowTracker;
 use terrarium_harness::app::services as svc;
 use terrarium_harness::app::{status, ui};
-use terrarium_harness::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
+#[cfg(feature = "testhooks")]
+use terrarium_harness::jsx::get;
+use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
 use terrarium_harness::port::sys;

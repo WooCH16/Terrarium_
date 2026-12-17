@@ -25,6 +25,7 @@ if (!step('빌드(testhooks)', 'cargo', ['build', '--release', '--features', 'te
 const loader = readdirSync(join(release, 'build'), { recursive: true }).find((p) => p.includes('webview2-com-sys') && p.endsWith(join('out', 'x64', 'WebView2Loader.dll')));
 copyFileSync(join(release, 'build', loader), join(release, 'WebView2Loader.dll'));
 step('단위 시험', 'cargo', ['test', '--release', '--features', 'testhooks'], shell);
+step('업데이트 판정 시험', 'cargo', ['test', '--release', '--lib', 'updater'], resolve(shell, '..'));
 step('window.terrarium 계약', process.execPath, ['--test', join(here, 'bridge.test.mjs')]);
 node('스모크', 'smoke.mjs', exe);
 node('키 호환', 'keys-compat.mjs', exe);

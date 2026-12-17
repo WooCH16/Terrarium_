@@ -38,7 +38,7 @@
 ## 7단계에서 대조하지 않은 것
 - 앱 시험 72개는 Node 모듈(`app/lib`)만 돌린다. Rust 쪽 `app/`의 판단(터미널 입력, 링크, 미리보기, 한도 창, 관제탑 흐름, 실행 폴더 읽기)은 무작위 대조(`fuzz-app.mjs`)가 보지만, 실행 파일 호출·설치·규칙 갱신·Gemini·키 저장의 입력 검사는 함수 대조가 없다(스모크와 키 호환 시험이 일부만 지난다).
 - 폴더 고르기 창, 로그인 창, 설치의 동의 대화상자는 스모크에서 건너뛴다.
-- **설치 처리(`install`)는 함수 대조도 시험도 없다.** 저장소를 만들거나 워크플로 PR을 여는 경로다.
+- 설치 처리(`install`, `originRepo`)는 "릴리스 준비"에서 함수 대조를 더했다. 그 위의 동의 대화상자 흐름은 코드를 원본과 나란히 읽었을 뿐 돌려 보지 않았다.
 - **실제 입력:** 시험은 개발자 도구 규약으로 넣어 운영체제 초점을 거치지 않는다. 진짜 키보드(한글 조합 포함), 제목 줄 끌기, 위 가장자리 크기 조절, 최대화·창 붙이기는 사람이 배포 폴더의 앱으로 확인해야 한다.
 
 ## 7단계 화면 비교 규칙 (재기 전에 정함, 2026-12-17)
@@ -68,9 +68,19 @@
 따라서 Node 모듈은 아직 지울 수 없다(함수 시험을 대신할 Rust 시험이 없다).
 
 ## 앱 업데이트 경로
-설치된 0.3.15는 `electron-updater`와 `latest.yml`로 업데이트한다. 껍데기를 바꾸면 넘어가는 릴리스가 필요하다. 이번 목표에서는 방법을 적고 배포하지 않는다.
-- **넘어가는 릴리스(설계, 시험 안 함):** `electron-updater`는 `latest.yml`이 가리키는 설치 파일을 받아 SHA-512를 맞춰 보고 실행할 뿐이다. 다음 버전의 NSIS 설치 파일이 같은 설치 위치에 Rust 앱(`scripts/build-shell.mjs`가 모으는 폴더)을 깔고 Electron 파일을 지우면 옮겨 간다. `%APPDATA%\Terrarium`의 설정·실행 폴더·키는 Rust 앱이 같은 곳에서 읽는다(키 호환은 시험함).
-- **미완료:** 그 설치 파일 만들기, Rust 앱의 업데이트 확인(지금 `update:status`는 늘 `idle`), 서명, Rust 의존성의 라이선스 고지(`THIRD_PARTY_NOTICES.md`). 이것들이 끝나기 전에는 Rust 앱을 릴리스하지 않는다.
+설치된 0.3.15(Electron)는 `electron-updater`와 `latest.yml`로 업데이트한다. 다음 버전을 Rust 판으로 올리면 그 업데이트로 옮겨 간다.
+- **설치 파일:** `node scripts/build-release.mjs`가 같은 `electron-builder`의 `--prepackaged`로 Rust 배포 폴더를 NSIS 설치 파일로 만든다. appId, 제거 정보, 설치 위치, 바로 가기, `latest.yml`·blockmap이 Electron 판과 같다. 설치 훅(`rust/shell/installer.nsh`)은 둘뿐이다: WebView2 런타임이 없으면 옛 판을 지우기 전에 멈추고, 실행 중인 것은 앱 본체만 끝낸다(문제 기록 53).
+- **업데이트 확인:** `app/lib/updater.mjs`의 상태 전이와 electron-updater의 태그 고르기를 옮겼다(`rust/src/app/updater.rs`, `rust/shell/src/update.rs`). 설치판에서만 켠다. 받은 파일은 `latest.yml`의 크기·SHA-512가 맞아야 실행한다. 서명이 없는 것은 Electron 판과 같다.
+- **데이터:** `%APPDATA%\Terrarium`의 설정·실행 폴더·키를 그대로 읽는다. 화면이 브라우저 저장소에 둔 **열어 둔 실행 폴더 탭 목록(`terrarium.tabs`)은 옮기지 않는다**(한 번 비워진다. 지금 고른 실행 폴더는 남는다).
+
+## 릴리스 준비 (2026-12-18)
+커밋 제목의 "8단계"는 이 절이다(위 표의 8은 실제 하달 확인이고 아직이다).
+- **설치·업데이트 연습(`rust/shell/test/upgrade.mjs`, 13항목 통과):** Electron 판 설치 → 0.3.15 업데이터가 넘기는 인자로 Rust 판 → 앱 안 [업데이트]로 다음 Rust 판 → 도는 앱 위에 다시 설치. 설치 폴더에서 도는 작업은 살아남는다. 다른 appId(`TerrariumRehearsal`)를 써서 설치해 둔 앱은 그대로였다. 업데이트 배포처는 이 PC의 임시 서버였다.
+- **실제 배포처:** 릴리스 태그·`latest.yml` 읽기와 0.3.15 설치 파일 내려받기·SHA-512 대조가 됐다(`cargo test --features testhooks live_release -- --ignored`).
+- **WebView2가 없을 때:** 감지 키를 없는 값으로 바꾼 설치 파일이 안내를 띄우고 종료 코드 2로 끝나며 아무것도 깔지 않았다.
+- **고지:** `rust/THIRD_PARTY_LICENSES.txt`(`node scripts/rust-licenses.mjs`). `Cargo.lock`이 바뀌면 `harness/test/rust-licenses.test.mjs`가 잡는다.
+- **설치 처리 대조:** `install`·`originRepo` 4,000건을 더해 45,073건 같음(결과와 부른 명령줄).
+- **확인하지 않은 것:** 실제 데이터가 있는 0.3.15에서 올라가는 것(연습은 빈 Electron 판), Windows 10, 코드 서명(전과 같이 없음), CI는 Rust를 빌드하지 않음, 한글 입력·창 끌기·크기 조절, 실제 하달. 자동 업데이트에는 되돌리기가 없으므로 첫 Rust 판을 미리보기로 낼지는 소유자가 정한다.
 
 ## 원본과 일부러 다르게 한 것
 
@@ -79,7 +89,8 @@
 - 확인 대화상자는 Windows의 작업 대화상자다(단추 글·기본값·취소는 같다).
 - 코디네이터의 statusline 명령은 `node statusline.mjs` 대신 앱 실행 파일의 `--statusline`이다. 입력이 `null`이면 원본은 오류로 끝나고 Rust는 기본 줄을 낸다.
 - 터미널 링크 검사는 `xn--` 주소를 원본보다 엄하게 거른다(원본이 거르는 것을 여는 일은 없다, 대조함).
-- 업데이트 알림은 옮기지 않았다(위 "앱 업데이트 경로").
+- 업데이트 뒤에도 하달된 작업을 살리려고, 설치 파일은 설치 폴더 아래의 모든 프로세스가 아니라 앱 본체만 끝낸다.
+- 화면은 WebView2 런타임이 있어야 뜬다(Windows 11에는 들어 있다). Electron 판은 브라우저를 함께 깔았다.
 - 하나만 뜨기는 Rust 앱끼리만 본다. Electron 앱과는 서로를 보지 못해 둘이 같은 `%APPDATA%\Terrarium`에서 함께 뜰 수 있다.
 - 시험용 통로(`test:*`, 원격 디버깅 포트, `TERRARIUM_*`)는 `--features testhooks`로 빌드한 것에만 있다. 배포 빌드(`scripts/build-shell.mjs`)에는 컴파일되지 않는다.
 - `agy-mcp`는 `1e400`처럼 너무 큰 수가 든 요청 줄에는 답하지 않는다(원본은 무한대로 읽는다).
