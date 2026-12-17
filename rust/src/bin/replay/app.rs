@@ -80,6 +80,30 @@ pub fn call(f: &str, a: &[Option<Value>]) -> Result<Value, String> {
             Value::Array(ui::build_limits(&ui::Limits { status: &status, gh: &gh, keys: &keys, agy: &agy, now: number(get(&whole, "now")) }, &|s| utc(s)))
         }
         "app:checkInstall" => json!(svc::check_install_input(&whole)),
+        // 바깥 명령은 표(arg 1)의 답을 쓰고, 부른 명령줄까지 원본과 맞댄다
+        "app:install" | "app:originRepo" => {
+            let calls = std::cell::RefCell::new(Vec::new());
+            let exec = |c: svc::Call| {
+                calls.borrow_mut().push(std::iter::once(c.bin.to_string()).chain(c.args.iter().cloned()).collect::<Vec<_>>());
+                let out = arg(1).and_then(|t| get(t, c.bin)).cloned().unwrap_or(Value::Null);
+                svc::Out {
+                    status: get(&out, "status").and_then(Value::as_i64),
+                    stdout: text(get(&out, "stdout")),
+                    stderr: text(get(&out, "stderr")),
+                    error: get(&out, "error").and_then(Value::as_str).map(str::to_string),
+                    timed_out: get(&out, "timedOut") == Some(&Value::Bool(true)),
+                }
+            };
+            let result = if f == "app:originRepo" {
+                json!(svc::origin_repo(arg(0).and_then(Value::as_str), &exec))
+            } else {
+                let (harness, runs) = (text(get(&whole, "harnessDir")), text(get(&whole, "runsDir")));
+                let on = |k: &str| get(&whole, k) == Some(&Value::Bool(true));
+                let install = svc::Install { harness_dir: &harness, runs_dir: &runs, input: &whole, create_repo: on("createRepo"), target_repo: get(&whole, "targetRepo").and_then(Value::as_str), add_workflows: on("addWorkflows") };
+                svc::install(&install, &exec)
+            };
+            json!({ "result": result, "calls": calls.into_inner() })
+        }
         "app:githubRepo" => json!(svc::github_repo_from_url(&text(arg(0)))),
         "app:workerLimitText" => json!(svc::worker_limit_text(&whole)),
         "app:appDetail" => json!(ui::app_detail(arg(0))),

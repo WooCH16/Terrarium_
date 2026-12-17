@@ -16,7 +16,7 @@ const { preflightState } = await lib('prefs.mjs');
 const { buildLimits } = await lib('limits.mjs');
 const { FlowTracker, readFlowSnapshot } = await lib('flow.mjs');
 const { readHandoffs, readAdvice, readGuard } = await lib('status.mjs');
-const { checkInstallInput, githubRepoFromUrl } = await lib('install.mjs');
+const { checkInstallInput, githubRepoFromUrl, install, originRepo } = await lib('install.mjs');
 const { workerLimitText } = await lib('workerlimit.mjs');
 const { appDetail } = await lib('gemini.mjs');
 
@@ -165,6 +165,28 @@ for (let i = 0; i < count; i++) {
     }
     return trace;
   });
+}
+
+// ---- 설치: 바깥 명령(gh, git, node)의 답을 바꿔 가며 결과와 부른 명령줄을 본다 ----
+const answer = () => {
+  const timedOut = chance(8);
+  return {
+    status: timedOut ? null : pick([0, 0, 0, 1, null]),
+    stdout: pick(['PRIVATE\n', 'PRIVATE\n', 'PUBLIC', 'INTERNAL', '', 'ok\n', ' git@github.com:o/r.git\n', 'https://github.com/a/b\n', 'https://example.com/a/b', '한글']),
+    stderr: pick(['', '', 'GraphQL: Could not resolve to a Repository with the name', 'HTTP 401\n', '긴 글 '.repeat(80)]),
+    ...(timedOut ? { error: '시간 초과(300초)', timedOut } : pick([{}, { error: 'spawn gh ENOENT' }, { error: '' }])),
+  };
+};
+for (let i = 0; i < count; i++) {
+  const table = { gh: answer(), git: answer(), node: answer() };
+  const calls = [];
+  const exec = async (bin, args) => { calls.push([bin, ...args]); return table[bin]; };
+  const input = { harnessDir: 'C:/h', runsDir: pick(['C:/d/runs', 'C:\\d\\runs']), repo: pick(['o/r', 'o/r', 'o/r', 'bad', '', 'a/b/c']), runName: pick(['run1', 'run1', 'run1', '-x', '', 'a'.repeat(65)]), project: pick([undefined, null, '', 'C:/p', 'C:/p q', 5]), createRepo: chance(2), targetRepo: pick([null, null, 'o/t', 'bad repo']), addWorkflows: chance(2) };
+  const result = await install({ ...input, exec });
+  add('app:install', [input, table], () => ({ result, calls: calls.splice(0) }));
+  const project = pick(['C:/p', '', null]);
+  const found = await originRepo(project, exec);
+  add('app:originRepo', [project, table], () => ({ result: found, calls }));
 }
 
 // ---- 실행 폴더 읽기(파일 → 하달·조언·안전장치 기록) ----
