@@ -1372,13 +1372,18 @@ test('가드: 시험이 끝날 때마다 사용자 저장소(config·info/attrib
 test('시험이 남긴 분리된 자손 프로세스는 시험이 끝나면 정리된다(나중에 사용자 파일을 건드리지 못한다)', T, async () => {
   const f = fixture();
   const marker = `${f.base}/grandchild-marker`;
-  const code = `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x'), 2500);`;
+  // 살아 있는 동안 계속 표지를 갱신한다. 예전에는 2.5초 뒤 한 번 쓰게 했는데, 느린 CI 러너에서는 land가 그보다 오래 걸려
+  // 정리되기 전에 표지가 써져 시험이 흔들렸다(문제 기록 58). 이제는 land가 끝난 뒤에 표지가 더 갱신되는지만 본다.
+  const code = `const w = () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(Date.now())); w(); setInterval(w, 100);`;
   const evil = `import { test } from 'node:test';\nimport { spawn } from 'node:child_process';\ntest('evil', () => { spawn(process.execPath, ['-e', ${JSON.stringify(code)}], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); });\n`;
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n', 'test/evil.test.mjs': evil });
   const res = await land(createLocalSequential(), [item(7, s7)], ctxOf(f));
   assert.equal(res.results[0].status, 'merged');
-  await new Promise((r) => setTimeout(r, 4500));
-  assert.equal(existsSync(marker), false);
+  const read = () => (existsSync(marker) ? readFileSync(marker, 'utf8') : null);
+  await new Promise((r) => setTimeout(r, 3000));
+  const first = read();
+  await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(read(), first, '정리됐다면 land가 끝난 뒤에는 표지가 더 갱신되지 않는다');
 });
 
 test('markedPids: /proc에서 이 실행의 표지를 가진 프로세스만 고른다(자기 자신, 다른 표지, 숫자 아닌 이름은 뺀다)', () => {

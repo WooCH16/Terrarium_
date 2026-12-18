@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # WooCH16/**: 작업 브랜치에 푸시한 커밋도 병합 전에 같은 검사를 받는다(PR 없이 확인). 결정 8-76.
+    branches: [main, 'WooCH16/**']
 
 permissions:
   contents: read
@@ -54,3 +55,58 @@ jobs:
       - name: Harness slow tests
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         run: node scripts/test.mjs --slow
+
+  rust:
+    # Rust 이식의 빌드와 Node 판과의 대조(결정 8-76). 하네스는 Windows 우선이고 배포 빌드가 GNU 타깃이라 windows 러너에서 같은 타깃으로 돈다.
+    # 대조 전체(한 줄로 돌리면 약 19~25분)를 core·commands·entries로 나눠 병렬로 돌려 한 작업이 12분 안팎이다(문제 기록 58).
+    # 화면이 필요한 rust/shell/test/run.mjs는 흔들려서 넣지 않는다.
+    name: rust (${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, commands, entries, shell]
+    env:
+      # 로컬 빌드와 같은 버전·타깃. 기본 호스트가 GNU라 산출물이 rust/target/release에 생겨 대조 스크립트 경로가 같다.
+      RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Use long temp path
+        # 러너의 기본 TEMP는 8.3 짧은 이름(RUNNER~1)이라 경로 대조 시험이 어긋난다(문제 기록 58).
+        run: |
+          "TEMP=$env:RUNNER_TEMP" | Add-Content -Path $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" | Add-Content -Path $env:GITHUB_ENV
+      - name: Install toolchain
+        run: rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal --no-self-update
+      - name: Tool versions
+        run: |
+          rustc -vV
+          gcc --version | Select-Object -First 1
+          node --version
+          git --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+            rust\target
+            rust\shell\target
+          key: rust-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock', 'rust/shell/Cargo.lock') }}
+          restore-keys: rust-${{ matrix.part }}-
+      - name: Parity (${{ matrix.part }})
+        if: matrix.part != 'shell'
+        run: node scripts/parity/run-all.mjs --group ${{ matrix.part }}
+      - name: Shell build and unit tests
+        if: matrix.part == 'shell'
+        run: |
+          cargo build --release --locked --manifest-path rust/shell/Cargo.toml
+          cargo test --locked --manifest-path rust/shell/Cargo.toml
+      - name: Third-party licenses are up to date
+        if: matrix.part == 'shell'
+        run: |
+          node scripts/rust-licenses.mjs
+          git diff --exit-code -- rust/THIRD_PARTY_LICENSES.txt

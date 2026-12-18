@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 바뀜 (개발)
+
+- CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).
+
 ## [0.4.0-beta.1] - 2026-12-18 (Windows, 미리보기)
  노트: [docs/releases/v0.4.0-beta.1.md](docs/releases/v0.4.0-beta.1.md).
 

@@ -36,7 +36,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 4. Windows에서만 시험했다
 
-- 프로세스 정리(`taskkill`), 합치기 시험 뒤의 PowerShell 정리, 일부 경로 처리는 Windows 우선으로 만들었다. 데스크톱 앱 설치 파일도 Windows용(NSIS)뿐이다. CI는 ubuntu에서 단위 시험만 돈다.
+- 프로세스 정리(`taskkill`), 합치기 시험 뒤의 PowerShell 정리, 일부 경로 처리는 Windows 우선으로 만들었다. 데스크톱 앱 설치 파일도 Windows용(NSIS)뿐이다. CI는 ubuntu에서 하네스 단위 시험을, windows에서 Rust 빌드와 Node 판 대조를 돈다(결정 8-76). 앱 화면 시험과 설치·업그레이드 연습은 CI에서 돌지 않는다.
 - macOS·Linux에서는 시험하지 않았다.
 
 ## 5. 모델 ID가 낡을 수 있다

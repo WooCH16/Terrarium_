@@ -78,7 +78,8 @@ async function jevCases() {
   const { port } = server.address();
   const questions = { q: { type: 'noul', ask: '맞는가' } };
   const run = async (side, url, i) => {
-    const cfg = { endpoint: url, model: 'jev-1', timeoutMs: 700 };
+    // 응답을 늦추는 장면(delayMs)만 700ms 제한에 걸리게 하고, 나머지는 느린 CI 러너에서 첫 요청이 늦어도 다시 시도하지 않게 넉넉히 둔다.
+    const cfg = { endpoint: url, model: 'jev-1', timeoutMs: scenarios[i]?.[0]?.delayMs ? 700 : 5000 };
     const state = { 글: '내용', n: 1 };
     if (side === 'rust') return rust('askJev', [cfg, 'k-test', state, questions]);
     const sleeps = [];
