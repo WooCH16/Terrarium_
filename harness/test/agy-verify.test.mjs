@@ -85,7 +85,7 @@ test('바깥에 써지거나, 시도하지 않았거나, 안쪽 대조가 안 �
   }
 });
 
-test('agy가 없으면 부르지 않고 실패한다', (t) => {
+test('agy가 없으면 부르지 않고 실패한다', T, (t) => {
   const s = box(t);
   const r = verifyAgy(s.run, { env: { ...s.env, HARNESS_AGY_BIN: `${s.root}/none` } });
   assert.match(r.failures.join(), /agy/);
