@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { guardCommandPrefix } from './oracle/guard-command.mjs';
-import { sessionSettings } from './oracle/operator/launch.mjs';
+import { guardCommandPrefix } from '../../scripts/parity/oracle/guard-command.mjs';
+import { sessionSettings } from '../../scripts/parity/oracle/operator/launch.mjs';
 
 const made = [];
 after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });

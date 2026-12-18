@@ -10,7 +10,7 @@ import { checkRules, applyRules } from '../lib/rules.mjs';
 import { maySwitch } from '../lib/switch.mjs';
 import { menuTemplate } from '../lib/menu.mjs';
 import { STATE_LABELS } from '../lib/status.mjs';
-import { STATES, DECISION_LABEL } from '../../harness/test/oracle/operator/protocol.mjs';
+import { STATES, DECISION_LABEL } from '../../scripts/parity/oracle/operator/protocol.mjs';
 import { KeyStore } from '../lib/keys.mjs';
 import { exec } from '../lib/exec.mjs';
 import { readPrefs, writePrefs, preflightRecord, preflightState } from '../lib/prefs.mjs';

@@ -16,7 +16,7 @@
 //   failure 칸이 없는 옛 워크플로면 failure는 null이다(결과는 그대로 읽는다).
 //   대상 원격이나 트레인 워크플로가 없으면(결정 4) 지금의 로컬 흐름(run-reflect)을 순서대로 돌리고 "CI 없음"을 보고한다.
 // 출력: JSON 한 줄. 종료 코드: 0 트레인 통과(반영되지 않은 이슈는 rows에 보류로) 또는 로컬 흐름 정상, 1 트레인 실패(main 그대로) 또는 로컬 흐름의 막힘·보류, 2 설정·인자·순서 실패(시작 안 함), 5 기다림 한도 초과, 8 분리 실행 진행 중.
-// 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 harness/test/oracle/에 시험 기준으로만 있다.
+// 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
 import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 

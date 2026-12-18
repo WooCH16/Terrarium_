@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseQuestions, QUESTION_NAMES, REVIEWER_DOC, reportQuestions, proposalQuestions } from './oracle/operator/jev-review.mjs';
+import { parseQuestions, QUESTION_NAMES, REVIEWER_DOC, reportQuestions, proposalQuestions } from '../../scripts/parity/oracle/operator/jev-review.mjs';
 
 const doc = readFileSync(REVIEWER_DOC, 'utf8');
 

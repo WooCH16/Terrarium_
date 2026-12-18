@@ -106,7 +106,7 @@ CI에 `rust` 작업을 더했다(`.github/workflows/ci.yml`). 전에는 CI가 Ru
 ## Node 구현 정리 (2026-12-18, 결정 8-77)
 소유자가 "CI에 Rust 빌드를 넣고, 통과하면 Node 구현을 제거한다"를 맡겼다. 파일별 분류·이유·다시 여는 조건은 [node-removal-inventory.md](checks/node-removal-inventory.md)다.
 - **실행 경로는 전부 닫았다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일만 부른다. 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않는다: 명령은 종료 코드 127, 안전장치 훅(`guard.mjs`)은 거부(2). `guard.mjs`·`setup.mjs`의 Node 본체와 다른 진입 파일의 Node 실행 본문·폴백을 지웠다.
-- **Node 모듈은 제품 폴더 밖으로 옮겼다(결정 8-78).** 판정·프로토콜·설정·흐름·명령 본문 모듈 40개는 `harness/test/oracle/`(시험 전용, 설치 파일에 안 들어감)에 있고 어떤 진입 파일도 실행하지 않는다. 지우지 못한 이유: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node다. Electron 앱이 설치 폴더에서 직접 쓰는 5개 파일(`model-exec`·`worker-slots`·`agy-check`·`worker-env`·`kill-tree`)만 제품 폴더에 남는다. 지우려면 명령 시험을 실행 파일 기반으로 다시 써야 한다.
+- **Node 모듈은 `harness/` 밖 `scripts/parity/oracle/`로 옮겼다(삭제 아님, 결정 8-78).** 판정·프로토콜·설정·흐름·명령 본문 모듈 40개는 어떤 진입 파일도 실행하지 않고 설치 파일에도 들어가지 않는다. 지우지 못한 이유: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 삭제 후보 6개는 대응하는 Rust 단위 시험이 없다. Electron 앱이 설치 폴더에서 직접 쓰는 5개 파일(`model-exec`·`worker-slots`·`agy-check`·`worker-env`·`kill-tree`)은 `harness/operator/`에 Node 구현 그대로 남는다. `harness/e2e/`·`harness/stubs/*.mjs`는 설치 파일에서 뺐다. 지우려면 명령 시험을 실행 파일 기반으로 다시 써야 한다.
 - **골든:** 판정 변형 16,565건 전부와 함수 무작위 표본 5,320건을 `rust/tests/golden`에 얼려 `cargo test`가 Node 없이 재생한다(`node scripts/parity/freeze-golden.mjs`). 입력이 임시 파일에 기대는 무작위 대조(설정·흐름·파일·프로세스·사전 점검)는 얼리지 못해 Node 기준으로 계속 돈다.
 - **퇴역한 대조 여섯:** 진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인. Node 쪽 진입 파일이 닫혀 비교 대상이 없다. 마지막 통과: `f9fe986`(실행 50302248969), `8ce7303`(실행 50310711437). 대신 윈도우 `harness-fast`·`harness-slow`가 실행 파일을 쓴 시험 전체를 돌린다.
 - **시험:** 진입 파일을 띄우는 시험 95개는 ubuntu에서 건너뛰고(`skipNoNative`) 윈도우 갈래에서 돈다(전체 개수는 그대로).

@@ -10,7 +10,7 @@ export const TARGETS = {
 export async function load(url, context, nextLoad) {
   const r = await nextLoad(url, context);
   const path = url.replace(/\\/g, '/');
-  const mod = Object.keys(TARGETS).find((m) => (path.endsWith(`/harness/test/oracle/${m}`) || path.endsWith(`/harness/${m}`)));
+  const mod = Object.keys(TARGETS).find((m) => (path.endsWith(`/scripts/parity/oracle/${m}`) || path.endsWith(`/harness/${m}`)));
   if (!mod) return r;
   let src = String(r.source);
   let wraps = '';

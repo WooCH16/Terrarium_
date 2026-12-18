@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { readGeminiCli, writeGeminiCli, geminiState, agyQuota, createVerifier, appDetail } from '../lib/gemini.mjs';
 import { exec } from '../lib/exec.mjs';
 import { agyRefusal, writeVerified } from '../../harness/operator/agy-check.mjs';
-import { loadOperatorConfig } from '../../harness/test/oracle/operator/config.mjs';
+import { loadOperatorConfig } from '../../scripts/parity/oracle/operator/config.mjs';
 
 const harnessDir = fileURLToPath(new URL('../../harness', import.meta.url)).replace(/\\/g, '/');
 const fake = fileURLToPath(new URL('./fake-agy.mjs', import.meta.url));

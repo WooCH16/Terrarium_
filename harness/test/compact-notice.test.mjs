@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { noticeText } from './oracle/compact-notice.mjs';
+import { noticeText } from '../../scripts/parity/oracle/compact-notice.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const script = fileURLToPath(new URL('../compact-notice.mjs', import.meta.url));

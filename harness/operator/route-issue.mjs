@@ -9,7 +9,7 @@
 //     유형: <작업|조사> (Jev 라우팅, 확률 <p>)
 //     난이도: <쉬움|어려움> (Jev 라우팅, 확률 <p>). 워커 러너가 난이도별 모델을 두면(claude: 쉬움 haiku, 어려움 sonnet) run-worker가 이 줄로 고른다
 // - 종료 코드: 0 결정함, 2 인자·설정·입력 오류(키 없음 포함), 6 Jev 호출 실패(실패를 답으로 읽지 않는다. 일시적 실패는 2회 다시 부른 뒤, 이슈 #25).
-// 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 harness/test/oracle/에 시험 기준으로만 있다.
+// 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
 import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 

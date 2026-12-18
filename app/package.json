@@ -54,7 +54,8 @@
         "filter": [
           "**/*",
           "!test/**",
-          "!e2e/scenarios/**",
+          "!e2e/**",
+          "!stubs/*.mjs",
           "!**/.env",
           "!**/.env.*",
           "!**/*.log",

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATES, ENSURED_LABELS, CANCEL_LABEL, formatLine, formatReport, exitCode } from './oracle/operator/report.mjs';
+import { STATES, ENSURED_LABELS, CANCEL_LABEL, formatLine, formatReport, exitCode } from '../../scripts/parity/oracle/operator/report.mjs';
 
 const URL = 'https://github.com/o/r/pull/7';
 

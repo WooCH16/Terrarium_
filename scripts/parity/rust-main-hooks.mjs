@@ -27,8 +27,8 @@ export function createLocalSequential() {
 export async function load(url, context, nextLoad) {
   const r = await nextLoad(url, context);
   const path = url.replace(/\\/g, '/');
-  if (TARGETS.includes('local-adapter') && path.endsWith('/harness/test/oracle/operator/merge-adapter.mjs')) return { ...r, source: localAdapter(String(r.source)) };
-  const name = TARGETS.find((t) => path.endsWith(`/harness/test/oracle/operator/${t}.mjs`));
+  if (TARGETS.includes('local-adapter') && path.endsWith('/scripts/parity/oracle/operator/merge-adapter.mjs')) return { ...r, source: localAdapter(String(r.source)) };
+  const name = TARGETS.find((t) => path.endsWith(`/scripts/parity/oracle/operator/${t}.mjs`));
   if (!name) return r;
   let src = String(r.source);
   // 진입점의 모양은 둘이다: export async function main( 과 export const main = (…) =>

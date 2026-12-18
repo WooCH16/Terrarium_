@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCoordinatorConfig } from './oracle/config.mjs';
+import { loadCoordinatorConfig } from '../../scripts/parity/oracle/config.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = readFileSync(join(harnessDir, 'coordinator', 'AGENT.md'), 'utf8');

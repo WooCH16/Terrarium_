@@ -4,8 +4,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { main as draftMain } from './oracle/operator/result-draft.mjs';
-import { reportProblems, issueCriteria } from './oracle/operator/jev-review.mjs';
+import { main as draftMain } from '../../scripts/parity/oracle/operator/result-draft.mjs';
+import { reportProblems, issueCriteria } from '../../scripts/parity/oracle/operator/jev-review.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];

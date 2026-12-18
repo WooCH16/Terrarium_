@@ -9,11 +9,11 @@ import {
   collectAllowed, excludeDependents, orderAllowed, parseDependsOn, enqueue, land, selectAdapter,
   createLocalSequential, createGithubQueue, runNodeTests, IntegrityError, StoppedError, acquireLock,
   normalizeRestComments, parsePaginated, makeFetchIssueData, isAnc, verifyChain, markedPids,
-} from './oracle/operator/merge-adapter.mjs';
-import { main as enqueueMain } from './oracle/operator/merge-adapter-enqueue.mjs';
-import { main as landMain } from './oracle/operator/merge-adapter-land.mjs';
-import { main as reflectMain } from './oracle/operator/run-reflect.mjs';
-import { ConfigError } from './oracle/operator/config.mjs';
+} from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { main as enqueueMain } from '../../scripts/parity/oracle/operator/merge-adapter-enqueue.mjs';
+import { main as landMain } from '../../scripts/parity/oracle/operator/merge-adapter-land.mjs';
+import { main as reflectMain } from '../../scripts/parity/oracle/operator/run-reflect.mjs';
+import { ConfigError } from '../../scripts/parity/oracle/operator/config.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
@@ -1163,7 +1163,7 @@ test('잠금: 낡은 잠금을 두고 동시에 달려드는 여러 프로세스
   const script = `${dir}/taker.mjs`;
   writeFileSync(script, `
 import { appendFileSync, existsSync } from 'node:fs';
-import { acquireLock } from ${JSON.stringify(pathToFileURL(`${realHarness}/test/oracle/operator/merge-adapter.mjs`).href)};
+import { acquireLock } from ${JSON.stringify(pathToFileURL(`${realHarness}/../scripts/parity/oracle/operator/merge-adapter.mjs`).href)};
 while (!existsSync(${JSON.stringify(`${dir}/go`)})) { /* 출발 신호를 기다린다 */ }
 try { const r = acquireLock(${JSON.stringify(file)}); appendFileSync(${JSON.stringify(`${dir}/won.log`)}, process.pid + '\\n'); const t = Date.now(); while (Date.now() - t < 2500) { /* 잠금을 쥔다 */ } r(); }
 catch (e) { appendFileSync(${JSON.stringify(`${dir}/lost.log`)}, String(e.message) + '\\n'); }

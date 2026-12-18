@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { main as runOperator } from './oracle/operator/run-operator.mjs';
-import { main as enqueueMain } from './oracle/operator/merge-adapter-enqueue.mjs';
-import { main as reflectMain } from './oracle/operator/run-reflect.mjs';
-import { collectAllowed, parseDependsOn } from './oracle/operator/merge-adapter.mjs';
-import { workerTypeOf } from './oracle/operator/run-reviewer.mjs';
+import { main as runOperator } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { main as enqueueMain } from '../../scripts/parity/oracle/operator/merge-adapter-enqueue.mjs';
+import { main as reflectMain } from '../../scripts/parity/oracle/operator/run-reflect.mjs';
+import { collectAllowed, parseDependsOn } from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { workerTypeOf } from '../../scripts/parity/oracle/operator/run-reviewer.mjs';
 
 // 소유자 결정 2-3(반영 없이 새 하달로 재작업), 2-1(한도 초과는 막힘으로 모아 보고), 2-4(결과 없음 재하달), 5-3(실제 워커 모델로 리뷰어 순환).
 // 실제 모델·gh는 부르지 않는다(세션과 gh는 주입한 가짜).

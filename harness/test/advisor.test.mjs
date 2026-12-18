@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { decide } from './oracle/policy.mjs';
-import { proposalProblems } from './oracle/operator/jev-review.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
+import { proposalProblems } from '../../scripts/parity/oracle/operator/jev-review.mjs';
 
 const text = readFileSync(fileURLToPath(new URL('../advisor/AGENT.md', import.meta.url)), 'utf8');
 const config = { harnessDir: 'C:/h', runDir: 'C:/run', issuesClone: 'C:/run/issues', targetProject: 'C:/run/memo', designatedRepo: 'o/r' };

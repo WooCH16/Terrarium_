@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { main, defaultAvailable } from './oracle/operator/run-worker.mjs';
-import { sessionSettings } from './oracle/operator/launch.mjs';
+import { main, defaultAvailable } from '../../scripts/parity/oracle/operator/run-worker.mjs';
+import { sessionSettings } from '../../scripts/parity/oracle/operator/launch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');

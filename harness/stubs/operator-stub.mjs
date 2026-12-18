@@ -19,7 +19,7 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { formatLine, exitCode, STATES } from '../test/oracle/operator/report.mjs';
+import { formatLine, exitCode, STATES } from '../../scripts/parity/oracle/operator/report.mjs';
 
 export const STUB_HOST = 'operator-stub.invalid';
 export const STUB_MARK = '[대역] 오퍼레이터 대역이 쓴 것이다. 실제 오퍼레이터 세션의 결과가 아니다.';

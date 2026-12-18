@@ -3,10 +3,10 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { main as draftMain, draftText } from './oracle/operator/result-draft.mjs';
-import { reviewedReports } from './oracle/operator/run-operator.mjs';
-import { reportProblems, issueCriteria } from './oracle/operator/jev-review.mjs';
-import { decide } from './oracle/policy.mjs';
+import { main as draftMain, draftText } from '../../scripts/parity/oracle/operator/result-draft.mjs';
+import { reviewedReports } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { reportProblems, issueCriteria } from '../../scripts/parity/oracle/operator/jev-review.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -57,10 +57,10 @@ test('R8-4: 오퍼레이터는 같은 하달의 통합 브랜치를 기준으로
 });
 
 test('fable 조언 2: 재작업 한도를 넘은 이슈는 거부목록(규칙 9번·시나리오 9), 합치기 시험 환경은 허용 목록', async () => {
-  const src = readFileSync(new URL('./oracle/operator/run-operator.mjs', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../scripts/parity/oracle/operator/run-operator.mjs', import.meta.url), 'utf8');
   assert.match(src, /reviewed > operatorConfig\.rejectLimit\) \{ await gh\.setState\(n, LABEL\.거부목록\)/);
-  const { workerEnv } = await import('./oracle/operator/run-worker.mjs');
-  const merge = readFileSync(new URL('./oracle/operator/merge-adapter.mjs', import.meta.url), 'utf8');
+  const { workerEnv } = await import('../../scripts/parity/oracle/operator/run-worker.mjs');
+  const merge = readFileSync(new URL('../../scripts/parity/oracle/operator/merge-adapter.mjs', import.meta.url), 'utf8');
   assert.match(merge, /const env = workerEnv\(base\);/);
   assert.equal(workerEnv({ TYPESAFE_API_KEY: 'x', PATH: 'p' }).TYPESAFE_API_KEY, undefined);
 });

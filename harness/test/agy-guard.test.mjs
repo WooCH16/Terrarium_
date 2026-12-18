@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { judge } from './oracle/worker/agy-guard.mjs';
-import { handle } from './oracle/worker/agy-mcp.mjs';
+import { judge } from '../../scripts/parity/oracle/worker/agy-guard.mjs';
+import { handle } from '../../scripts/parity/oracle/worker/agy-mcp.mjs';
 import { createAsker } from '../worker/pi-ask.js';
-import { buildAgyHome } from './oracle/operator/agy-home.mjs';
+import { buildAgyHome } from '../../scripts/parity/oracle/operator/agy-home.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 function box(t) {

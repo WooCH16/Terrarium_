@@ -39,7 +39,7 @@ import { resolve as resolvePath, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { loadOperatorConfig, ConfigError } from './config.mjs';
-import { WORKER_TYPES } from '../../../operator/model-exec.mjs';
+import { WORKER_TYPES } from '../../../../harness/operator/model-exec.mjs';
 import { askJevWithRetry, findJevKey, JevError, KEY_NAME } from './jev.mjs';
 import { issueCriteria, reportProblems, reportQuestions, proposalProblems, proposalQuestions, decide, probabilityTable, FIX_SELF } from './jev-review.mjs';
 import { normPath } from '../policy.mjs';

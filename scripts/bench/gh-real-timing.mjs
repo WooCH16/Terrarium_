@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const [repo, issuesArg, roundsArg = '3'] = process.argv.slice(2);
 if (!repo || !issuesArg) { process.stderr.write('쓰임: node scripts/bench/gh-real-timing.mjs <owner/repo> <이슈번호,…> [반복 횟수]\n'); process.exit(2); }
 const issues = issuesArg.split(',').map(Number);
-const { makeGhDeps, defaultExec } = await import(pathToFileURL(join(here, '..', '..', 'harness/test/oracle/operator/run-operator.mjs')).href);
+const { makeGhDeps, defaultExec } = await import(pathToFileURL(join(here, '..', '..', 'scripts/parity/oracle/operator/run-operator.mjs')).href);
 
 // 1) 이 하네스가 만들려는 라벨(이름·색·설명)을 가짜 exec로 모은다.
 const wanted = [];

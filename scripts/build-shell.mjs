@@ -40,7 +40,7 @@ const harness = join(repo, 'harness');
 const skipped = (path) => {
   const parts = relative(harness, path).split(sep);
   const name = parts.at(-1);
-  return parts[0] === 'test' || parts[0] === 'bin' || parts.includes('node_modules') || (parts[0] === 'e2e' && parts[1] === 'scenarios') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log');
+  return parts[0] === 'test' || parts[0] === 'bin' || parts[0] === 'e2e' || (parts[0] === 'stubs' && name.endsWith('.mjs')) || parts.includes('node_modules') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log');
 };
 cpSync(harness, join(out, 'resources', 'harness'), { recursive: true, filter: (from) => !skipped(from) });
 mkdirSync(join(out, 'resources', 'harness', 'bin'), { recursive: true });

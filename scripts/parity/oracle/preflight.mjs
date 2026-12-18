@@ -10,11 +10,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launcher } from '../../operator/model-exec.mjs';
+import { launcher } from '../../../harness/operator/model-exec.mjs';
 import { loadOperatorConfig } from './operator/config.mjs';
 import { findJevKey, KEY_NAME } from './operator/jev.mjs';
 import { readSecret } from './operator/env-file.mjs';
-import { agyRefusal, agyUsage } from '../../operator/agy-check.mjs';
+import { agyRefusal, agyUsage } from '../../../harness/operator/agy-check.mjs';
 import { harnessPath } from './real-harness.mjs';
 // 화면과 보고에 보이는 모델 이름. 설정·기록의 값(gemini)은 그대로 두고 보일 때만 바꾼다.
 const shown = (model) => (model === 'gemini' ? 'Antigravity' : model);

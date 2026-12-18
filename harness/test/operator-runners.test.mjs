@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { loadOperatorConfig, ConfigError } from './oracle/operator/config.mjs';
-import { resolveModel, runnerCommand, publicOkOf, ModelBlockedError } from './oracle/operator/runners.mjs';
+import { loadOperatorConfig, ConfigError } from '../../scripts/parity/oracle/operator/config.mjs';
+import { resolveModel, runnerCommand, publicOkOf, ModelBlockedError } from '../../scripts/parity/oracle/operator/runners.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const base = loadOperatorConfig(join(here, '..', 'operator', 'operator.config.json'));

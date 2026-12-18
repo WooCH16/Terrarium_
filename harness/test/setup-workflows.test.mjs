@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { workflowFiles } from './oracle/github-workflows.mjs';
+import { workflowFiles } from '../../scripts/parity/oracle/github-workflows.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');

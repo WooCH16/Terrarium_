@@ -57,7 +57,7 @@ process.exit(0);
 // ---- 한 번의 실행(자식 프로세스): run-worker의 main을 부르고 결과를 JSON으로 낸다 ----
 if (process.argv[2] === '--drive') {
   const job = JSON.parse(readFileSync(process.argv[3], 'utf8'));
-  const { main } = await import(pathToFileURL(join(repo, 'harness/test/oracle/operator/run-worker.mjs')).href);
+  const { main } = await import(pathToFileURL(join(repo, 'scripts/parity/oracle/operator/run-worker.mjs')).href);
   const out = [];
   const err = [];
   const code = await main(job.argv, { ...process.env, ...job.env }, {

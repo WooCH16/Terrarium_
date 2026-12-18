@@ -12,9 +12,9 @@ const pick = (...changed) => selectTests(changed, { root });
 const has = (r, ...names) => { for (const n of names) assert.ok(r.all || r.tests.includes(`${n}.test.mjs`), `${n}이 빠짐: ${r.reason} ${r.tests.join(',')}`); };
 
 test('모듈이 바뀌면 그 모듈을 불러 쓰는 시험(간접 포함)을 고른다', () => {
-  has(pick('harness/test/oracle/operator/run-worker.mjs'), 'skills', 'worker-doc', 'run-worker', 'operator-worker');
-  has(pick('harness/test/oracle/operator/decision.mjs'), 'owner-decision', 'operator-rework');
-  const r = pick('harness/test/oracle/operator/decision.mjs');
+  has(pick('scripts/parity/oracle/operator/run-worker.mjs'), 'skills', 'worker-doc', 'run-worker', 'operator-worker');
+  has(pick('scripts/parity/oracle/operator/decision.mjs'), 'owner-decision', 'operator-rework');
+  const r = pick('scripts/parity/oracle/operator/decision.mjs');
   assert.equal(r.all, false);
   assert.ok(!r.tests.includes('jev.test.mjs'), '닿지 않는 시험은 고르지 않는다');
 });
@@ -29,11 +29,11 @@ test('문서는 건너뛰지 않는다: 읽는 시험을 고른다', () => {
 });
 
 test('공용 파일, 설정, 시험 도우미, 스크립트, CI, 모르는 경로는 전체', () => {
-  for (const p of ['harness/test/oracle/operator/protocol.mjs', 'harness/test/oracle/operator/report.mjs', 'harness/test/oracle/policy.mjs', 'harness/operator/operator.config.json', 'harness/coordinator.config.json',
+  for (const p of ['scripts/parity/oracle/operator/protocol.mjs', 'scripts/parity/oracle/operator/report.mjs', 'scripts/parity/oracle/policy.mjs', 'harness/operator/operator.config.json', 'harness/coordinator.config.json',
     'harness/test/helpers/cli-trap.mjs', 'scripts/test.mjs', '.github/workflows/ci.yml', 'package.json', 'app/package.json', 'harness/fixtures/memo/cli.mjs', 'something/new.bin', 'harness/operator/removed-module.mjs']) {
     assert.equal(pick(p).all, true, p);
   }
-  assert.equal(pick('docs/operator.md', 'harness/test/oracle/operator/protocol.mjs').all, true, '하나라도 전체면 전체');
+  assert.equal(pick('docs/operator.md', 'scripts/parity/oracle/operator/protocol.mjs').all, true, '하나라도 전체면 전체');
 });
 
 test('시험 파일 하나는 그 파일만, 지운 시험 파일과 루트 문서는 시험이 없고, 앱은 앱 시험', () => {
@@ -74,7 +74,7 @@ test('역할 문서를 말하는 시험은 모두 문서 시험 목록에 있다
 });
 
 test('설명 속 이름만으로는 잇지 않고, jev-review는 리뷰어 시험에 닿는다', () => {
-  has(pick('harness/test/oracle/operator/jev-review.mjs'), 'run-reviewer', 'reviewer-doc');
-  has(pick('harness/test/oracle/operator/profiles.mjs'), 'operator-policy', 'policy');
-  assert.ok(!pick('harness/test/oracle/operator/decision.mjs').tests.includes('changed-tests.test.mjs'));
+  has(pick('scripts/parity/oracle/operator/jev-review.mjs'), 'run-reviewer', 'reviewer-doc');
+  has(pick('scripts/parity/oracle/operator/profiles.mjs'), 'operator-policy', 'policy');
+  assert.ok(!pick('scripts/parity/oracle/operator/decision.mjs').tests.includes('changed-tests.test.mjs'));
 });

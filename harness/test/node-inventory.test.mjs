@@ -1,58 +1,58 @@
-// docs/checks/node-removal-inventory.md의 파일 표가 저장소의 harness 아래 JavaScript 파일(제품 폴더 전체와 harness/test/oracle/, 시험·시험 자료 제외)과 정확히 같은지 본다(결정 8-77, 8-78).
-// 파일을 더하거나 지우면 그 표(분류와 이유)를 같이 고쳐야 통과한다. 진입 파일이 실행 파일 없이 Node로 도는 길을 몰래 되살리는 일과, 기준 구현이 제품 폴더로 되돌아오는 일을 막는 그물이기도 하다.
+// docs/checks/node-removal-inventory.md의 파일 표가 저장소의 JavaScript 파일과 정확히 같은지 본다(결정 8-77, 8-78).
+// 대상: harness/ 아래 전부(시험·시험 자료는 글롭 행)와 scripts/parity/oracle/ 전부. 모든 파일이 정확히 한 행에 들어가야 하고 모든 행이 한 파일 이상을 가리켜야 한다.
+// 파일을 더하거나 지우면 그 표(분류와 이유)를 같이 고쳐야 통과한다. 진입 파일이 실행 파일 없이 Node로 도는 길을 몰래 되살리는 일,
+// 기준 구현이 harness/로 되돌아오는 일, 설치 파일에 실리는 파일이 실리지 않는 파일을 불러 쓰는 일을 막는 그물이기도 하다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const doc = readFileSync(join(repo, 'docs', 'checks', 'node-removal-inventory.md'), 'utf8').replace(/\r\n/g, '\n');
-const CLASSES = new Set(['진입', '앱 사용', '기준', '연결', '시험 도구', 'Pi']);
-const ORACLE = 'harness/test/oracle/';
+const CLASSES = new Set(['진입', '앱 사용', '기준', '연결', '시험 도구', '시험', 'Pi']);
+const ORACLE = 'scripts/parity/oracle/';
+const isJs = (f) => /\.(mjs|js|cjs)$/.test(f);
 
 function tableRows() {
   const start = doc.indexOf('<!-- inventory:start -->');
   const end = doc.indexOf('<!-- inventory:end -->');
   assert.ok(start >= 0 && end > start, '표 표지(inventory:start/end)가 없다');
-  return doc.slice(start, end).split('\n').filter((l) => /^\| `harness\//.test(l)).map((l) => {
+  return doc.slice(start, end).split('\n').filter((l) => /^\| `(harness|scripts)\//.test(l)).map((l) => {
     const [, file, cls, why] = l.split('|').map((c) => c.trim());
     return { file: file.replace(/`/g, ''), cls, why };
   });
 }
+// 글롭: ** = 폴더 경계 없이, * = 폴더 경계 안에서
+const globRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`);
+const matches = (row, f) => (row.file.includes('*') ? globRe(row.file).test(f) : row.file === f);
+const tracked = () => execFileSync('git', ['ls-files', 'harness', ORACLE], { cwd: repo, encoding: 'utf8' }).split('\n').filter((f) => f && isJs(f));
 
-const tracked = () => execFileSync('git', ['ls-files', 'harness'], { cwd: repo, encoding: 'utf8' }).split('\n')
-  .filter((f) => /\.(mjs|js|cjs)$/.test(f) && (f.startsWith(ORACLE) || (!f.startsWith('harness/test/') && !f.startsWith('harness/fixtures/'))));
-
-test('인벤토리 표는 harness 아래 제품 폴더와 기준 구현 폴더의 JavaScript 파일과 정확히 같다', () => {
-  const have = tableRows().map((r) => r.file).sort();
-  const want = tracked().sort();
-  assert.deepEqual(have.filter((f) => !want.includes(f)), [], '표에는 있는데 저장소에 없는 파일');
-  assert.deepEqual(want.filter((f) => !have.includes(f)), [], '저장소에는 있는데 표에 없는 파일(docs/checks/node-removal-inventory.md에 분류와 이유를 적는다)');
-  assert.equal(new Set(have).size, have.length, '표에 같은 파일이 두 번 있다');
+test('인벤토리 표는 harness/ 아래와 scripts/parity/oracle/ 아래 JavaScript 파일과 정확히 같다(모든 파일이 정확히 한 행, 모든 행이 한 파일 이상)', () => {
+  const rows = tableRows();
+  const files = tracked();
+  const uncovered = files.filter((f) => !rows.some((r) => matches(r, f)));
+  assert.deepEqual(uncovered, [], '저장소에는 있는데 표에 없는 파일(docs/checks/node-removal-inventory.md에 분류와 이유를 적는다)');
+  const doubled = files.filter((f) => rows.filter((r) => matches(r, f)).length > 1);
+  assert.deepEqual(doubled, [], '표의 두 행 이상에 걸리는 파일');
+  const empty = rows.filter((r) => !files.some((f) => matches(r, f))).map((r) => r.file);
+  assert.deepEqual(empty, [], '표에는 있는데 저장소에 없는 파일(행)');
 });
 
-test('인벤토리 표의 분류는 정해진 여섯 가지이고 이유가 비어 있지 않다', () => {
+test('인벤토리 표의 분류는 정해진 일곱 가지이고 이유가 비어 있지 않다', () => {
   for (const r of tableRows()) {
     assert.ok(CLASSES.has(r.cls), `${r.file}: 알 수 없는 분류 "${r.cls}"`);
     assert.ok(r.why.length >= 10, `${r.file}: 이유가 없다`);
   }
 });
 
-test('Node 구현(기준)은 제품 폴더 밖 harness/test/oracle/에만 있고, 제품 폴더 파일은 기준이 아니다', () => {
+test('Node 구현(기준)은 harness/ 밖 scripts/parity/oracle/에만 있고, harness/ 파일은 기준이 아니다', () => {
   for (const r of tableRows()) {
-    if (r.cls === '기준') assert.ok(r.file.startsWith(ORACLE), `${r.file}: 기준 구현이 제품 폴더에 있다`);
-    else if (r.file.startsWith(ORACLE)) assert.ok(['시험 도구'].includes(r.cls), `${r.file}: 기준 폴더에 ${r.cls} 파일이 있다`);
+    if (r.cls === '기준') assert.ok(r.file.startsWith(ORACLE), `${r.file}: 기준 구현이 harness/에 있다`);
+    else if (r.file.startsWith(ORACLE)) assert.equal(r.cls, '시험 도구', `${r.file}: 기준 폴더에 ${r.cls} 파일이 있다`);
+    else assert.ok(r.file.startsWith('harness/'), `${r.file}: 위치가 harness/도 기준 폴더도 아니다`);
   }
-});
-
-test('설치 파일은 test/ 아래를 싣지 않는다(기준 구현이 설치 폴더에 들어가지 않는다)', () => {
-  const pkg = JSON.parse(readFileSync(join(repo, 'app', 'package.json'), 'utf8'));
-  const harness = pkg.build.extraResources.find((e) => e.to === 'harness');
-  assert.ok(harness.filter.includes('!test/**'), 'Electron 설치 파일이 test/를 거르지 않는다');
-  const shell = readFileSync(join(repo, 'scripts', 'build-shell.mjs'), 'utf8');
-  assert.match(shell, /parts\[0\] === 'test'/, 'Rust 설치 파일 빌드가 test/를 거르지 않는다');
 });
 
 test('진입 분류 파일에는 Node 실행 본문이 없다: 실행 파일만 부른다(runNative·runNativeGuard 말고 실행 로직이 없어야 한다)', () => {
@@ -64,10 +64,33 @@ test('진입 분류 파일에는 Node 실행 본문이 없다: 실행 파일만 
   }
 });
 
-test('제품 폴더의 파일(시험 도구 제외)은 harness/test/ 아래를 불러 쓰지 않는다', () => {
-  for (const r of tableRows().filter((x) => !x.file.startsWith('harness/test/') && x.cls !== '시험 도구')) {
-    const src = readFileSync(join(repo, r.file), 'utf8');
-    assert.doesNotMatch(src, /from\s+['"][^'"]*\/test\//, `${r.file}: 제품 파일이 시험 폴더를 불러 쓴다`);
-    assert.doesNotMatch(src, /import\(\s*['"`][^'"`]*\/test\/oracle/, `${r.file}: 제품 파일이 기준 구현을 불러 쓴다`);
+// ---- 설치 파일 ----
+// 두 설치 파일(Electron: app/package.json의 extraResources, Rust: scripts/build-shell.mjs의 skipped)이 거르는 것과 같은 규칙.
+const shipped = (f) => {
+  const parts = f.slice('harness/'.length).split('/');
+  const name = parts.at(-1);
+  return !(parts[0] === 'test' || parts[0] === 'bin' || parts[0] === 'e2e' || (parts[0] === 'stubs' && name.endsWith('.mjs')) || parts.includes('node_modules') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log'));
+};
+
+test('두 설치 파일의 거르기 규칙이 시험의 규칙(test/·bin/·e2e/·stubs/*.mjs 제외)과 같다', () => {
+  const pkg = JSON.parse(readFileSync(join(repo, 'app', 'package.json'), 'utf8'));
+  const filter = pkg.build.extraResources.find((e) => e.to === 'harness').filter;
+  for (const g of ['!test/**', '!e2e/**', '!stubs/*.mjs']) assert.ok(filter.includes(g), `Electron 설치 파일이 ${g}를 거르지 않는다`);
+  const shell = readFileSync(join(repo, 'scripts', 'build-shell.mjs'), 'utf8');
+  for (const s of ["parts[0] === 'test'", "parts[0] === 'bin'", "parts[0] === 'e2e'", "parts[0] === 'stubs' && name.endsWith('.mjs')"]) assert.ok(shell.includes(s), `Rust 설치 파일 빌드가 (${s})를 거르지 않는다`);
+});
+
+test('설치 파일에 실리는 JavaScript의 상대 가져오기는 모두 설치 파일에 실리는 파일을 가리킨다(기준 구현·시험 도구가 설치 폴더에서 없는 파일을 찾는 일이 없다)', () => {
+  const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(['"])(\.{1,2}\/[^'"\n]*)\1/g;
+  const bad = [];
+  for (const f of tracked().filter((x) => x.startsWith('harness/') && shipped(x))) {
+    const src = readFileSync(join(repo, f), 'utf8');
+    for (const m of src.matchAll(SPEC)) {
+      const t = normalize(join(dirname(f), m[2])).replace(/\\/g, '/');
+      if (!t.startsWith('harness/')) { bad.push(`${f} -> ${t} (harness/ 밖)`); continue; }
+      if (!existsSync(join(repo, t))) continue; // 동적으로 만든 경로 등은 여기서 판단하지 않는다
+      if (!shipped(t)) bad.push(`${f} -> ${t} (설치 파일에 실리지 않는다)`);
+    }
   }
+  assert.deepEqual(bad, []);
 });

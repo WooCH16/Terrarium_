@@ -12,7 +12,7 @@ const bin = process.argv[2];
 if (!bin || !process.argv.includes('--yes-spend-model-call')) { process.stderr.write('쓰임: node scripts/bench/worker-call-count.mjs <Rust guard 실행 파일> --yes-spend-model-call (모델 호출 1회)\n'); process.exit(2); }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 process.env.HARNESS_GUARD_BIN = bin;
-const { sessionSettings } = await import(pathToFileURL(join(root, 'harness/test/oracle/operator/launch.mjs')).href);
+const { sessionSettings } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/operator/launch.mjs')).href);
 const { launcher } = await import(pathToFileURL(join(root, 'harness/operator/model-exec.mjs')).href);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

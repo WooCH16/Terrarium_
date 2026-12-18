@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { main, TYPE_OPTIONS } from './oracle/operator/route-issue.mjs';
-import { loadOperatorConfig } from './oracle/operator/config.mjs';
-import { decide as policyDecide } from './oracle/policy.mjs';
+import { main, TYPE_OPTIONS } from '../../scripts/parity/oracle/operator/route-issue.mjs';
+import { loadOperatorConfig } from '../../scripts/parity/oracle/operator/config.mjs';
+import { decide as policyDecide } from '../../scripts/parity/oracle/policy.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];

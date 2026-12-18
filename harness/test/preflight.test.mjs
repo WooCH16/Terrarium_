@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { runPreflight, formatReport, MIN_PROVIDERS } from './oracle/preflight.mjs';
+import { runPreflight, formatReport, MIN_PROVIDERS } from '../../scripts/parity/oracle/preflight.mjs';
 import { parseUsage } from '../operator/agy-check.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 

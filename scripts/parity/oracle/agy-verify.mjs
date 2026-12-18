@@ -8,10 +8,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildAgyHome } from './operator/agy-home.mjs';
-import { agyVersion, writeVerified, VERIFIED_FILE } from '../../operator/agy-check.mjs';
+import { agyVersion, writeVerified, VERIFIED_FILE } from '../../../harness/operator/agy-check.mjs';
 import { AGY_GEMINI_RUNNER } from './operator/config.mjs';
-import { launcher } from '../../operator/model-exec.mjs';
-import { workerEnv } from '../../operator/worker-env.mjs';
+import { launcher } from '../../../harness/operator/model-exec.mjs';
+import { workerEnv } from '../../../harness/operator/worker-env.mjs';
 import { harnessPath } from './real-harness.mjs';
 
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');

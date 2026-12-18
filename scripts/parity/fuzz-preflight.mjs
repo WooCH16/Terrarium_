@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { runPreflight, formatReport } = await import(pathToFileURL(join(root, 'harness/test/oracle/preflight.mjs')).href);
+const { runPreflight, formatReport } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/preflight.mjs')).href);
 const baseCfg = JSON.parse(readFileSync(join(root, 'harness/operator/operator.config.json'), 'utf8'));
 const out = process.argv[2];
 const count = Number(process.argv[3] ?? 3000);

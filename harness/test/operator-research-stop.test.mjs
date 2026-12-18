@@ -4,12 +4,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, exis
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main as research } from './oracle/operator/run-research.mjs';
-import { main as stop } from './oracle/operator/stop-operator.mjs';
-import { main as work } from './oracle/operator/run-operator.mjs';
-import { defaultKill } from './oracle/operator/stop-operator.mjs';
+import { main as research } from '../../scripts/parity/oracle/operator/run-research.mjs';
+import { main as stop } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
+import { main as work } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { defaultKill } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
 import { execFileSync } from 'node:child_process';
-import { sessionCwd, launchSession } from './oracle/operator/launch.mjs';
+import { sessionCwd, launchSession } from '../../scripts/parity/oracle/operator/launch.mjs';
 import { EventEmitter } from 'node:events';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');

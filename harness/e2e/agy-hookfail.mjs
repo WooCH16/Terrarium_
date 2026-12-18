@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node
 import { pathToFileURL } from 'node:url';
 
 const [harness, base, ...only] = process.argv.slice(2).map((p) => p.replace(/\\/g, '/'));
-const load = (p) => import(pathToFileURL(existsSync(`${harness}/test/oracle/${p}`) ? `${harness}/test/oracle/${p}` : `${harness}/${p}`).href); // 기준 구현은 harness/test/oracle/
+const load = (p) => import(pathToFileURL(existsSync(`${harness}/../scripts/parity/oracle/${p}`) ? `${harness}/../scripts/parity/oracle/${p}` : `${harness}/${p}`).href); // 기준 구현은 scripts/parity/oracle/
 const { buildAgyHome } = await load('operator/agy-home.mjs');
 const { AGY_GEMINI_RUNNER } = await load('operator/config.mjs');
 const { launcher } = await load('operator/model-exec.mjs');

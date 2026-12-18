@@ -6,7 +6,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, relative, dirname, basename, join, isAbsolute, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { classifyCommand, addedDependencies, createAsker, allowed, permissionQuestion, refusal, commandFound, dependencyFound } from '../../../worker/pi-ask.js';
+import { classifyCommand, addedDependencies, createAsker, allowed, permissionQuestion, refusal, commandFound, dependencyFound } from '../../../../harness/worker/pi-ask.js';
 import { AGY_DIRS } from '../operator/agy-home.mjs';
 
 // 편집 도구로 고치면 안 되는 폴더(.harness는 결과 파일을 쓰는 곳이라 둔다).

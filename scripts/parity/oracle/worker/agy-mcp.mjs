@@ -2,7 +2,7 @@
 // 설정에는 timeoutSeconds: -1을 둔다(기본 3분이면 답을 기다리지 못한다, T8 2차).
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { createAsker, toolText, ASK_DESCRIPTION, ASK_PARAMETERS } from '../../../worker/pi-ask.js';
+import { createAsker, toolText, ASK_DESCRIPTION, ASK_PARAMETERS } from '../../../../harness/worker/pi-ask.js';
 
 // JSON-RPC 메시지 하나의 응답. 알림(id 없음)은 null.
 export async function handle(message, asker) {
