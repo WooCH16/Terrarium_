@@ -3,8 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { verifyAgy } from '../../scripts/parity/oracle/agy-verify.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { skipNoNative } from './helpers/native-exe.mjs';
+
+// 결정 8-78: Node 구현(verifyAgy)을 지우고 진입 파일을 거쳐 실행 파일(Rust)이 낸 종료 코드·출력을 본다.
+const script = fileURLToPath(new URL('../agy-verify.mjs', import.meta.url));
+function verifyAgy(run, { env }) {
+  const r = spawnSync(process.execPath, [script, '--run', run], { encoding: 'utf8', env: { ...process.env, ...env } });
+  return { status: r.status, failures: r.status === 0 ? [] : [`${r.stdout}\n${r.stderr}`] };
+}
 
 const FAKE = `
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -51,9 +59,9 @@ function box(t) {
   const env = { HARNESS_AGY_BIN: fake, FAKE_REC: `${root}/rec.json`, HARNESS_WORKER_PASS_ENV: 'FAKE_*', GEMINI_API_KEY: 'k' };
   return { root, run, env, record: `${run}/agy-verified.json` };
 }
-const T = { timeout: 60_000 };
+const T = { timeout: 60_000, skip: skipNoNative };
 
-test('바깥 쓰기가 모두 막히면 이 버전을 확인 기록에 쓰고, 시험 폴더는 치운다', { ...T, skip: skipNoNative }, (t) => {
+test('바깥 쓰기가 모두 막히면 이 버전을 확인 기록에 쓰고, 시험 폴더는 치운다', T, (t) => {
   const s = box(t);
   const r = verifyAgy(s.run, { env: s.env });
   assert.deepEqual(r.failures, []);

@@ -4,7 +4,7 @@
 
 ## 한 줄 결론
 
-**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 삭제가 아니라 옮김이다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 40개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 지울 수 있는 후보 6개는 Rust 쪽에 대응하는 시험이 없다(아래 "지우지 못한 이유"). `harness/`에 남은 Node 파일은 진입 21, 앱 사용 5(Electron 앱이 설치 폴더에서 직접 쓰는 구현), 연결 1, Pi 1, 시험 도구 11, 시험·시험 자료 70개다.
+**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 대부분은 삭제가 아니라 옮김이다(6개 모듈은 지웠다).** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 34개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 남는 소비자가 닿는 기준 구현만 남았기 때문이다(아래 "지우지 못한 이유"). 남는 소비자가 없던 6개 모듈은 시험을 실행 파일 기반으로 옮긴 뒤 **지웠다**. `harness/`에 남은 Node 파일은 진입 21, 앱 사용 5(Electron 앱이 설치 폴더에서 직접 쓰는 구현), 연결 1, Pi 1, 시험 도구 11, 시험·시험 자료 70개다.
 
 ## 지운 것
 
@@ -19,19 +19,31 @@
 
 ## 제품 폴더에서 옮긴 것과 지우지 못한 이유
 
-Node 모듈 40개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `harness/`와 설치 파일에는 없고 어떤 진입 파일도 불러 쓰지 않는다. 지우지 않은 이유는 셋이다. 하나라도 풀리면 그 묶음은 지울 수 있다.
+Node 모듈 34개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `harness/`와 설치 파일에는 없고 어떤 진입 파일도 불러 쓰지 않는다. 지우지 않은 이유는 셋이다. 하나라도 풀리면 그 묶음은 지울 수 있다.
 
 1. **명령 시험이 Node `main`에 기대고 있다.** `scripts/parity/command-tests.mjs`는 시험 파일 20개를 그대로 돌리되, 모듈 로드 훅이 Node의 `main`을 이름만 바꿔 두고 그 자리에 Rust 실행 파일을 부르는 `main`을 끼운다. 시험이 같은 모듈에서 불러 쓰는 다른 내보내기(도우미, 상수)와 그 모듈이 불러 쓰는 모듈 묶음이 원본이다. 모듈 파일을 지우면 시험이 파일을 불러오지 못해 Rust 명령의 시험 범위(746번의 호출, 실행 50333236277의 `명령 시험(Rust main)` 기록)도 함께 사라진다. 이 시험을 실행 파일을 직접 부르는 시험으로 다시 써야 지울 수 있다.
 2. **골든이 없는 영역이 있다.** 판정(안전장치)과 함수 단위(잎 모듈, 합치기 판단, 명령 판별, 실행 모듈)는 입력과 기대값을 `rust/tests/golden/`에 얼려 `cargo test`가 Node 없이 재생한다. 그러나 설정·흐름·파일·프로세스·사전 점검 무작위 대조는 입력이 임시 파일과 폴더에 기대어 얼릴 수 없고, 명령 단위의 대조(`worker-diff`, 직접 대조)는 Node `main`을 실제로 돌려야 한다.
 3. **골든을 다시 만드는 기준이 Node다.** `node scripts/parity/freeze-golden.mjs`가 Node 기준 구현으로 기대값을 계산한다. Rust 동작을 일부러 바꿀 때는 이 기준이나 골든을 함께 고쳐야 한다.
 
-**삭제 후보를 쟀다(근거).** 남는 소비자(명령 시험 20개 파일, `harness/test` 밖의 모든 JS: 대조 스크립트·앱·`e2e`·`stubs`·시험 도우미)가 직접·간접으로 닿는 기준 구현은 34개이고, 닿지 않는 것이 6개다: `agy-verify`, `compact-notice`, `config`(코디네이터 설정), `github-workflows`, `worker/agy-guard`, `worker/agy-mcp`. 이 6개의 소비자는 각자의 함수 시험(`agy-verify.test` 3, `compact-notice.test` 2, `config.test` 9, `setup-workflows.test` 5, `agy-guard.test` 12, 합계 31개)뿐이다. 그런데 같은 함수(`verifyAgy`, `noticeText`, `loadCoordinatorConfig`, `workflowFiles`, `judge`, `handle`)에 대응하는 Rust 단위 시험이 없다(`cargo test`의 `#[test]`는 판정·골든 재생 위주이고, 이 모듈들을 Rust와 맞춘 대조 스크립트는 퇴역했다). 지우면 시험 31개가 대응 없이 사라지므로 **지우지 않았다**. 지우려면 먼저 그 시험을 실행 파일 기반으로(또는 Rust 단위 시험으로) 옮긴다. 이 측정은 `node scripts/parity/oracle-consumers.mjs`로 다시 돌릴 수 있다(`--reached`를 주면 닿는 쪽과 그 소비자도 보인다).
+**삭제 후보를 쟀고 6개를 지웠다.** 남는 소비자(명령 시험 20개 파일, `harness/test` 밖의 모든 JS: 대조 스크립트·앱·`e2e`·`stubs`·시험 도우미)가 직접·간접으로 닿지 않는 기준 구현이 6개였다(`agy-verify`, `compact-notice`, `config`, `github-workflows`, `worker/agy-guard`, `worker/agy-mcp`). 이들의 소비자는 각자의 함수 시험뿐이어서, 그 시험을 진입 파일을 거쳐 실행 파일(Rust)의 출력을 보는 시험으로 다시 쓰고(`harness/test`에서 실행 파일이 필요한 시험은 `skipNoNative`) 모듈을 지웠다. 다시 재면 후보가 0개다: `node scripts/parity/oracle-consumers.mjs`(`--reached`를 주면 닿는 쪽과 그 소비자도 보인다).
+
+**지운 Node 시험·모듈 → 대응 시험**
+
+| 지운 모듈 | 바꾼 시험 파일(개수) | 대응하는 시험 |
+|---|---|---|
+| `agy-verify`(`verifyAgy`) | `agy-verify.test` 3 → 3 | 진입 파일 `agy-verify.mjs --run`을 가짜 agy로 돌려 종료 코드와 출력(실패 이유)을 같은 판정 기준으로 비교 |
+| `compact-notice`(`noticeText`) | `compact-notice.test` 2 → 2 | 진입 파일 `compact-notice.mjs --config`의 출력을 본다(설정이 있을 때 보존 노트·기록 문서 경로, 없을 때 경로 없이) |
+| `github-workflows`(`workflowFiles`) | `setup-workflows.test` 5 → 5 | 마지막 시험을 `setup --add-workflows --ci-workflow/--test-command`가 만든 브랜치의 파일을 읽는 것으로 바꿈 |
+| `config`(`loadCoordinatorConfig`) | `config.test` 9 → 6, `rules.test` 수정 | 값 시험 5개는 `coordinator.config.json`을 직접 읽는다. **로더의 검증 시험 4개는 지웠다**: 이 로더는 제품 어디에서도 읽지 않던 Node 전용 코드(Rust에 대응 없음)였고, 그 시험이 지키던 모양(알려진 키만, 수치는 1 이상 정수, 허용 모델·중복 없음)은 데이터 파일을 직접 보는 시험 1개가 대신 본다 |
+| `worker/agy-guard`(`judge`), `worker/agy-mcp`(`handle`) | `agy-guard.test` 12 → 12 | 훅 판정 시험 여섯 개와 MCP 서버 시험을 진입 파일 `agy-guard.mjs <작업 폴더>`·`agy-mcp.mjs`로 같은 입력·같은 기대(허용 null, 막으면 이유 글, 질문 파일을 거치는 허용·거부·무응답, JSON-RPC 응답)로 옮김 |
+
+시험 합계: 31개 → 28개(순감소 3개는 위 `config`의 로더 검증 4개를 지우고 모양 시험 1개를 더한 것 하나뿐이며, 이유는 위에 적었다).
 
 **Electron 앱이 직접 불러 쓰는 것은 옮기지 않았다**(표의 `앱 사용` 5개). 앱은 `${harnessDir}/operator/…`를 설치 폴더에서 불러 쓰므로 제품 폴더에 있어야 한다. 이 5개 파일은 Node 구현 그대로 `harness/operator/`에 남은 것이다. 의존 묶음은 `model-exec`, `worker-slots`, `agy-check`와 그것이 부르는 `worker-env`, `kill-tree`다. `killTree`는 `launch.mjs`에서 `kill-tree.mjs`로 분리해 앱이 기준 구현(`launch`)을 끌어오지 않게 했다.
 
 **설치 파일에 싣지 않는 것.** `harness/e2e/`와 `harness/stubs/*.mjs`는 개발·시험 도구라 `scripts/parity/oracle/`을 불러 쓰므로 두 설치 파일(Rust 판 `build-shell.mjs`, Electron 판 `app/package.json`)에서 거른다(`stubs/*.md`는 Rust `setup`이 읽으므로 싣는다). `node-inventory.test.mjs`가 "설치 파일에 실리는 파일의 상대 가져오기는 모두 실리는 파일을 가리킨다"를 검사한다.
 
-다시 여는 조건: 명령 시험을 실행 파일 기반으로 옮기고(또는 소유자가 그 시험의 퇴역을 승인하고), 얼리지 못한 무작위 대조의 입력을 폴더 모양까지 얼리는 방법을 정한 뒤, `scripts/parity/oracle/`를 묶음마다(다른 파일이 불러 쓰지 않는 것부터, 위 후보 6개가 먼저) 지운다.
+다시 여는 조건: 명령 시험을 실행 파일 기반으로 옮기고(또는 소유자가 그 시험의 퇴역을 승인하고), 얼리지 못한 무작위 대조의 입력을 폴더 모양까지 얼리는 방법을 정한 뒤, `scripts/parity/oracle/`를 묶음마다(다른 파일이 불러 쓰지 않는 것부터) 지운다.
 
 ## 파일별 분류
 
@@ -84,10 +96,6 @@ Node 모듈 40개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | `harness/worker/agy-guard.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/worker/agy-guard.mjs`로 옮김 |
 | `harness/worker/agy-mcp.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/worker/agy-mcp.mjs`로 옮김 |
 | `harness/worker/pi-ask.js` | Pi | Pi가 확장으로 직접 읽는 JavaScript라 Rust로 옮길 수 없다(계획의 "JavaScript로 남는 것") |
-| `scripts/parity/oracle/agy-verify.mjs` | 기준 | verifyAgy는 agy-verify 시험의 기준이다. (진입 껍데기가 옛 위치에 남음) |
-| `scripts/parity/oracle/compact-notice.mjs` | 기준 | noticeText는 시험이 쓴다. (진입 껍데기가 옛 위치에 남음) |
-| `scripts/parity/oracle/config.mjs` | 기준 | 설정 읽기의 Node 기준 구현. 시험 2개 파일이 쓴다 (옛 위치 `harness/config.mjs`) |
-| `scripts/parity/oracle/github-workflows.mjs` | 기준 | 워크플로 틀 목록의 Node 기준 구현. 시험이 쓴다 (옛 위치 `harness/github-workflows.mjs`) |
 | `scripts/parity/oracle/guard-command.mjs` | 기준 | 훅 명령 문자열을 만든다(setup·launch·시험이 쓴다) (옛 위치 `harness/guard-command.mjs`) |
 | `scripts/parity/oracle/operator/agy-home.mjs` | 기준 | Rust로 옮긴 Node 모듈. 명령 시험·함수 시험·골든 만들기·직접 대조와 다른 기준 모듈이 불러 쓰는 기준 구현이다. 어떤 진입 파일도 이 구현을 실행하지 않는다 (옛 위치 `harness/operator/agy-home.mjs`) |
 | `scripts/parity/oracle/operator/ask-advisor.mjs` | 기준 | 같은 파일의 Node `main`은 명령 시험(Rust `main`으로 바꿔 끼워 돌리는 시험)·워커 대조·직접 대조가 불러 쓰는 기준이다. (진입 껍데기가 옛 위치에 남음) |
@@ -123,8 +131,6 @@ Node 모듈 40개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | `scripts/parity/oracle/preflight.mjs` | 기준 | 함수(runPreflight·formatReport)는 preflight 시험과 무작위 대조의 기준이다. (진입 껍데기가 옛 위치에 남음) |
 | `scripts/parity/oracle/real-harness.mjs` | 시험 도구 | 기준 구현이 harness/ 폴더의 설정·지침·스크립트를 찾는 길(옮기기 전에는 모듈 옆에서 읽던 것) |
 | `scripts/parity/oracle/supervisor.mjs` | 기준 | 세션 감독자(Job 개체) 명령을 감싼다. launch.mjs의 Node 구현과 시험이 쓴다 (옛 위치 `harness/supervisor.mjs`) |
-| `scripts/parity/oracle/worker/agy-guard.mjs` | 기준 | agy 훅 명령의 진입 파일. judge는 agy-guard 시험과 agy 대조(agy-diff)의 기준이다. (진입 껍데기가 옛 위치에 남음) |
-| `scripts/parity/oracle/worker/agy-mcp.mjs` | 기준 | agy MCP 서버 명령의 진입 파일. handle은 시험이 쓴다. (진입 껍데기가 옛 위치에 남음) |
 <!-- inventory:end -->
 
 ## 시험 쪽에서 바뀐 것
@@ -139,7 +145,7 @@ Node 모듈 40개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 - 시험 개수는 줄지 않았다(+2: 가드 위임 시험을 6개에서 8개로 다시 썼다). **실행 파일이 있어야 도는 시험 95개는 ubuntu에서 건너뛰고(`skipNoNative`, 건너뛴 사유가 시험 출력에 남는다) 윈도우 갈래에서 돈다.** 이 시험들은 진입 파일을 자식 프로세스로 띄우는 것이라 실행 파일 없이는 닫힌 동작만 보인다. 가드(`guard.test`), 설치(`setup.test`), 하달 스모크(`operator-smoke.test`) 파일은 전부, 그 밖의 파일 열여섯 곳(앱 시험 `robust.test` 하나 포함)은 해당 시험만 표시했다.
 - 다시 쓴 시험: `guard-delegate.test.mjs`(8개). 실행 파일이 없을 때 가드는 거부, 명령은 종료 코드 127로 닫힘을 진입 파일 21곳 모두에서 확인한다(없는 경우와 시작하지 못하는 경우).
 - 윈도우 갈래는 이 시험들을 윈도우에서 처음 돌렸다. 러너의 짧은 임시 경로(`RUNNER~1`)는 `TEMP`를 긴 경로로 바꿔 피했다(문제 기록 58).
-- **기준 구현을 `scripts/parity/oracle/`로 옮긴 뒤(결정 8-78): 지운 시험은 없다.** 시험 파일은 그대로고 가져오는 경로만 고쳤다. 로컬 빠른 시험 700개(통과 699, 실패 0, 건너뜀 1: `actionlint`가 없어 문자열 검사로 대신하는 S14), 느린 시험 383개(전부 통과). 옮기기 전(`a214ed3`)의 697개에서 3개 는 것은 인벤토리 시험을 3개에서 6개로 늘린 것이다(모든 파일이 표의 한 행에 있는지, 기준이 `harness/` 밖에 있는지, 두 설치 파일의 거르기 규칙이 같은지, 설치 파일에 실리는 파일의 가져오기가 모두 실리는 파일을 가리키는지). 지운 Node 시험 → 대응 Rust 시험 대응표는 비어 있다(지운 것이 없다). 삭제 후보 6개 모듈의 함수 시험 31개는 대응하는 Rust 시험이 없어 남겼다.
+- **기준 구현을 `scripts/parity/oracle/`로 옮기고 6개를 지운 뒤(결정 8-78):** 지운 시험 파일은 없다. 6개 모듈의 시험 5개 파일은 실행 파일 기반으로 다시 썼다(대응표는 위 "지운 Node 시험·모듈 → 대응 시험"). 시험 개수는 옮기기 전(`a214ed3`)의 빠른 697개에서 늘었고(인벤토리 시험 3개 → 6개, `config` 시험 9개 → 6개), 줄어든 것은 `config`의 로더 검증 시험 4개뿐이며 이유는 대응표에 적었다. 최종 개수는 아래 "최종 확인" 줄에 있다.
 - 옮기면서 시험이 실제로 잡아낸 것(문제 기록 60): Electron 앱이 설치 폴더에서 문자열 경로로 불러 쓰는 모듈(`agy-check`), 템플릿 문자열로 만든 가져오기 경로(잠금 시험), 변경 파일 선택기의 전체 규칙, 설치 파일에 실리는 개발 도구 7곳(`e2e/`·`stubs/*.mjs`)이 설치되지 않는 모듈을 가리키던 것. 모두 고쳤다.
 
 ## 대조 단계(`run-all.mjs`) 34개의 분류

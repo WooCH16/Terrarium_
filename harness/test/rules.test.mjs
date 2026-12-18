@@ -6,12 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCoordinatorConfig } from '../../scripts/parity/oracle/config.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = readFileSync(join(harnessDir, 'coordinator', 'AGENT.md'), 'utf8');
 const overview = readFileSync(join(harnessDir, '..', 'docs', '01-overview.md'), 'utf8');
-const config = loadCoordinatorConfig();
+const config = JSON.parse(readFileSync(new URL('../coordinator.config.json', import.meta.url), 'utf8')); // 결정 8-78: 로더(config.mjs)를 지우고 데이터 파일을 직접 읽는다
 
 // 코드 울타리 밖의 `## `·`### ` 제목으로 문서를 나눈다(이슈 양식 안의 `## 목표` 같은 줄은 제목이 아니다).
 function sections(text) {
