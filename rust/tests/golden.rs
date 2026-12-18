@@ -12,8 +12,9 @@ fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
+/// 줄 끝은 LF로 맞춰 읽는다(윈도우에서 체크아웃하면 git이 CRLF로 바꿀 수 있고, manifest의 해시는 LF 기준이다).
 fn read(path: PathBuf) -> String {
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())).replace("\r\n", "\n")
 }
 
 fn golden(name: &str) -> String {
