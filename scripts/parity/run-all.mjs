@@ -29,7 +29,7 @@ function step(name, file, argv, opts = {}) {
   const ok = r.status === 0;
   if (!ok) failed.push(name);
   const secs = ((Date.now() - started) / 1000).toFixed(1);
-  process.stdout.write(`${ok ? '통과' : '실패'} ${name} (${secs}초): ${ok ? out.at(-1) ?? '' : `\n${out.slice(-20).join('\n')}`}\n`);
+  process.stdout.write(`${ok ? '통과' : '실패'} ${name} (${secs}초): ${ok ? out.at(-1) ?? '' : `\n${out.slice(-60).join('\n')}`}\n`);
   return ok;
 }
 const node = (name, script, ...argv) => step(name, process.execPath, [join(here, script), ...argv]);
