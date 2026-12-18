@@ -1,9 +1,20 @@
 // PreToolUse 훅 진입점. 허용 → exit 0, 거부 → stderr 사유 + exit 2.
 // 어떤 오류든 막는 쪽으로 끝낸다(fail closed).
+// harness/bin의 실행 파일(Rust 판 가드)이 있으면 판정을 넘긴다(native.mjs). 없거나 시작조차 못 하면 아래 Node 판정이 한다.
+// 실행 파일이 시작은 했는데 믿을 수 없게 끝나면(종료 코드 0·2 아님, 신호, 시간 초과) 막는다.
 import { readFileSync, appendFileSync, writeFileSync, existsSync, realpathSync, mkdirSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { decide } from './policy.mjs';
+import { runNativeGuard } from './native.mjs';
+
+const native = runNativeGuard(process.argv.slice(2));
+if (native?.kind === 'exit') process.exit(native.code);
+if (native?.kind === 'deny') {
+  process.stderr.write(`[하네스 가드] 거부: ${native.reason}\n`);
+  process.exit(2);
+}
+// 정책 파일은 넘기지 않은 경우에만 읽는다(넘겼으면 위에서 이미 끝났다)
+const { decide } = await import('./policy.mjs');
 
 const CACHE_MS = 10 * 60 * 1000;
 

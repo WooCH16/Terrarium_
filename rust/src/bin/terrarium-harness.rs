@@ -11,6 +11,10 @@ fn main() {
     let mut args = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
     let name = args.next().unwrap_or_default();
     let argv: Vec<String> = args.collect();
+    // 안전장치 훅: harness/guard.mjs가 판정을 넘긴다. 종료 코드가 판정이라 아래의 명령 처리(분리 실행·종료 코드 1)를 거치지 않는다.
+    if name == "guard" {
+        terrarium_harness::guard::main_with(argv);
+    }
     let env: Env = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
     let Some((run, _)) = cmd::find(&name).filter(|_| !name.starts_with("local-")) else {
         eprintln!("오류: 모르는 명령입니다: {name}");

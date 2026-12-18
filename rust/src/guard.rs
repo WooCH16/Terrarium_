@@ -479,7 +479,11 @@ pub fn run(argv: &[String], stdin_text: &str, require_role_env: bool) -> Outcome
 }
 
 pub fn main_entry() -> ! {
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    main_with(std::env::args().skip(1).collect())
+}
+
+/// 인자를 받아 훅 한 번을 돌리고 끝낸다. 하네스 실행 파일의 `guard` 명령(harness/guard.mjs가 넘긴다)도 여기로 온다.
+pub fn main_with(argv: Vec<String>) -> ! {
     let require = std::env::var("HARNESS_REQUIRE_ROLE").map(|v| v == "1").unwrap_or(false);
     let code = std::panic::catch_unwind(|| {
         let mut buf = Vec::new();
