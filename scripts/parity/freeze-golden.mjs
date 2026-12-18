@@ -1,0 +1,74 @@
+// Node 판이 만든 무작위 대조 입력과 기대값을 저장소에 얼려 둔다(rust/tests/golden/). cargo test가 Node 없이 재생한다.
+//   node scripts/parity/freeze-golden.mjs [--check]
+// 만들 때만 Node가 필요하다(기대값은 Node 원본이 계산한다). --check는 저장된 파일이 지금 Node 원본이 만든 것과 같은지 대조만 한다.
+// --check는 파일을 만든 컴퓨터에서만 의미가 있다(함수 무작위 입력 일부가 그 컴퓨터의 환경 변수를 담아, 다른 컴퓨터에서는 다르게 만들어진다). CI에는 넣지 않는다.
+// 얼리는 것: 판정 변형 전부(16,565건, 시드 1), 함수 무작위 가운데 함수마다 같은 간격으로 뽑은 표본(함수당 150건 이하).
+// 얼리지 못한 것(실행 폴더 파일이나 임시 경로가 입력에 들어 있어 옮길 수 없음): 설정·흐름·파일·프로세스·사전 점검 무작위, 앱 로직. 이들은 Node 기준 그대로 run-all이 돌린다.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os, { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const out = join(root, 'rust', 'tests', 'golden');
+const data = join(here, 'data');
+const PER_FN = 150;
+const check = process.argv.includes('--check');
+
+const run = (script, ...argv) => execFileSync(process.execPath, [join(here, script), ...argv], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+// 일부 입력은 이 컴퓨터의 환경 변수(사용자 이름·컴퓨터 이름이 든 경로)를 그대로 담는다. 공개 저장소에 둘 파일이라 가린다.
+// 입력과 기대값을 같은 글자로 바꾸므로 재생 결과는 그대로이고, 아래 줄 수·해시와 Node 원본 대조(--check)가 그것을 지킨다.
+const PRIVATE = [[os.userInfo().username, 'tester'], [os.hostname(), 'testhost']].filter(([s]) => s && s.length >= 4);
+const scrub = (text) => PRIVATE.reduce((t, [s, to]) => t.replace(new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), to), text);
+const lines = (file) => scrub(readFileSync(file, 'utf8')).split('\n').filter(Boolean);
+
+// 함수마다 같은 간격으로 뽑는다(처음·끝을 포함해 입력 모양이 한쪽으로 치우치지 않게).
+function sample(rows) {
+  const groups = new Map();
+  rows.forEach((line, i) => {
+    const r = JSON.parse(line);
+    const key = `${r.module}:${r.fn}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)).push(i);
+  });
+  const keep = new Set();
+  for (const idx of groups.values()) {
+    if (idx.length <= PER_FN) { idx.forEach((i) => keep.add(i)); continue; }
+    for (let k = 0; k < PER_FN; k += 1) keep.add(idx[Math.round((k * (idx.length - 1)) / (PER_FN - 1))]);
+  }
+  return rows.filter((_, i) => keep.has(i));
+}
+
+const work = mkdtempSync(join(tmpdir(), 'golden-'));
+try {
+  const file = (n) => join(work, n);
+  // run-all.mjs와 같은 시드·개수(전체 모드)
+  run('fuzz-policy.mjs', join(data, 'policy-corpus.jsonl'), '--n', '20000', '--out', file('p.jsonl'));
+  run('fuzz-fn.mjs', '1', '3000', file('f.jsonl'));
+  run('fuzz-ask.mjs', file('a.jsonl'), '30000');
+  run('fuzz-merge.mjs', file('m.jsonl'), '6000');
+  run('fuzz-run.mjs', '1', '1500', file('r.jsonl'));
+  const sets = {
+    'policy-variants.jsonl': { kind: 'policy', rows: lines(file('p.jsonl')) },
+    'fn-leaf.jsonl': { kind: 'fn', rows: sample(lines(file('f.jsonl'))) },
+    'fn-ask.jsonl': { kind: 'fn', rows: sample(lines(file('a.jsonl'))) },
+    'fn-merge.jsonl': { kind: 'fn', rows: sample(lines(file('m.jsonl'))) },
+    'fn-run.jsonl': { kind: 'fn', rows: sample(lines(file('r.jsonl'))) },
+  };
+  const manifest = {};
+  mkdirSync(out, { recursive: true });
+  for (const [name, { kind, rows }] of Object.entries(sets)) {
+    const text = `${rows.join('\n')}\n`;
+    manifest[name] = { kind, rows: rows.length, sha256: createHash('sha256').update(text).digest('hex') };
+    if (check) {
+      const have = readFileSync(join(out, name), 'utf8');
+      if (have !== text) { process.stderr.write(`다름: ${name}(저장된 것과 지금 Node 원본이 만든 것)\n`); process.exitCode = 1; }
+    } else writeFileSync(join(out, name), text);
+  }
+  if (!check) writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  process.stdout.write(`${check ? '대조' : '저장'}: ${Object.entries(manifest).map(([n, m]) => `${n} ${m.rows}건`).join(', ')}\n`);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
