@@ -65,7 +65,9 @@ npm install
 npm start            # run in development
 npm test             # app logic tests (no Electron)
 npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
-npm run dist         # Windows installer: app/dist/Terrarium Setup <version>.exe
+npm run dist         # Windows installer (Electron build): app/dist/Terrarium Setup <version>.exe
+cd ..
+node scripts/build-release.mjs   # Windows installer (Rust build, needs cargo): rust/shell/dist/release
 ```
 
 **Screen preview `/tpreview`:** see what the screen looks like while work is running, before running anything. Type `/tpreview` in the coordinator terminal and press Enter: for 1 minute the app shows made-up sessions, with a short explanation (in Korean) at the top. No real work is done. Three advisors and operators for all five teams appear, workers are added one every 0.8 seconds (n workers under the n-th team, 15 in all, all up within about 15 seconds), and the JEV marks light up every 6 seconds, alternating between the advisor and operator sides. After 1 minute they all disappear and the screen returns to what it showed before. The line is not sent to the coordinator, no model or GitHub call is made, and nothing is written to the run folder. It also works while the coordinator is not running. See "화면 미리보기 `/tpreview`" in [docs/app-screen.md](docs/app-screen.md).
