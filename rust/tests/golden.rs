@@ -27,7 +27,9 @@ fn parity_data(name: &str) -> String {
 
 /// 실행 파일에 입력 줄을 모두 넣고 출력 줄을 받는다(입력을 쓰는 동안 출력이 막히지 않게 스레드로 쓴다).
 fn replay(bin: &str, input: &str) -> Vec<String> {
-    let mut child = Command::new(bin).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap_or_else(|e| panic!("{bin}: {e}"));
+    // 골든 파일은 작업 폴더가 드라이브 루트(C:\)인 상태에서 만들었다. "/c" 같은 경로가 현재 드라이브를 따라 풀리므로 같은 곳에서 띄운다.
+    let root = if cfg!(windows) { "C:\\" } else { "/" };
+    let mut child = Command::new(bin).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap_or_else(|e| panic!("{bin}: {e}"));
     let mut stdin = child.stdin.take().unwrap();
     let data = input.to_string();
     let writer = std::thread::spawn(move || {

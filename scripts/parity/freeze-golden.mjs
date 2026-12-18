@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -18,7 +18,9 @@ const data = join(here, 'data');
 const PER_FN = 150;
 const check = process.argv.includes('--check');
 
-const run = (script, ...argv) => execFileSync(process.execPath, [join(here, script), ...argv], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+// 작업 폴더는 드라이브 루트(C:\)로 고정한다. "/c" 같은 경로가 현재 드라이브에 따라 C:/c 또는 D:/c로 풀려서, 다른 컴퓨터(CI 러너는 D:)에서 재생하면 달라진다.
+// cargo 시험(rust/tests/golden.rs)도 같은 루트에서 구현을 띄운다.
+const run = (script, ...argv) => execFileSync(process.execPath, [join(here, script), ...argv], { cwd: parse(root).root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 // 일부 입력은 이 컴퓨터의 환경 변수(사용자 이름·컴퓨터 이름이 든 경로)를 그대로 담는다. 공개 저장소에 둘 파일이라 가린다.
 // 입력과 기대값을 같은 글자로 바꾸므로 재생 결과는 그대로이고, 아래 줄 수·해시와 Node 원본 대조(--check)가 그것을 지킨다.
 const PRIVATE = [[os.userInfo().username, 'tester'], [os.hostname(), 'testhost']].filter(([s]) => s && s.length >= 4);
