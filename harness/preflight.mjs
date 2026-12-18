@@ -203,21 +203,5 @@ export function formatReport(res) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url).replace(/\\/g, '/') === process.argv[1].replace(/\\/g, '/')) {
   const { runNative } = await import('./native.mjs');
-  const native = runNative('preflight', process.argv.slice(2), { HARNESS_NATIVE_NODE_VERSION: process.versions.node });
-  if (native !== null) process.exit(native);
-  const argv = process.argv.slice(2);
-  const known = new Set(['--repo', '--target-repo', '--run', '--json']);
-  const valueOf = (name) => { const i = argv.indexOf(name); return i === -1 ? { given: false } : { given: true, v: argv[i + 1] }; };
-  const badValue = ({ given, v }) => given && (!v || v.startsWith('--') || !/^[\w.-]+\/[\w.-]+$/.test(v));
-  const r = valueOf('--repo');
-  const t = valueOf('--target-repo');
-  const d = valueOf('--run');
-  const bad = argv.some((a) => a.startsWith('--') && !known.has(a)) || badValue(r) || badValue(t) || (d.given && (!d.v || !existsSync(d.v)));
-  if (bad) {
-    console.error('usage: node harness/preflight.mjs [--repo <owner/name>] [--target-repo <owner/name>] [--run <실행 폴더>] [--json]');
-    process.exit(2);
-  }
-  const res = runPreflight({ repo: r.v, targetRepo: t.v, run: d.v });
-  console.log(argv.includes('--json') ? JSON.stringify(res, null, 2) : formatReport(res));
-  process.exit(res.ok ? 0 : 1);
+  process.exit(runNative('preflight', process.argv.slice(2), { HARNESS_NATIVE_NODE_VERSION: process.versions.node }));
 }

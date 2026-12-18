@@ -97,6 +97,9 @@ Run the scripts in a terminal yourself, then start `claude` in the run folder an
 #    GEMINI_API_KEY=...        (when using the gemini worker)
 
 # 2. Preflight check (the designated repository is created in step 3)
+#    The harness commands run on the Rust executable. In a fresh checkout build it first (needs cargo):
+#      node scripts/build-native.mjs
+#    Without harness/bin/terrarium-harness.exe the commands exit with code 127 and the safety hook denies every tool call.
 node harness/preflight.mjs
 
 # 3. Set up a run folder (without a target project, the sample memo program is used)

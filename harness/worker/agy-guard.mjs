@@ -76,16 +76,5 @@ export async function judge(payload, { worktree, readRoots = [], ask }) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('../native.mjs');
-  const native = runNative('agy-guard', process.argv.slice(2));
-  if (native !== null) process.exit(native);
-  let reason;
-  try {
-    let raw = '';
-    for await (const chunk of process.stdin) raw += chunk;
-    const asker = createAsker(process.env);
-    reason = await judge(JSON.parse(raw), { worktree: process.argv[2], readRoots: process.argv.slice(3), ask: (kind, text) => asker.ask(kind, text) });
-  } catch (e) {
-    reason = `안전장치가 판단하지 못했다(${e.code ?? e.name}).`;
-  }
-  console.log(JSON.stringify(reason ? { decision: 'deny', reason } : { decision: 'auto_approve' }));
+  process.exit(runNative('agy-guard', process.argv.slice(2)));
 }

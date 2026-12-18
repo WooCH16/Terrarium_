@@ -24,13 +24,5 @@ export async function handle(message, asker) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('../native.mjs');
-  const native = runNative('agy-mcp', process.argv.slice(2));
-  if (native !== null) process.exit(native);
-  const asker = createAsker(process.env);
-  createInterface({ input: process.stdin }).on('line', async (line) => {
-    let message;
-    try { message = JSON.parse(line); } catch { return; }
-    const response = await handle(message, asker);
-    if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
-  }).on('close', () => process.exit(0));
+  process.exit(runNative('agy-mcp', process.argv.slice(2)));
 }

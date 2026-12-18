@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(harnessDir, 'third-party/skills');
@@ -42,7 +43,7 @@ test('외부 스킬: 원본에서 한 글자도 바뀌지 않았다(hashes.json�
   assert.deepEqual(got, want, '원본을 고쳤으면 새 원본에서 다시 받아 hashes.json과 THIRD_PARTY_NOTICES.md를 함께 바꾼다');
 });
 
-test('외부 스킬: setup이 LICENSE를 포함한 모든 파일을 원본 그대로 코디네이터 프로젝트 스킬로 설치한다', () => {
+test('외부 스킬: setup이 LICENSE를 포함한 모든 파일을 원본 그대로 코디네이터 프로젝트 스킬로 설치한다', { skip: skipNoNative }, () => {
   const run = join(mkdtempSync(join(tmpdir(), 'third-party-')), 'run');
   const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);

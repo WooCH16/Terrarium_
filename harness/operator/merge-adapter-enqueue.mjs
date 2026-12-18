@@ -8,5 +8,5 @@ export const main = (argv, env = process.env, deps = {}) => runScript('enqueue',
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('../native.mjs');
-  process.exitCode = runNative('merge-adapter-enqueue', process.argv.slice(2)) ?? await main(process.argv.slice(2));
+  process.exitCode = runNative('merge-adapter-enqueue', process.argv.slice(2));
 }

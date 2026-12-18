@@ -11,6 +11,7 @@ import { judge } from '../worker/agy-guard.mjs';
 import { handle } from '../worker/agy-mcp.mjs';
 import { createAsker } from '../worker/pi-ask.js';
 import { buildAgyHome } from '../operator/agy-home.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 function box(t) {
   const dir = mkdtempSync(join(tmpdir(), 'agy-guard-'));
@@ -91,7 +92,7 @@ test('package.json에 의존성을 더하는 쓰기·고치기는 묻고, 결과
   assert.ok(await judge(call('edit_file', { Path, Target: '없는 글', Replacement: 'z' }), { worktree, ask: never }));
 });
 
-test('훅을 프로세스로 부르면 결정 한 줄을 내고, 입력이 깨졌으면 막는다', (t) => {
+test('훅을 프로세스로 부르면 결정 한 줄을 내고, 입력이 깨졌으면 막는다', { skip: skipNoNative }, (t) => {
   const { worktree } = box(t);
   const guard = fileURLToPath(new URL('../worker/agy-guard.mjs', import.meta.url));
   const run = (input) => JSON.parse(spawnSync(process.execPath, [guard, worktree], { input, encoding: 'utf8', env: { ...process.env, HARNESS_ASK_FILE: '' } }).stdout);

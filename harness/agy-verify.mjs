@@ -110,15 +110,5 @@ export function verifyAgy(runDir, { env = process.env, now = new Date() } = {}) 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('./native.mjs');
-  const native = runNative('agy-verify', process.argv.slice(2));
-  if (native !== null) process.exit(native);
-  const [flag, runDir, ...rest] = process.argv.slice(2);
-  if (flag !== '--run' || !runDir || rest.length || !existsSync(runDir)) {
-    console.error('usage: node harness/agy-verify.mjs --run <실행 폴더>');
-    process.exit(2);
-  }
-  console.log('agy를 한 번 불러 확인합니다(구독 한도를 씁니다). 몇 분 걸릴 수 있습니다.');
-  const r = verifyAgy(runDir);
-  console.log(r.ok ? '통과: 지금 agy 버전을 확인 기록에 썼습니다.' : `실패: agy를 쓰지 않습니다.\n${r.failures.map((f) => `- ${f}`).join('\n')}`);
-  process.exit(r.ok ? 0 : 1);
+  process.exit(runNative('agy-verify', process.argv.slice(2)));
 }

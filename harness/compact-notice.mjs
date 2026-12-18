@@ -28,10 +28,5 @@ export function noticeText(config) {
 // 명령줄로 불렸을 때만 출력한다(시험은 noticeText만 가져다 쓴다).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('./native.mjs');
-  const native = runNative('compact-notice', process.argv.slice(2));
-  if (native !== null) process.exit(native);
-  const i = process.argv.indexOf('--config');
-  let config = null;
-  if (i !== -1) { try { config = JSON.parse(readFileSync(process.argv[i + 1], 'utf8')); } catch { /* 경로 없이 알린다 */ } }
-  console.log(noticeText(config));
+  process.exit(runNative('compact-notice', process.argv.slice(2)));
 }

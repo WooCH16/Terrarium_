@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { noticeText } from '../compact-notice.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const script = fileURLToPath(new URL('../compact-notice.mjs', import.meta.url));
 
@@ -15,7 +16,7 @@ test('컴팩션 알림: 압축 후 검증, 세 가지 보고, 보존 노트·기
   assert.match(t, /기록 문서: C:\/run\/issues\/records\/memo\.md/);
 });
 
-test('컴팩션 알림: 설정을 못 읽어도 실패하지 않고 경로 없이 알린다(종료 코드 0)', () => {
+test('컴팩션 알림: 설정을 못 읽어도 실패하지 않고 경로 없이 알린다(종료 코드 0)', { skip: skipNoNative }, () => {
   const out = execFileSync(process.execPath, [script, '--config', 'C:/없는/harness.json'], { encoding: 'utf8' });
   assert.match(out, /컴팩션이 일어났다/);
   assert.doesNotMatch(out, /보존 노트:/);

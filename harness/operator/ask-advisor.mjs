@@ -117,5 +117,5 @@ export async function main(argv, env = process.env, deps = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { runNative } = await import('../native.mjs');
-  process.exitCode = runNative('ask-advisor', process.argv.slice(2)) ?? await main(process.argv.slice(2));
+  process.exitCode = runNative('ask-advisor', process.argv.slice(2));
 }

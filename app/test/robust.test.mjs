@@ -15,6 +15,7 @@ import { KeyStore } from '../lib/keys.mjs';
 import { exec } from '../lib/exec.mjs';
 import { readPrefs, writePrefs, preflightRecord, preflightState } from '../lib/prefs.mjs';
 import { createRecheck } from '../lib/recheck.mjs';
+import { skipNoNative } from '../../harness/test/helpers/native-exe.mjs';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'terrarium-robust-'));
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -132,7 +133,7 @@ function makeRun() {
 }
 const nodeExec = (bin, args, opts) => exec(bin === 'node' ? process.execPath : bin, args, opts);
 
-test('규칙 확인과 적용: 옛 규칙이면 알리고, 적용하면 백업을 남기고 같아진다', async () => {
+test('규칙 확인과 적용: 옛 규칙이면 알리고, 적용하면 백업을 남기고 같아진다', { skip: skipNoNative }, async () => {
   const run = makeRun();
   const args = { run, harnessDir: harness, exec: nodeExec };
   assert.equal((await checkRules(args)).state, 'current');
@@ -145,7 +146,7 @@ test('규칙 확인과 적용: 옛 규칙이면 알리고, 적용하면 백업�
   assert.equal((await checkRules(args)).state, 'current');
 });
 
-test('규칙 확인: 다른 하네스 폴더를 쓰는 실행 폴더는 건드리지 않는다', async () => {
+test('규칙 확인: 다른 하네스 폴더를 쓰는 실행 폴더는 건드리지 않는다', { skip: skipNoNative }, async () => {
   const run = makeRun();
   const config = JSON.parse(readFileSync(`${run}/harness.json`, 'utf8'));
   writeFileSync(`${run}/harness.json`, JSON.stringify({ ...config, harnessDir: 'C:/elsewhere/harness' }));

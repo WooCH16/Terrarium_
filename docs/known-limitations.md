@@ -131,3 +131,10 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 - **`agy`를 켠 gemini 워커:** `agy` 1.5.25부터 훅이 죽거나 시간을 넘기면 도구가 통과한다. 명령은 훅이 승인해야 실행되게 닫았지만(0.3.14 이하에는 이 수정이 없다), 작업 폴더 안 파일 쓰기, 웹 검색, 하위 에이전트는 막지 못한다. 근거: [T9](checks/T9-agy-hook-failure.md).
 - **Claude Code로 도는 역할(코디네이터, 오퍼레이터, claude 워커):** 훅이 고장 나면 막는 설정(`onFailure: "block"`)을 넣었다(0.3.14 이하에는 없다). 이미 만든 실행 폴더의 코디네이터 설정은 규칙 갱신(`setup.mjs --refresh`)을 해야 바뀐다. Claude Code 2.1.295 미만은 이 설정을 몰라 사전 점검이 막는다. 근거: 문제 기록 30.
+
+## 13. 하네스 실행 파일이 없으면 하네스가 닫힌다 (결정 8-77)
+
+- **무엇:** 하네스 명령(`node <하네스>/…mjs`)은 `harness/bin/terrarium-harness.exe`(Rust)가 돌린다. 실행 파일이 없거나 시작하지 못하면 예전처럼 Node 구현으로 돌지 않고, 명령은 종료 코드 127로 끝나며 안전장치 훅(`guard.mjs`)은 모든 도구 호출을 거부한다.
+- **어디서 생기나:** 설치판(Rust 판)은 설치 폴더에 실행 파일이 들어 있어 영향이 없다. 개발 폴더를 막 받았거나 `node scripts/build-native.mjs --remove`로 지운 뒤에는 `node scripts/build-native.mjs`로 만들어야 한다(cargo 필요). Electron 판의 `npm run dist`는 `predist`가 같은 일을 하지만 돌려 보지 않았다.
+- **완화:** 거부 사유와 안내가 stderr에 나온다. 실행 파일이 사라지는 것은 안전장치가 `harness/bin`·`native.mjs` 쓰기를 막아 두었다(대조 125개 모두 거부). 업그레이드 연습이 설치된 `guard.mjs`가 설치된 실행 파일로 판정하는지 확인한다.
+- **남는 위험:** 실행 파일이 깨지면 하네스 전체가 멈춘다(안전한 쪽으로의 실패). Node 구현은 시험과 대조의 기준으로만 남았고 실행되지 않는다. 근거: [node-removal-inventory.md](checks/node-removal-inventory.md), 문제 기록 59.

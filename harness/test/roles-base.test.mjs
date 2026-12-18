@@ -17,6 +17,7 @@ import { sessionSettings } from '../operator/launch.mjs';
 import { parseTeam, parseKind, parseDependsOn } from '../operator/issue-body.mjs';
 import { baseOrderProblem } from '../operator/merge-adapter.mjs';
 import { decide } from '../policy.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -388,7 +389,7 @@ test('훅(8-31): 코디네이터는 run-operator --base h<N>을 쓸 수 있고 �
   assert.equal(c('node C:/h/operator/run-operator.mjs --issues 46 --base h1 --base h2'), false);
 });
 
-test('훅(8-31): 세션 설정은 시작 지점이 있을 때만 --base-handoff를 붙이고, guard는 그 값을 operator-work에만 받는다', () => {
+test('훅(8-31): 세션 설정은 시작 지점이 있을 때만 --base-handoff를 붙이고, guard는 그 값을 operator-work에만 받는다', { skip: skipNoNative }, () => {
   assert.doesNotMatch(sessionSettings({ mode: 'work', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h' }).hooks.PreToolUse[0].hooks[0].command, /base-handoff/);
   assert.match(sessionSettings({ mode: 'work', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h', baseHandoff: 'h1' }).hooks.PreToolUse[0].hooks[0].command, / --base-handoff h1$/);
   assert.throws(() => sessionSettings({ mode: 'research', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h', issue: 4, baseHandoff: 'h1' }));

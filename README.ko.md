@@ -97,6 +97,9 @@ node scripts/build-release.mjs   # Windows 설치 파일(Rust 판, cargo 필요)
 #    GEMINI_API_KEY=...        (gemini 워커를 쓸 때)
 
 # 2. 사전 점검 (지정 저장소는 3번에서 알아서 만듭니다)
+#    하네스 명령은 Rust 실행 파일이 돌립니다. 방금 받은 저장소에서는 먼저 만드세요(cargo 필요):
+#      node scripts/build-native.mjs
+#    harness/bin/terrarium-harness.exe가 없으면 명령은 종료 코드 127로 끝나고 안전장치 훅은 모든 도구 호출을 거부합니다.
 node harness/preflight.mjs
 
 # 3. 실행 폴더 설치 (대상 프로젝트를 주지 않으면 시험용 메모 프로그램)

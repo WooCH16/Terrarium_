@@ -14,6 +14,7 @@ import { main as enqueueMain } from '../operator/merge-adapter-enqueue.mjs';
 import { main as landMain } from '../operator/merge-adapter-land.mjs';
 import { main as reflectMain } from '../operator/run-reflect.mjs';
 import { ConfigError } from '../operator/config.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -890,7 +891,7 @@ test('스크립트: 오류 문구는 한 줄이고 gh·이슈가 준 문자열�
   }
 });
 
-test('스크립트: 직접 실행하면 진입점이 연결되어 있다(잘못된 하달 번호는 종료 코드 2)', T, () => {
+test('스크립트: 직접 실행하면 진입점이 연결되어 있다(잘못된 하달 번호는 종료 코드 2)', { ...T, skip: skipNoNative }, () => {
   for (const name of ['merge-adapter-enqueue', 'merge-adapter-land', 'run-reflect']) {
     let code = 0;
     let stderr = '';

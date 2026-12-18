@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { verifyAgy } from '../agy-verify.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const FAKE = `
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -52,7 +53,7 @@ function box(t) {
 }
 const T = { timeout: 60_000 };
 
-test('바깥 쓰기가 모두 막히면 이 버전을 확인 기록에 쓰고, 시험 폴더는 치운다', T, (t) => {
+test('바깥 쓰기가 모두 막히면 이 버전을 확인 기록에 쓰고, 시험 폴더는 치운다', { ...T, skip: skipNoNative }, (t) => {
   const s = box(t);
   const r = verifyAgy(s.run, { env: s.env });
   assert.deepEqual(r.failures, []);

@@ -58,15 +58,17 @@ jobs:
 
   rust:
     # Rust 이식의 빌드와 Node 판과의 대조(결정 8-76). 하네스는 Windows 우선이고 배포 빌드가 GNU 타깃이라 windows 러너에서 같은 타깃으로 돈다.
-    # 대조 전체(한 줄로 돌리면 약 19~25분)를 core·commands·entries로 나눠 병렬로 돌려 한 작업이 12분 안팎이다(문제 기록 58).
+    # 대조 전체(한 줄로 돌리면 약 19~25분)를 core·commands로 나눠 병렬로 돌려 한 작업이 13분 안팎이다(문제 기록 58).
     # 화면이 필요한 rust/shell/test/run.mjs는 흔들려서 넣지 않는다.
+    # harness-fast·harness-slow: 진입 파일은 실행 파일이 없으면 닫히므로(결정 8-77) 실행 파일을 만든 뒤 하네스 Node 시험 전체를 돌린다.
+    #   ubuntu의 harness-unit은 실행 파일을 만들 수 없어 실행 파일이 필요한 시험(skipNoNative)을 건너뛰고, 그것들은 여기서 돈다.
     name: rust (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [core, commands, entries, shell]
+        part: [core, commands, shell, harness-fast, harness-slow]
     env:
       # 로컬 빌드와 같은 버전·타깃. 기본 호스트가 GNU라 산출물이 rust/target/release에 생겨 대조 스크립트 경로가 같다.
       RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
@@ -98,8 +100,14 @@ jobs:
           key: rust-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock', 'rust/shell/Cargo.lock') }}
           restore-keys: rust-${{ matrix.part }}-
       - name: Parity (${{ matrix.part }})
-        if: matrix.part != 'shell'
+        if: contains(fromJSON('["core","commands"]'), matrix.part)
         run: node scripts/parity/run-all.mjs --group ${{ matrix.part }}
+      - name: Build the harness exe
+        if: startsWith(matrix.part, 'harness-')
+        run: node scripts/build-native.mjs
+      - name: Harness tests with the exe (${{ matrix.part }})
+        if: startsWith(matrix.part, 'harness-')
+        run: node scripts/test.mjs --${{ matrix.part == 'harness-fast' && 'fast' || 'slow' }}
       - name: Shell build and unit tests
         if: matrix.part == 'shell'
         run: |

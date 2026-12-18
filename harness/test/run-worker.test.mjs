@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from '../operator/run-worker.mjs';
 import { writeVerified } from '../operator/agy-check.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 // 이슈 #10(T7)의 끝나는 조건을 가짜 CLI 주입으로 확인한다(실제 모델을 부르지 않는다).
 // 기존 operator-worker.test.mjs는 재시도·결과 파일 검사·금지 경로·pid·중단 등 러너 공통 동작을 이미 덮는다.
@@ -485,7 +486,7 @@ test('run-7 결함: 러너가 출력 없이 멈추면(제공사 503 재시도) �
   assert.match(r.rec.failures[0], /출력하지 않아 종료했습니다/);
 });
 
-test('run-8 결함: 명령줄로 실행해도 돈다(진입점 뒤에 둔 상수의 초기화 전 접근 없음)', T, async () => {
+test('run-8 결함: 명령줄로 실행해도 돈다(진입점 뒤에 둔 상수의 초기화 전 접근 없음)', { ...T, skip: skipNoNative }, async () => {
   const s = setup();
   const gh = `${s.root}/fake-gh.mjs`;
   writeFileSync(gh, "console.log(JSON.stringify({ body: '본문' }));");

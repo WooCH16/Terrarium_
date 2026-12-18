@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { decide } from '../policy.mjs';
 import { loadModeDocs } from '../operator/launch.mjs';
 import { inputText } from '../operator/run-worker.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROLES = ['coordinator', 'advisor', 'operator', 'worker', 'reviewer'];
@@ -68,7 +69,7 @@ test('워커 입력에 워커 스킬 점검표가 붙고, frontmatter와 금지 
   assert.ok(t.indexOf('# 이슈 하나 끝내기') < t.indexOf('# 워커 입력 (이슈 #7)'));
 });
 
-test('setup은 코디네이터·어드바이저 스킬을 실행 폴더에 채워 설치하고, 어드바이저 정의에 skills 칸을 넣는다', () => {
+test('setup은 코디네이터·어드바이저 스킬을 실행 폴더에 채워 설치하고, 어드바이저 정의에 skills 칸을 넣는다', { skip: skipNoNative }, () => {
   const run = join(mkdtempSync(join(tmpdir(), 'skills-')), 'run');
   const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -91,7 +92,7 @@ test('훅: 코디네이터는 자기 스킬은 부르고 다른 역할의 스킬
   for (const n of ['advisor-proposal', 'operator-work', 'worker-issue', 'reviewer-verdict']) assert.equal(call(n).allow, false, n);
 });
 
-test('분야 지식: setup이 지식 파일을 스킬 옆에 설치하고, 스킬이 가리키는 경로는 설치된 파일이며 어드바이저는 읽기만 할 수 있다', () => {
+test('분야 지식: setup이 지식 파일을 스킬 옆에 설치하고, 스킬이 가리키는 경로는 설치된 파일이며 어드바이저는 읽기만 할 수 있다', { skip: skipNoNative }, () => {
   const run = join(mkdtempSync(join(tmpdir(), 'knowledge-')), 'run').replaceAll('\\', '/');
   const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -115,7 +116,7 @@ test('분야 지식: setup이 지식 파일을 스킬 옆에 설치하고, 스�
   }
 });
 
-test('분야 지식: 어드바이저 대역(--advisor-stub)에는 지식 파일을 설치하지 않는다', () => {
+test('분야 지식: 어드바이저 대역(--advisor-stub)에는 지식 파일을 설치하지 않는다', { skip: skipNoNative }, () => {
   const run = join(mkdtempSync(join(tmpdir(), 'knowledge-stub-')), 'run');
   const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone', '--advisor-stub'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);

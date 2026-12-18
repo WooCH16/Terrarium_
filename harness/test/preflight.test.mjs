@@ -8,6 +8,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { runPreflight, formatReport, MIN_PROVIDERS } from '../preflight.mjs';
 import { parseUsage } from '../operator/agy-check.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CFG = {
@@ -121,7 +122,7 @@ test('#21: claude CLI는 코디네이터 검사와 모델 검사에서 한 번�
   assert.equal(d.calls.filter((c) => c === 'claude --version').length, 1);
 });
 
-test('#21: 명령줄 사용법 오류는 종료 코드 2', () => {
+test('#21: 명령줄 사용법 오류는 종료 코드 2', { skip: skipNoNative }, () => {
   for (const args of [['--bogus'], ['--repo'], ['--repo', 'not a repo'], ['--run'], ['--run', 'no-such-folder']]) {
     const r = spawnSync(process.execPath, [join(harnessDir, 'preflight.mjs'), ...args], { encoding: 'utf8' });
     assert.equal(r.status, 2, args.join(' '));

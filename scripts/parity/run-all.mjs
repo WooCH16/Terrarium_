@@ -13,10 +13,10 @@ const root = join(here, '..', '..');
 const args = process.argv.slice(2);
 const cargo = args.includes('--cargo') ? args[args.indexOf('--cargo') + 1] : 'cargo';
 const quick = args.includes('--quick');
-// CI에서 셋으로 나눠 병렬로 돌린다(각각 cargo build부터). 기본은 all(전부).
-//   core: cargo test·코퍼스·무작위 대조·직접 대조  commands: 명령 시험·워커 대조  entries: 진입 파일·합치기·올리기·agy·설치·guard 파일시스템
+// CI에서 둘로 나눠 병렬로 돌린다(각각 cargo build부터). 기본은 all(전부).
+//   core: cargo test(골든 재생 포함)·코퍼스·무작위 대조·직접 대조  commands: 명령 시험·워커 대조·guard 파일시스템
 const group = args.includes('--group') ? args[args.indexOf('--group') + 1] : 'all';
-if (!['all', 'core', 'commands', 'entries'].includes(group)) throw new Error(`--group은 all, core, commands, entries 중 하나여야 한다: ${group}`);
+if (!['all', 'core', 'commands'].includes(group)) throw new Error(`--group은 all, core, commands 중 하나여야 한다: ${group}`);
 const want = (g) => group === 'all' || group === g;
 const rel = join(root, 'rust', 'target', 'release');
 const work = mkdtempSync(join(tmpdir(), 'parity-'));
@@ -61,14 +61,8 @@ if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), q
     if (want('commands')) {
     node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
-    }
-    if (want('entries')) {
-    node('진입 파일 대조(Node·Rust)', 'entry-diff.mjs', join(rel, 'terrarium-harness.exe'));
-    node('합치기 대조(Node·Rust)', 'merge-diff.mjs', join(rel, 'terrarium-harness.exe'));
-    node('올리기·트레인 대조(Node·Rust)', 'push-diff.mjs', join(rel, 'terrarium-harness.exe'));
-    node('agy 훅·묻기 대조(Node·Rust)', 'agy-diff.mjs', join(rel, 'terrarium-harness.exe'));
-    node('설치 대조(Node·Rust)', 'setup-diff.mjs', join(rel, 'terrarium-harness.exe'));
-    node('agy 확인 대조(Node·Rust)', 'agy-verify-diff.mjs', join(rel, 'terrarium-harness.exe'));
+    // 진입 파일을 Node 쪽으로 돌려 비교하던 대조 여섯(진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인)은 결정 8-77에서 지웠다.
+    // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/node-removal-inventory.md.
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
     }
   }

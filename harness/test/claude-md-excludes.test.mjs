@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { claudeMdExcludes, sessionSettings } from '../operator/launch.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..').replace(/\\/g, '/');
 const fwd = (p) => p.replace(/\\/g, '/');
@@ -21,7 +22,7 @@ test('#22: 전역 CLAUDE.md·rules와 상위 폴더마다의 CLAUDE.md를 빼고
   assert.ok(!ex.some((p) => p.includes('//')), ex.join(' '));
 });
 
-test('#22: setup이 만든 코디네이터 설정에 claudeMdExcludes가 있다', () => {
+test('#22: setup이 만든 코디네이터 설정에 claudeMdExcludes가 있다', { skip: skipNoNative }, () => {
   const run = fwd(join(mkdtempSync(join(tmpdir(), 'cme-')), 'run'));
   const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
