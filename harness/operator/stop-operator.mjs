@@ -125,5 +125,6 @@ export async function main(argv, env = process.env, deps = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2));
+  const { runNative } = await import('../native.mjs');
+  process.exitCode = runNative('stop-operator', process.argv.slice(2)) ?? await main(process.argv.slice(2));
 }

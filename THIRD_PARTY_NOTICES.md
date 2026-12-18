@@ -30,3 +30,7 @@ The MIT license text and copyright notice for each MIT-licensed skill are in tha
 ## Not included
 
 `karpathy-guidelines` is not bundled: its repository declares MIT in its README and metadata but has no `LICENSE` file or copyright holder.
+
+## Rust libraries
+
+The Rust build of the app (`Terrarium.exe`, `terrarium-harness.exe`, `WebView2Loader.dll`) includes third-party libraries. Their licenses are in `rust/THIRD_PARTY_LICENSES.txt`, installed as `resources/THIRD_PARTY_LICENSES.txt`.

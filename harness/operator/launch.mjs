@@ -1,4 +1,6 @@
 // 오퍼레이터 세션 실행기: 모드 문서, 세션 설정, 자식 claude 실행, 하달 이름 공간 정리.
+import { guardCommandPrefix, guardBinFromEnv } from '../guard-command.mjs';
+import { wrapWithJob } from '../supervisor.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, lstatSync, realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { createHash } from 'node:crypto';
@@ -92,7 +94,7 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
     if (/["`$%]|[\p{Cc}\p{Zl}\p{Zp}]/u.test(fwd(p))) throw new ConfigError(`훅 명령에 쓸 수 없는 문자가 경로에 있습니다: ${JSON.stringify(String(p)).slice(0, 80)}`);
   }
   const role = worker ? 'worker' : mode === 'advise' ? 'advisor-escalation' : `operator-${mode}`;
-  let command = `node "${fwd(harnessDir)}/guard.mjs" --config "${fwd(run)}/harness.json" --role ${role} --handoff ${handoff}`;
+  let command = `${guardCommandPrefix(fwd(harnessDir))} --config "${fwd(run)}/harness.json" --role ${role} --handoff ${handoff}`;
   if (issue != null) {
     if (!Number.isSafeInteger(issue) || !/^[1-9]\d{0,8}$/.test(String(issue))) throw new Error('이슈 번호는 9자리 이하의 양의 정수여야 합니다');
     command += ` --issue ${issue}`;
@@ -106,6 +108,8 @@ export function sessionSettings({ mode, handoff, run, harnessDir, issue, worktre
     claudeMdExcludes: claudeMdExcludes(worker ? worktree : mode === 'advise' ? adviseCwd(run, handoff) : sessionCwd(run, handoff)),
     env: {
       HARNESS_REQUIRE_ROLE: '1',
+      // Rust 가드를 켠 경우 오퍼레이터의 Bash(run-worker)까지 전해 워커 훅 명령도 같은 실행 파일을 쓰게 한다(켜지 않으면 키 없음).
+      ...(guardBinFromEnv() ? { HARNESS_GUARD_BIN: guardBinFromEnv() } : {}),
       // 세션 cwd는 실행 폴더 밖이라 스크립트(run-worker, merge-adapter-* 등)가 실행 폴더를 이 값으로만 찾는다.
       ...(worker ? {} : { HARNESS_RUN_DIR: fwd(run) }),
       CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '1',
@@ -193,7 +197,9 @@ export function launchSession(opts, deps = {}) {
     };
     let child;
     try {
-      child = spawn(bin, args, { cwd, env: { ...process.env, ...settings.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      // HARNESS_JOB_BIN이 있으면 감독자(job-run) 안에서 띄워, 세션이 끝나거나 하네스가 죽을 때 분리된 워커까지 정리한다(알려진 한계 8번).
+      const wrapped = wrapWithJob(bin, args);
+      child = spawn(wrapped.bin, wrapped.args, { cwd, env: { ...process.env, ...settings.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     } catch (e) {
       finish(-1, e.message);
       return;
