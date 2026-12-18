@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import * as P from '../operator/protocol.mjs';
-import { publicOkOf, difficultyOf } from '../operator/runners.mjs';
+import * as P from './oracle/operator/protocol.mjs';
+import { publicOkOf, difficultyOf } from './oracle/operator/runners.mjs';
 
-const dirs = ['../operator/', '../'].map((d) => fileURLToPath(new URL(d, import.meta.url)));
+const dirs = ['../operator/', '../', './oracle/operator/', './oracle/'].map((d) => fileURLToPath(new URL(d, import.meta.url)));
 // 주석을 뺀 코드에서 찾는다(주석의 설명 글은 괜찮다).
 const code = (text) => text.split(/\r?\n/).map((l) => l.replace(/(^|[^:'"`])\/\/.*$/, '$1')).join('\n');
 

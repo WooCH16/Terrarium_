@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { harnessPath } from './real-harness.mjs';
 
-const harnessDir = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
+const harnessDir = harnessPath('.').replace(/\\/g, '/').replace(/\/$/, '');
 export const WORKFLOW_BRANCH = 'harness/add-workflows';
 const HOOKS_SINK = process.platform === 'win32' ? '\\\\.\\NUL' : '/dev/null';
 

@@ -5,9 +5,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
 import { envPassRows } from './env-pass-rows.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
+const load = (m) => import(pathToFileURL(harnessModule(root, m)).href);
 const body = await load('operator/issue-body.mjs');
 const report = await load('operator/report.mjs');
 const decision = await load('operator/decision.mjs');

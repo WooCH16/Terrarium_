@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide } from '../policy.mjs';
-import { loadModeDocs } from '../operator/launch.mjs';
-import { inputText } from '../operator/run-worker.mjs';
+import { decide } from './oracle/policy.mjs';
+import { loadModeDocs } from './oracle/operator/launch.mjs';
+import { inputText } from './oracle/operator/run-worker.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');

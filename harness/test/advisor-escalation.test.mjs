@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { parseAdvisorReply, main } from '../operator/ask-advisor.mjs';
-import { decide } from '../policy.mjs';
-import { sessionSettings } from '../operator/launch.mjs';
+import { parseAdvisorReply, main } from './oracle/operator/ask-advisor.mjs';
+import { decide } from './oracle/policy.mjs';
+import { sessionSettings } from './oracle/operator/launch.mjs';
 
 const HARNESS = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
 

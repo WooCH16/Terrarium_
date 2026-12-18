@@ -4,8 +4,8 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCoordinatorConfig, CoordinatorConfigError, DEFAULT_COORDINATOR_CONFIG } from '../config.mjs';
-import { ADVICE_LIMIT } from '../operator/run-reviewer.mjs';
+import { loadCoordinatorConfig, CoordinatorConfigError, DEFAULT_COORDINATOR_CONFIG } from './oracle/config.mjs';
+import { ADVICE_LIMIT } from './oracle/operator/run-reviewer.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (p) => JSON.parse(readFileSync(join(harnessDir, p), 'utf8'));

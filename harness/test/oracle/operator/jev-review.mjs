@@ -14,11 +14,12 @@
 import { readFileSync } from 'node:fs';
 import { readNoul } from './jev.mjs';
 import { REPORT_HEAD, REPORT_SECTIONS, REPORT_TABLE, FIX_SELF, FIX_OWNER } from './protocol.mjs';
+import { harnessUrl } from '../real-harness.mjs';
 
 export { REPORT_SECTIONS };
 export const UNIT_SECTIONS = ['목표', '완료 기준', '먼저 끝나야 할 것', '전제·위험'];
 
-export const REVIEWER_DOC = new URL('../reviewer/AGENT.md', import.meta.url);
+export const REVIEWER_DOC = harnessUrl('reviewer/AGENT.md');
 export const QUESTION_NAMES = ['met', 'evidence', 'scope', 'decidable', 'checkable'];
 // 거부 이유의 표시(결정 8-44). scope 질문이 아니오인 기준만 사용자 결정이다. 코드 검사의 거부는 늘 스스로 고침이다.
 export { FIX_SELF, FIX_OWNER };

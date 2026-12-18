@@ -2,9 +2,10 @@
 // 가짜 홈은 워크트리 밖에 둔다. USERPROFILE·HOME만 바꾸므로 사용자의 전역 agy 설정(훅·MCP·플러그인)은 들어오지 않고 로그인은 유지된다(T8 2차).
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { harnessPath } from '../real-harness.mjs';
 
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
-const script = (name) => fwd(fileURLToPath(new URL(`../worker/${name}`, import.meta.url)));
+const script = (name) => fwd(harnessPath(`worker/${name}`));
 const HOOK_MARGIN_S = 5 * 60; // 훅 제한 시간은 질문 대기보다 길어야 한다
 const DEFAULT_WAIT_MS = 30 * 60 * 1000; // pi-ask.js의 기본 대기와 같다
 export const AGY_READ_DOMAINS = ['registry.npmjs.org'];

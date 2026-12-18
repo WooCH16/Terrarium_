@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { main, workerTypeOf, latestReport, findIssueWorktree, readAdviceLog, MAX_ADVICE_CHARS } from '../operator/run-reviewer.mjs';
-import { collectAllowed } from '../operator/merge-adapter.mjs';
+import { main, workerTypeOf, latestReport, findIssueWorktree, readAdviceLog, MAX_ADVICE_CHARS } from './oracle/operator/run-reviewer.mjs';
+import { collectAllowed } from './oracle/operator/merge-adapter.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];

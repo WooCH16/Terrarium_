@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, resolve as resolvePath } from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { killTree } from './launch.mjs';
+import { killTree } from './kill-tree.mjs';
 
 export const WORKER_TYPES = ['claude', 'gemini', 'muse'];
 export const CLIS = ['pi', 'agy', 'claude'];

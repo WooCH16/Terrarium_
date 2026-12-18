@@ -7,10 +7,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main as runOperator } from '../operator/run-operator.mjs';
-import { decisionPlan, decisionIssueBody } from '../operator/decision.mjs';
-import { STATES, ENSURED_LABELS } from '../operator/report.mjs';
-import { DECISION_LABEL, LABEL } from '../operator/protocol.mjs';
+import { main as runOperator } from './oracle/operator/run-operator.mjs';
+import { decisionPlan, decisionIssueBody } from './oracle/operator/decision.mjs';
+import { STATES, ENSURED_LABELS } from './oracle/operator/report.mjs';
+import { DECISION_LABEL, LABEL } from './oracle/operator/protocol.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -131,14 +131,14 @@ test('8-44 run-operator: 결정필요 라벨이 붙은 결정 이슈는 작업�
 });
 
 test('8-44 재작업 한도는 5번이다', async () => {
-  const { loadOperatorConfig } = await import('../operator/config.mjs');
+  const { loadOperatorConfig } = await import('./oracle/operator/config.mjs');
   const cfg = loadOperatorConfig(`${realHarness}/operator/operator.config.json`);
   assert.equal(cfg.rejectLimit, 5);
 });
 
 test('8-44 loop 양식: 코디네이터 스킬이 간격·끝나는 조건·결정 옮기기·큐·멈출 때를 담고, 규칙 문서가 그 스킬을 가리킨다', async () => {
   const { readFileSync } = await import('node:fs');
-  const P = await import('../operator/protocol.mjs');
+  const P = await import('./oracle/operator/protocol.mjs');
   const skill = readFileSync(`${realHarness}/coordinator/skills/coordinator-issue-loop/SKILL.md`, 'utf8');
   assert.match(skill, /^name: coordinator-issue-loop$/m);
   assert.match(skill, /이슈 loop 7일/);
@@ -155,7 +155,7 @@ test('8-44 loop 양식: 코디네이터 스킬이 간격·끝나는 조건·결�
 });
 test('8-44 기준을 바꾸는 결정: loop는 본문의 완료 기준 표를 고친 뒤 옮기고, 끊긴 차례는 다시 큐에 넣으며, 워커 규칙이 사용자 결정을 따른다', async () => {
   const { readFileSync } = await import('node:fs');
-  const { decide } = await import('../policy.mjs');
+  const { decide } = await import('./oracle/policy.mjs');
   const skill = readFileSync(`${realHarness}/coordinator/skills/coordinator-issue-loop/SKILL.md`, 'utf8');
   assert.match(skill, /결정이 완료 기준을 바꾸면[^\n]*본문의 `## 완료 기준` 표/);
   assert.match(skill, /gh issue edit <번호> --repo \{\{REPO\}\} --body-file/);

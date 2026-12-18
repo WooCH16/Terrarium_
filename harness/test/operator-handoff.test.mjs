@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nextHandoff, handoffNames, ownsPath } from '../operator/handoff.mjs';
+import { nextHandoff, handoffNames, ownsPath } from './oracle/operator/handoff.mjs';
 
 const tmpRun = () => mkdtempSync(join(tmpdir(), 'op-handoff-')).replace(/\\/g, '/');
 

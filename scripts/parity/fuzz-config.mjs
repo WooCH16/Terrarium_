@@ -5,9 +5,10 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
+const load = (m) => import(pathToFileURL(harnessModule(root, m)).href);
 const { loadOperatorConfig } = await load('operator/config.mjs');
 const { readSecret } = await load('operator/env-file.mjs');
 const [seedArg = '1', countArg = '500', dir = 'fuzz-config', out = 'fuzz-config.jsonl'] = process.argv.slice(2);

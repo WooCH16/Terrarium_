@@ -6,10 +6,11 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
+const load = (m) => import(pathToFileURL(harnessModule(root, m)).href);
 const flow = await load('operator/github-flow.mjs');
 const slots = await load('operator/worker-slots.mjs');
 const { nextHandoff } = await load('operator/handoff.mjs');

@@ -3,8 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { harnessPath } from './real-harness.mjs';
 
-export const DEFAULT_COORDINATOR_CONFIG = join(dirname(fileURLToPath(import.meta.url)), 'coordinator.config.json');
+export const DEFAULT_COORDINATOR_CONFIG = harnessPath('coordinator.config.json');
 
 export class CoordinatorConfigError extends Error {
   constructor(message) {

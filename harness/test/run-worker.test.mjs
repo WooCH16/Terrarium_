@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { main } from '../operator/run-worker.mjs';
+import { main } from './oracle/operator/run-worker.mjs';
 import { writeVerified } from '../operator/agy-check.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 

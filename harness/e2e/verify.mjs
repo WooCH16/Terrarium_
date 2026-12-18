@@ -8,7 +8,7 @@
 // 대상 프로젝트 main의 검사(시험 통과, 정렬 동작)는 반영 뒤에만 의미가 있다.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { normPath, isInside } from '../policy.mjs';
+import { normPath, isInside } from '../test/oracle/policy.mjs';
 
 const arg = (n) => { const i = process.argv.indexOf(n); return i === -1 ? undefined : process.argv[i + 1]; };
 const run = arg('--run');

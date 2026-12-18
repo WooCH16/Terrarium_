@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { verifyAgy } from '../agy-verify.mjs';
+import { verifyAgy } from './oracle/agy-verify.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const FAKE = `

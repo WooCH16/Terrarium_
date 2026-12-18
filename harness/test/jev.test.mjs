@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { askJev, askJevWithRetry, RETRIES, findJevKey, readNoul, JevError, KEY_NAME } from '../operator/jev.mjs';
+import { askJev, askJevWithRetry, RETRIES, findJevKey, readNoul, JevError, KEY_NAME } from './oracle/operator/jev.mjs';
 
 const JEV = { endpoint: 'https://api.example.test/v1/systemone', model: 'jev-1.14.0', timeoutMs: 2000, yes: 0.7, no: 0.3 };
 const Q = { met: { type: 'noul', instructions: 'Is it met?' }, kind: { type: 'choice', instructions: 'Which?', criteria: { a_thing: 'A', b_thing: 'B' } } };

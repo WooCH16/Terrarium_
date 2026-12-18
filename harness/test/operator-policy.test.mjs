@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide } from '../policy.mjs';
-import { roleOf } from '../operator/profiles.mjs';
+import { decide } from './oracle/policy.mjs';
+import { roleOf } from './oracle/operator/profiles.mjs';
 
 const run = 'C:/run';
 const memo = `${run}/memo`;

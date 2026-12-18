@@ -1,5 +1,5 @@
 // 판정 코퍼스를 구현에 다시 넣어 결과가 기록과 같은지 대조한다. 구현은 둘 중 하나다.
-//   node scripts/parity/replay-policy.mjs <코퍼스 jsonl>                      Node의 harness/policy.mjs(기본)
+//   node scripts/parity/replay-policy.mjs <코퍼스 jsonl>                      Node의 harness/test/oracle/policy.mjs(기본)
 //   node scripts/parity/replay-policy.mjs <코퍼스 jsonl> --cmd "<실행 파일> [인자]"   Rust 등 외부 구현
 //   node scripts/parity/replay-policy.mjs --serve                                  외부 구현의 약속을 Node로 흉내(약속 시험용)
 // 외부 구현의 약속: 표준입력으로 코퍼스 한 줄(JSON)씩 받고, 한 줄마다 표준출력에 한 줄을 낸다.
@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -36,7 +37,7 @@ export function depsFrom(log) {
 }
 
 export async function nodeDecider() {
-  const { decide } = await import(pathToFileURL(join(root, 'harness', 'policy.mjs')).href);
+  const { decide } = await import(pathToFileURL(harnessModule(root, 'policy.mjs')).href);
   return (entry) => {
     try { return { result: decide(entry.input, entry.config, depsFrom(entry.deps)) }; }
     catch (e) { return { error: String(e?.message ?? e) }; }

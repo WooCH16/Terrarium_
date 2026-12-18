@@ -5,14 +5,14 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { main as waitMain } from '../operator/wait-operator.mjs';
-import { decide } from '../policy.mjs';
-import { startAndWait, writeBg, askHandlers } from '../operator/background.mjs';
+import { main as waitMain } from './oracle/operator/wait-operator.mjs';
+import { decide } from './oracle/policy.mjs';
+import { startAndWait, writeBg, askHandlers } from './oracle/operator/background.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
 after(() => { for (const d of made) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 무시 */ } } });
-const bg = pathToFileURL(fileURLToPath(new URL('../operator/background.mjs', import.meta.url))).href;
+const bg = pathToFileURL(fileURLToPath(new URL('./oracle/operator/background.mjs', import.meta.url))).href;
 
 // 가짜 스크립트: FAKE_SLEEP_MS 동안 자고 줄 하나와 종료 코드 1을 낸다(run-operator의 진입점과 같은 모양).
 const FAKE = `

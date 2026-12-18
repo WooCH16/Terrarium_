@@ -9,11 +9,11 @@ import {
   collectAllowed, excludeDependents, orderAllowed, parseDependsOn, enqueue, land, selectAdapter,
   createLocalSequential, createGithubQueue, runNodeTests, IntegrityError, StoppedError, acquireLock,
   normalizeRestComments, parsePaginated, makeFetchIssueData, isAnc, verifyChain, markedPids,
-} from '../operator/merge-adapter.mjs';
-import { main as enqueueMain } from '../operator/merge-adapter-enqueue.mjs';
-import { main as landMain } from '../operator/merge-adapter-land.mjs';
-import { main as reflectMain } from '../operator/run-reflect.mjs';
-import { ConfigError } from '../operator/config.mjs';
+} from './oracle/operator/merge-adapter.mjs';
+import { main as enqueueMain } from './oracle/operator/merge-adapter-enqueue.mjs';
+import { main as landMain } from './oracle/operator/merge-adapter-land.mjs';
+import { main as reflectMain } from './oracle/operator/run-reflect.mjs';
+import { ConfigError } from './oracle/operator/config.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');

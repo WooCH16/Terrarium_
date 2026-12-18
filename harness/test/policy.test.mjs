@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, normPath } from '../policy.mjs';
+import { decide, normPath } from './oracle/policy.mjs';
 
 const run = 'C:/run';
 const config = {

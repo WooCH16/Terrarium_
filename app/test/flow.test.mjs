@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { FlowTracker, readFlowSnapshot } from '../lib/flow.mjs';
-import { writeDispatch } from '../../harness/operator/run-operator.mjs';
-import { logWorker } from '../../harness/operator/run-worker.mjs';
+import { writeDispatch } from '../../harness/test/oracle/operator/run-operator.mjs';
+import { logWorker } from '../../harness/test/oracle/operator/run-worker.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];

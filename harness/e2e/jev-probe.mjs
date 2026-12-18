@@ -7,11 +7,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askJev, findJevKey, readNoul, JevError, KEY_NAME } from '../operator/jev.mjs';
-import { reportQuestions, proposalProblems, proposalQuestions, reportProblems, decide } from '../operator/jev-review.mjs';
-import { routingQuestions, decideRoute } from '../operator/route-issue.mjs';
-import { publicOkOf } from '../operator/runners.mjs';
-import { loadOperatorConfig } from '../operator/config.mjs';
+import { askJev, findJevKey, readNoul, JevError, KEY_NAME } from '../test/oracle/operator/jev.mjs';
+import { reportQuestions, proposalProblems, proposalQuestions, reportProblems, decide } from '../test/oracle/operator/jev-review.mjs';
+import { routingQuestions, decideRoute } from '../test/oracle/operator/route-issue.mjs';
+import { publicOkOf } from '../test/oracle/operator/runners.mjs';
+import { loadOperatorConfig } from '../test/oracle/operator/config.mjs';
 
 const harnessDir = dirname(dirname(fileURLToPath(import.meta.url))).replace(/\\/g, '/');
 const cfg = loadOperatorConfig(`${harnessDir}/operator/operator.config.json`);

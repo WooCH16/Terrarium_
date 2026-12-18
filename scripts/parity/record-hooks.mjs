@@ -1,4 +1,4 @@
-// 모듈 로드 훅: harness/policy.mjs의 decide를 감싸 호출마다 (입력, 설정, 의존 응답, 결과)를 기록하게 한다.
+// 모듈 로드 훅: harness/test/oracle/policy.mjs의 decide를 감싸 호출마다 (입력, 설정, 의존 응답, 결과)를 기록하게 한다.
 // 하네스 소스 파일은 건드리지 않는다. 읽어 들이는 글만 메모리에서 바꾼다(기록 중에만, --import로 등록했을 때만).
 const TARGET = /\/harness\/policy\.mjs$/;
 const SIGNATURE = 'export function decide(input, config, deps)';

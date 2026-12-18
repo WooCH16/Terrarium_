@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync, spawn as nodeSpawnForTest } from 'node:child_process';
-import { pruneDeadPids, loadModeDocs, sessionSettings, sessionCwd, launchSession, cleanupHandoff, removeHandoffWorktrees, pruneReflectedHandoffs } from '../operator/launch.mjs';
-import { main, makeGhDeps } from '../operator/run-operator.mjs';
-import { ConfigError } from '../operator/config.mjs';
-import { STATES, formatLine, exitCode } from '../operator/report.mjs';
+import { pruneDeadPids, loadModeDocs, sessionSettings, sessionCwd, launchSession, cleanupHandoff, removeHandoffWorktrees, pruneReflectedHandoffs } from './oracle/operator/launch.mjs';
+import { main, makeGhDeps } from './oracle/operator/run-operator.mjs';
+import { ConfigError } from './oracle/operator/config.mjs';
+import { STATES, formatLine, exitCode } from './oracle/operator/report.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');

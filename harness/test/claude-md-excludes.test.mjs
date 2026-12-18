@@ -6,7 +6,7 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { claudeMdExcludes, sessionSettings } from '../operator/launch.mjs';
+import { claudeMdExcludes, sessionSettings } from './oracle/operator/launch.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..').replace(/\\/g, '/');

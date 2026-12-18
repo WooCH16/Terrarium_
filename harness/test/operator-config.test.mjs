@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadOperatorConfig, ConfigError, AGY_GEMINI_RUNNER } from '../operator/config.mjs';
+import { loadOperatorConfig, ConfigError, AGY_GEMINI_RUNNER } from './oracle/operator/config.mjs';
 
 const defaultFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'operator', 'operator.config.json');
 const base = () => JSON.parse(readFileSync(defaultFile, 'utf8'));
