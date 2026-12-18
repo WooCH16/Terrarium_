@@ -37,7 +37,7 @@ description: Use when the user wants tests and CI to run less often by batching 
 2. 끝나는 조건의 명령을 먼저 돌려 지금 상태를 본다. 이미 충족된 조건은 고치지 말고 기록만 한다.
 3. 고칠 것은 **시험 먼저**(실패 확인 → 고침 → 통과). 작업 중에는 **바꾼 것과 관련된 시험 파일만** 돌린다.
 4. **커밋은 이슈 단위로** 나누고 메시지를 `#<번호> …`로 시작한다. 코드 변경이 없는 확인형 이슈는 끝나는 조건별 결과를 적은 확인 기록 문서가 그 이슈의 커밋이 된다.
-5. PR을 올리기 직전에 **로컬 시험은 `node scripts/test.mjs --changed <중간 브랜치>`까지만** 돌린다. 출력에 "전체를 돌립니다"가 나오면(공용 모듈을 바꾼 때) 대신 `--fast`를 돌린다. **느린 시험(`--slow`)은 로컬에서 돌리지 않는다.** PR의 CI가 돌려 준다(결정 8-49). 앱 스모크처럼 무거운 시험은 아래 "통과한 시험은 다시 돌리지 않는다"를 따른다.
+5. PR을 올리기 직전에 **로컬 시험은 `node scripts/test.mjs --changed <중간 브랜치> --fast`까지만** 돌린다. 공용 모듈을 바꿔 "전체를 돌립니다"가 나와도 `--fast`가 느린 시험을 뺀다. **느린 시험(`--slow`)은 로컬에서 돌리지 않는다.** PR의 CI가 돌려 준다(결정 8-49). 앱 스모크처럼 무거운 시험은 아래 "통과한 시험은 다시 돌리지 않는다"를 따른다.
 6. 묶음 브랜치를 push하고 PR 하나를 연다. 대상은 [중간 브랜치]. 본문에는 바꾼 것, `Closes #N`(이슈마다 한 줄), 실행한 시험과 결과 표, 반복 횟수를 넣는다.
    - **주의:** 닫기 키워드는 기본 브랜치로 병합할 때만 작동한다. 중간 브랜치 대상 PR이면 본문에 "메인 병합 뒤 닫는다"고 적고, 메인 병합 뒤 이슈를 닫는다.
 7. PR의 CI가 통과하면 **병합 커밋 방식**(`gh pr merge <N> --merge`)으로 중간 브랜치에 넣는다. 스쿼시하면 이슈별 커밋 구분이 사라진다. 그 뒤 묶음 브랜치(로컬·원격)를 지운다.
@@ -70,7 +70,7 @@ node .claude/skills/ci-batch-flow/pr-merge.mjs --title "<제목>" --body-file <�
 node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/beta] [--wait-seconds 900] [--max-open 5]
 ```
 
-로컬에서도 같은 규칙을 쓴다: `node scripts/test.mjs --changed <기준 브랜치>`. 고른 목록과 건너뛴 이유가 출력된다. 느린 시험은 로컬에서 돌리지 않는다(위 3단계 5번).
+로컬에서도 같은 고르기 규칙을 쓴다: `node scripts/test.mjs --changed <기준 브랜치> --fast`. 고른 목록과 건너뛴 이유가 출력된다. 느린 시험은 로컬에서 돌리지 않는다(위 3단계 5번).
 
 ## 통과한 시험은 다시 돌리지 않는다
 
@@ -78,7 +78,7 @@ node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/
 
 1. 시험이 통과하면 그때의 커밋을 기록에 적는다. 아직 커밋 전이면 `git diff --stat` 요지를 함께 적는다. 예: `스모크 40개 통과 @ 3d3ba93`.
 2. 다시 돌릴지는 `git diff --name-only <통과 때 커밋>`으로 그 뒤에 바뀐 파일을 보고 정한다. **바뀐 파일에 닿는 시험만** 돌린다.
-3. 앱 스모크(`npm run smoke`, `app/test/smoke.mjs`)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
+3. 앱 스모크(`npm run smoke`, `app/test/smoke.mjs`)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
 4. 하네스 시험은 바뀐 모듈의 시험 파일과 그 모듈을 불러 쓰는 시험 파일만 돌린다(`harness/test/` 안에서 모듈 이름으로 찾는다).
 5. 돌리지 않은 시험은 보고에 한 줄로 남긴다: `다시 돌리지 않음: <시험> — <통과 때 커밋> 뒤 관련 파일 변경 없음`.
 6. 관련 파일이 바뀌었는지 가릴 수 없으면(설정·공용 도우미 변경 등) 돌린다.

@@ -2,7 +2,7 @@
 //   node scripts/test.mjs           전체
 //   node scripts/test.mjs --fast    빠른 시험(SLOW 목록 제외, 1분 안쪽)
 //   node scripts/test.mjs --slow    오래 걸리는 통합 시험만(git 저장소·하위 프로세스를 많이 만든다)
-//   node scripts/test.mjs --changed <기준>   기준 브랜치와 갈라진 뒤 바뀐 파일에 닿는 시험만. 가릴 수 없으면 전체(scripts/changed-tests.mjs)
+//   node scripts/test.mjs --changed <기준> [--fast]   기준 브랜치와 갈라진 뒤 바뀐 파일에 닿는 시험만. 가릴 수 없으면 전체(scripts/changed-tests.mjs). --fast면 느린 시험 제외(로컬용)
 // - 동시 실행은 2개다(더 많으면 Windows에서 uv_spawn·메모리 오류가 난다).
 // - 진짜 모델 CLI가 불리지 않게 HARNESS_PI_BIN·HARNESS_AGY_BIN·HARNESS_CLAUDE_BIN의 기본값을 덫(harness/test/helpers/cli-trap.mjs)으로 둔다.
 //   시험이 자기 가짜를 주면 그것이 쓰인다. 덫이 불리면 harness/test/.cli-trap.log에 남고 이 스크립트가 실패로 끝난다.
@@ -27,15 +27,29 @@ export function pick(mode, files) {
   return files;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const args = process.argv.slice(2);
+// 인자 → { mode, base }. 잘못된 조합이면 null. --changed에는 --fast만 같이 줄 수 있다.
+export function parseArgs(argv) {
+  const args = [...argv];
   const at = args.indexOf('--changed');
   const base = at < 0 ? null : args.splice(at, 2)[1] ?? '';
   const mode = args.includes('--fast') ? 'fast' : args.includes('--slow') ? 'slow' : 'all';
-  if (args.some((a) => !['--fast', '--slow'].includes(a)) || (args.includes('--fast') && args.includes('--slow')) || (base !== null && (args.length > 0 || base === '' || base.startsWith('-')))) {
-    console.error('usage: node scripts/test.mjs [--fast | --slow | --changed <기준 ref>]');
+  if (args.some((a) => !['--fast', '--slow'].includes(a)) || (args.includes('--fast') && args.includes('--slow'))) return null;
+  if (base !== null && (mode === 'slow' || base === '' || base.startsWith('-'))) return null;
+  return { mode, base };
+}
+
+// --changed로 고른 결과에 mode를 적용한다. 전체로 판정돼도 --fast면 느린 시험은 뺀다.
+export function choose(files, mode, picked) {
+  return pick(mode, picked.all ? files : files.filter((f) => picked.tests.includes(f)));
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (!parsed) {
+    console.error('usage: node scripts/test.mjs [--fast | --slow | --changed <기준 ref> [--fast]]');
     process.exit(2);
   }
+  const { mode, base } = parsed;
   const files = readdirSync(testDir).filter((f) => f.endsWith('.test.mjs')).sort();
   const missing = SLOW.filter((f) => !files.includes(f));
   if (missing.length) { console.error(`SLOW 목록에 없는 파일이 있습니다: ${missing.join(', ')}`); process.exit(2); }
@@ -46,11 +60,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     picked = selectTests(changed, { root });
     console.log(`changed: 기준 ${base}, 바뀐 파일 ${changed ? changed.length : '알 수 없음'}개`);
     for (const f of changed ?? []) console.log(`  ${f}`);
-    if (picked.all) console.log(`전체를 돌립니다: ${picked.reason}`);
+    chosen = choose(files, mode, picked);
+    if (picked.all) console.log(`전체를 돌립니다: ${picked.reason}${mode === 'fast' ? ' (--fast: 느린 시험 제외)' : ''}`);
     else {
-      chosen = files.filter((f) => picked.tests.includes(f));
       console.log(`고른 시험: ${chosen.join(', ') || '없음'}${picked.app ? ' + 앱 논리 시험' : ''}`);
-      console.log(`건너뛴 하네스 시험 파일: ${files.length - chosen.length}개(바뀐 파일에 닿지 않음)`);
+      console.log(`건너뛴 하네스 시험 파일: ${files.length - chosen.length}개(바뀐 파일에 닿지 않음${mode === 'fast' ? ' 또는 느린 시험' : ''})`);
     }
   }
   const trap = join(testDir, 'helpers', 'cli-trap.mjs');
