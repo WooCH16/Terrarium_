@@ -37,7 +37,9 @@ for (const c of cand) console.log(`후보: ${c.slice(ORACLE.length)}`);
 // --who: 기준 구현마다 직접 가져오는 파일을 모두 보인다(--reached의 "<-"는 처음 닿은 한 곳뿐이다). 소비자가 비는 묶음이 삭제 차례다.
 if (process.argv.includes('--who')) {
   const direct = new Map(oracle.map((f) => [f, []]));
-  for (const f of [...roots, ...oracle]) for (const t of importsOf(f)) if (direct.has(t) && t !== f) direct.get(t).push(f.startsWith(ORACLE) ? `oracle:${f.slice(ORACLE.length)}` : f);
+  // 명령 시험이 아닌 함수 시험(harness/test/*.test.mjs)도 소비자로 센다: 모듈을 지우면 그 시험도 함께 고쳐야 한다(8-79: config·evidence-names 시험이 run-reviewer를 불러 CI가 깨졌다).
+  const everyone = files.filter((f) => !f.startsWith(ORACLE) && f !== 'scripts/parity/oracle-consumers.mjs');
+  for (const f of [...everyone, ...oracle]) for (const t of importsOf(f)) if (direct.has(t) && t !== f) direct.get(t).push(f.startsWith(ORACLE) ? `oracle:${f.slice(ORACLE.length)}` : f);
   for (const [f, who] of direct) console.log(`${f.slice(ORACLE.length)}: ${who.length ? who.join(', ') : '(없음)'}`);
 }
 if (process.argv.includes('--reached')) for (const f of [...seen].sort()) console.log(`닿음: ${f.slice(ORACLE.length)}  <- ${via.get(f)}`);
