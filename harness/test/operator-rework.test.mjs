@@ -87,7 +87,7 @@ async function dispatch(f, repo, issues, launched) {
   return { code, lines: c.out.join('\n').split('\n') };
 }
 
-test('재작업(2-3): 허용됐지만 반영하지 않은 이슈를 새 하달로 다시 하달하면 받아들여 처리하고, 앞선 하달의 반영은 새 결과를 섞지 않는다', T, { skip: skipNoRustCmd }, async () => {
+test('재작업(2-3): 허용됐지만 반영하지 않은 이슈를 새 하달로 다시 하달하면 받아들여 처리하고, 앞선 하달의 반영은 새 결과를 섞지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   // 하달 h1: 이슈 7, 8이 허용됐고 아직 반영하지 않았다.
   mkdirSync(`${f.run}/handoffs/h1`);

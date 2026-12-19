@@ -211,7 +211,7 @@ function adviceSetup(text = PROPOSAL, opts = {}) {
   return s;
 }
 
-test('#44 조언 허용: 기준마다 decidable·checkable이 예면 전달 파일로 복사하고 기록한 뒤 제안문을 지운다', async () => {
+test('#44 조언 허용: 기준마다 decidable·checkable이 예면 전달 파일로 복사하고 기록한 뒤 제안문을 지운다', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup();
   const h = sha(PROPOSAL);
   const r = await s.run(['--advice', s.file, '--advice-id', 'sort-1']);
@@ -228,7 +228,7 @@ test('#44 조언 허용: 기준마다 decidable·checkable이 예면 전달 파�
   assert.match(c.req.questions.checkable_1_1.instructions, /node --test test\/sort\.test\.mjs/);
 });
 
-test('#44 조언 거부: Jev가 아니오면 이유를 stdout과 기록에 남기고, 양식이 빠지면 Jev 없이 거부한다', async () => {
+test('#44 조언 거부: Jev가 아니오면 이유를 stdout과 기록에 남기고, 양식이 빠지면 Jev 없이 거부한다', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup(PROPOSAL, { jev: fakeJev({ decidable_1_1: 0.2 }) });
   const r = await s.run(['--advice', s.file, '--advice-id', 'sort-1']);
   assert.equal(r.code, 0, r.err.join());
@@ -247,7 +247,7 @@ test('#44 조언 거부: Jev가 아니오면 이유를 stdout과 기록에 남�
   assert.equal(jev.calls.length, 0);
 });
 
-test('2회 한도: 같은 --advice-id가 2번 거부되면 Jev를 부르지 않고 종료 코드 7, 다른 id는 따로 센다', async () => {
+test('2회 한도: 같은 --advice-id가 2번 거부되면 Jev를 부르지 않고 종료 코드 7, 다른 id는 따로 센다', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup(PROPOSAL, { jev: fakeJev({ '*': 0.1 }) });
   assert.equal((await s.run(['--advice', s.file, '--advice-id', 'sort-1'])).code, 0);
   const r2 = await s.run(['--advice', s.put(), '--advice-id', 'sort-1']);
@@ -263,7 +263,7 @@ test('2회 한도: 같은 --advice-id가 2번 거부되면 Jev를 부르지 않�
   assert.equal((await s.run(['--advice', f3, '--advice-id', 'sort-2'])).code, 0);
 });
 
-test('조언 판정이 나오지 않은 실패(6 Jev 실패, 4 제안문 변경)는 기록하지 않고 제안문을 남긴다', async () => {
+test('조언 판정이 나오지 않은 실패(6 Jev 실패, 4 제안문 변경)는 기록하지 않고 제안문을 남긴다', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup(PROPOSAL, { jev: fakeJev({}, { status: 503 }) });
   const r = await s.run(['--advice', s.file, '--advice-id', 'x']);
   assert.equal(r.code, 6);
@@ -277,7 +277,7 @@ test('조언 판정이 나오지 않은 실패(6 Jev 실패, 4 제안문 변경)
   assert.equal(existsSync(t.logFile), false);
 });
 
-test('제안문 경로: 리뷰어 전용 폴더 바로 아래의 파일만 받는다(밖, .., 하위 폴더, 비슷한 이름의 폴더, 없는 파일은 종료 코드 2)', async () => {
+test('제안문 경로: 리뷰어 전용 폴더 바로 아래의 파일만 받는다(밖, .., 하위 폴더, 비슷한 이름의 폴더, 없는 파일은 종료 코드 2)', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup();
   mkdirSync(`${s.inbox}/sub`, { recursive: true });
   writeFileSync(`${s.inbox}/sub/p.md`, PROPOSAL);
@@ -292,7 +292,7 @@ test('제안문 경로: 리뷰어 전용 폴더 바로 아래의 파일만 받�
   assert.equal(existsSync(s.file), true);
 });
 
-test('조언 인자 오류: --advice-id 없음, --issue와 섞음, id 모양, 빈 파일, 너무 긴 제안문은 종료 코드 2', async () => {
+test('조언 인자 오류: --advice-id 없음, --issue와 섞음, id 모양, 빈 파일, 너무 긴 제안문은 종료 코드 2', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup();
   for (const argv of [['--advice', s.file], ['--advice-id', 'x'], ['--advice', s.file, '--advice-id', 'x', '--issue', '7'], ['--advice', s.file, '--advice-id', 'x', '--worker-model', 'muse'],
     ['--advice', s.file, '--advice-id', '../x'], ['--advice', s.file, '--advice-id', 'a b'], ['--advice', s.file, '--advice-id', 'x'.repeat(65)]]) {
@@ -306,7 +306,7 @@ test('조언 인자 오류: --advice-id 없음, --issue와 섞음, id 모양, �
   assert.equal(existsSync(s.logFile), false);
 });
 
-test('실행 기록이 깨졌으면 한도를 셀 수 없어 종료 코드 2로 멈춘다', async () => {
+test('실행 기록이 깨졌으면 한도를 셀 수 없어 종료 코드 2로 멈춘다', { skip: skipNoRustCmd }, async () => {
   const s = adviceSetup();
   writeFileSync(s.logFile, '{"adviceId":"x","verdict":"거부"}\n{ broken\n');
   const r = await s.run(['--advice', s.file, '--advice-id', 'x']);

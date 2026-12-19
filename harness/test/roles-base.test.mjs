@@ -207,7 +207,7 @@ test('하달 기록(8-29): 모두 빠진 하달도 dispatch.json이 남고 live�
   assert.equal(readJson(`${f.run}/handoffs/h2/dispatch.json`).team, null);
 });
 
-test('하달 기록(8-29): 조사 하달도 dispatch.json(mode research, 팀)을 남긴다', T, { skip: skipNoRustCmd }, async () => {
+test('하달 기록(8-29): 조사 하달도 dispatch.json(mode research, 팀)을 남긴다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = setup();
   const repo = fakeRepo({ 4: { body: body({ team: 'sec', kind: '조사' }) } });
   const out = [];
@@ -245,7 +245,7 @@ test('워커 기록(8-29): 호출마다 start·end 한 줄씩. 재시도 3번이
 });
 
 // ---------- 시작 지점 --base (F11, 결정 8-31) ----------
-test('--base(8-31): 반영 전 하달 h1 위에서 시작한 하달의 새 워크트리에 앞 이슈의 파일이 보이고, 반영은 h1부터만 된다', T, { skip: skipNoRustCmd }, async () => {
+test('--base(8-31): 반영 전 하달 h1 위에서 시작한 하달의 새 워크트리에 앞 이슈의 파일이 보이고, 반영은 h1부터만 된다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = setup();
   const s45 = priorHandoff(f, 'h1', 45, 'quickstart.md');
   writeFileSync(`${f.run}/handoffs/h1/dispatch.json`, JSON.stringify({ team: 'plan', mode: 'work', base: null }));

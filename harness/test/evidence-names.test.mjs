@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { reportProblems, classifyEvidence, evidencePaths, issueCriteria } from '../../scripts/parity/oracle/operator/jev-review.mjs';
-import { fileCheckerAt } from '../../scripts/parity/oracle/operator/run-reviewer.mjs';
+import { fileCheckerAt } from './helpers/file-checker.mjs';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];

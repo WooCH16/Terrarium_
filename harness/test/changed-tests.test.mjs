@@ -74,7 +74,7 @@ test('역할 문서를 말하는 시험은 모두 문서 시험 목록에 있다
 });
 
 test('설명 속 이름만으로는 잇지 않고, jev-review는 리뷰어 시험에 닿는다', () => {
-  has(pick('scripts/parity/oracle/operator/jev-review.mjs'), 'run-reviewer', 'reviewer-doc');
+  has(pick('scripts/parity/oracle/operator/jev-review.mjs'), 'evidence-names', 'reviewer-doc');
   has(pick('scripts/parity/oracle/operator/profiles.mjs'), 'operator-policy', 'policy');
   assert.ok(!pick('scripts/parity/oracle/operator/decision.mjs').tests.includes('changed-tests.test.mjs'));
 });

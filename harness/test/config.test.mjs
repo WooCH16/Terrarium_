@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ADVICE_LIMIT } from '../../scripts/parity/oracle/operator/run-reviewer.mjs';
+const ADVICE_LIMIT = 2; // rust/src/port/cmd/run_reviewer.rs의 같은 이름 상수(결정 8-79: Node 기준 구현을 지움)
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (p) => JSON.parse(readFileSync(join(harnessDir, p), 'utf8'));
