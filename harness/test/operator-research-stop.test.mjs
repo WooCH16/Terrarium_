@@ -4,13 +4,14 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, exis
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main as research } from '../../scripts/parity/oracle/operator/run-research.mjs';
 import { main as stop } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
 import { main as work } from '../../scripts/parity/oracle/operator/run-operator.mjs';
 import { defaultKill } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
 import { execFileSync } from 'node:child_process';
 import { sessionCwd, launchSession } from '../../scripts/parity/oracle/operator/launch.mjs';
 import { EventEmitter } from 'node:events';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const research = rustMain('run-research');
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -50,7 +51,7 @@ const session = (run, h, body) => {
   writeFileSync(`${run}/handoffs/${h}/session.json`, typeof body === 'string' ? body : JSON.stringify(body));
 };
 
-test('run-research: h1이 진행 중이어도 막히지 않고 h2로 시작, 출력은 한 줄', async () => {
+test('run-research: h1이 진행 중이어도 막히지 않고 h2로 시작, 출력은 한 줄', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111, mode: 'work' });
   const out = collect();
@@ -67,7 +68,7 @@ test('run-research: h1이 진행 중이어도 막히지 않고 h2로 시작, 출
   assert.deepEqual(out.lines, ['#9 | 진행중 | https://example.test/issues/9']);
 });
 
-test('run-research: 실제 launchSession 설정에 --role operator-research, HARNESS_REQUIRE_ROLE=1', async () => {
+test('run-research: 실제 launchSession 설정에 --role operator-research, HARNESS_REQUIRE_ROLE=1', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111 });
   const fake = `${s.root}/fake-claude.mjs`;
@@ -90,7 +91,7 @@ test('run-research: 실제 launchSession 설정에 --role operator-research, HAR
   assert.equal(JSON.parse(readFileSync(`${s.run}/handoffs/h2/session.json`, 'utf8')).mode, 'research');
 });
 
-test('run-research: 세션 실패는 보류로 표시하고 종료 코드 1, 시작 실패는 2(재시도 없음)', async () => {
+test('run-research: 세션 실패는 보류로 표시하고 종료 코드 1, 시작 실패는 2(재시도 없음)', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const g = gh('보류');
   const out = collect();
@@ -109,7 +110,7 @@ test('run-research: 세션 실패는 보류로 표시하고 종료 코드 1, 시
   assert.match(out2.lines[0], /^오류: /);
 });
 
-test('run-research: 잘못된 인자는 종료 코드 2, 세션을 띄우지 않는다', async () => {
+test('run-research: 잘못된 인자는 종료 코드 2, 세션을 띄우지 않는다', { skip: skipNoRustCmd }, async () => {
   const bad = [
     [], ['--issue'], ['--issue', '0'], ['--issue', '-1'], ['--issue', '1.5'], ['--issue', '9007199254740993'],
     ['--issue', '1e3'], ['--issue', ' 9'], ['--issue', '9', '--issue', '9'], ['--issue', '9', '--handoff', 'h1'], ['--issues', '9'], ['9'],
@@ -126,14 +127,14 @@ test('run-research: 잘못된 인자는 종료 코드 2, 세션을 띄우지 않
   }
 });
 
-test('run-research: harness.json이 없으면 2', async () => {
+test('run-research: harness.json이 없으면 2', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   rmSync(`${s.run}/harness.json`);
   const out = collect();
   assert.equal(await research(['--issue', '9'], s.env, { ...gh(), write: out.write, launchSession: async () => ({ code: 0 }) }), 2);
 });
 
-test('stop-operator: h1의 pid에만 kill, h1 이름 공간만 정리, 종료 코드 3, h2는 그대로', async () => {
+test('stop-operator: h1의 pid에만 kill, h1 이름 공간만 정리, 종료 코드 3, h2는 그대로', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111, pids: [222, 333], mode: 'work' });
   session(s.run, 'h2', { pid: 444 });
@@ -155,7 +156,7 @@ test('stop-operator: h1의 pid에만 kill, h1 이름 공간만 정리, 종료 �
   assert.equal(out.lines.length, 0);
 });
 
-test('stop-operator: 없는 하달 번호는 2, kill과 정리를 하지 않는다', async () => {
+test('stop-operator: 없는 하달 번호는 2, kill과 정리를 하지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111 });
   let k = 0;
@@ -165,7 +166,7 @@ test('stop-operator: 없는 하달 번호는 2, kill과 정리를 하지 않는�
   assert.equal(k, 0);
 });
 
-test('stop-operator: --handoff 검증과 중복, 알 수 없는 인자', async () => {
+test('stop-operator: --handoff 검증과 중복, 알 수 없는 인자', { skip: skipNoRustCmd }, async () => {
   const bad = [
     [], ['--handoff'], ['--handoff', 'h0'], ['--handoff', 'h01'], ['--handoff', 'H1'], ['--handoff', '1'], ['--handoff', 'h1/../h2'],
     ['--handoff', '../h1'], ['--handoff', 'h1\\x'], ['--handoff', 'h1 '], ['--handoff', 'h1', '--handoff', 'h1'], ['--handoff', 'h1', '--force', 'x'], ['--issue', '9'],
@@ -182,7 +183,7 @@ test('stop-operator: --handoff 검증과 중복, 알 수 없는 인자', async (
   }
 });
 
-test('stop-operator: session.json이 없거나 깨졌거나 pid가 올바르지 않으면 2, 정리하지 않는다', async () => {
+test('stop-operator: session.json이 없거나 깨졌거나 pid가 올바르지 않으면 2, 정리하지 않는다', { skip: skipNoRustCmd }, async () => {
   const cases = [
     null,
     '{not json',
@@ -210,7 +211,7 @@ test('stop-operator: session.json이 없거나 깨졌거나 pid가 올바르지 
   }
 });
 
-test('stop-operator: kill 실패는 보고하고 2, 나머지 pid는 계속 시도하며 정리는 하지 않는다', async () => {
+test('stop-operator: kill 실패는 보고하고 2, 나머지 pid는 계속 시도하며 정리는 하지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111, pids: [222, 333] });
   const tried = [];
@@ -229,7 +230,7 @@ test('stop-operator: kill 실패는 보고하고 2, 나머지 pid는 계속 시�
   assert.ok(!/[\r\n]/.test(out.lines[0]));
 });
 
-test('stop-operator: 정리 실패는 삼키지 않고 2', async () => {
+test('stop-operator: 정리 실패는 삼키지 않고 2', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111 });
   const out = collect();
@@ -242,7 +243,7 @@ test('stop-operator: 정리 실패는 삼키지 않고 2', async () => {
   assert.match(out.lines[0], /정리 실패/);
 });
 
-test('stop-operator: 실제 정리가 실패해도(대상이 git 저장소가 아님) h2 작업 폴더는 그대로', async () => {
+test('stop-operator: 실제 정리가 실패해도(대상이 git 저장소가 아님) h2 작업 폴더는 그대로', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111 });
   session(s.run, 'h2', { pid: 444 });
@@ -256,7 +257,7 @@ test('stop-operator: 실제 정리가 실패해도(대상이 git 저장소가 �
 // ---- Fix round 1 ----
 const marker = (run, h) => `${run}/handoffs/${h}/stopped.json`;
 
-test('stop-operator: kill 전에 중단 표시(stopped.json)를 쓰고, 없는 하달에는 쓰지 않는다', async () => {
+test('stop-operator: kill 전에 중단 표시(stopped.json)를 쓰고, 없는 하달에는 쓰지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 111 });
   const seen = [];
@@ -277,7 +278,7 @@ test('stop-operator: kill 전에 중단 표시(stopped.json)를 쓰고, 없는 �
   assert.ok(!existsSync(`${s2.run}/handoffs/h5`));
 });
 
-test('stop-operator: 이미 끝났거나(endedAt) 이미 중단된(stoppedAt) 세션은 kill하지 않고 정리만, 종료 코드 3', async () => {
+test('stop-operator: 이미 끝났거나(endedAt) 이미 중단된(stoppedAt) 세션은 kill하지 않고 정리만, 종료 코드 3', { skip: skipNoRustCmd }, async () => {
   for (const extra of [{ endedAt: '2026-01-01T00:00:00Z' }, { stoppedAt: '2026-01-01T00:00:00Z' }]) {
     const s = setup();
     session(s.run, 'h1', { pid: 1002, ...extra });
@@ -297,7 +298,7 @@ test('stop-operator: 이미 끝났거나(endedAt) 이미 중단된(stoppedAt) �
   assert.equal(k, 1);
 });
 
-test('stop-operator: pid 1, 자기 pid, 부모 pid는 거부, pid는 64개까지', async () => {
+test('stop-operator: pid 1, 자기 pid, 부모 pid는 거부, pid는 64개까지', { skip: skipNoRustCmd }, async () => {
   for (const pid of [1, process.pid, process.ppid]) {
     const s = setup();
     session(s.run, 'h1', { pid });
@@ -340,7 +341,7 @@ test('defaultKill(win32): tasklist 이미지 이름이 node/claude일 때만 tas
   assert.ok(calls.some(([f]) => /taskkill/i.test(f)));
 });
 
-test('stop-operator: 이미지 불일치로 kill이 거부되면 2, 정리하지 않는다', async () => {
+test('stop-operator: 이미지 불일치로 kill이 거부되면 2, 정리하지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 4242 });
   let c = 0;
@@ -354,7 +355,7 @@ test('stop-operator: 이미지 불일치로 kill이 거부되면 2, 정리하지
   assert.match(out.lines[0], /4242/);
 });
 
-test('stop-operator: 실제 정리가 h1 브랜치와 작업 폴더를 지우고 h2는 남긴다', async () => {
+test('stop-operator: 실제 정리가 h1 브랜치와 작업 폴더를 지우고 h2는 남긴다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const memo = `${s.root}/memo`;
   const git = (...a) => execFileSync('git', ['-C', memo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'pipe', encoding: 'utf8' });
@@ -376,7 +377,7 @@ test('stop-operator: 실제 정리가 h1 브랜치와 작업 폴더를 지우고
   assert.ok(!branches.some((b) => b.includes('h1')));
 });
 
-test('run-operator: 중단 표시가 있으면 재시작하지 않고 정리와 보류 표시 없이 종료 코드 3', async () => {
+test('run-operator: 중단 표시가 있으면 재시작하지 않고 정리와 보류 표시 없이 종료 코드 3', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const g = gh();
   let launches = 0, cleans = 0;
@@ -407,7 +408,7 @@ test('run-operator: 중단 표시가 있으면 재시작하지 않고 정리와 
   assert.equal(n, 0);
 });
 
-test('run-research: 세션 중 중단 표시가 생기면 보류 표시 없이 종료 코드 3', async () => {
+test('run-research: 세션 중 중단 표시가 생기면 보류 표시 없이 종료 코드 3', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const g = gh();
   const out = collect();
@@ -420,7 +421,7 @@ test('run-research: 세션 중 중단 표시가 생기면 보류 표시 없이 �
   assert.equal(out.lines.length, 0);
 });
 
-test('launchSession: session.json에 driverPid, 끝나면 endedAt', async () => {
+test('launchSession: session.json에 driverPid, 끝나면 endedAt', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const fake = `${s.root}/fake-claude2.mjs`;
   writeFileSync(fake, 'for await (const c of process.stdin);\nprocess.exit(0);\n');
@@ -437,7 +438,7 @@ test('launchSession: session.json에 driverPid, 끝나면 endedAt', async () => 
 });
 
 // ---- Fix round 2 ----
-test('run-operator: 정리 중에 중단 표시가 생기면(재시작 틈) 두 번째 세션을 띄우지 않는다', async () => {
+test('run-operator: 정리 중에 중단 표시가 생기면(재시작 틈) 두 번째 세션을 띄우지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const g = gh();
   let launches = 0;
@@ -451,7 +452,7 @@ test('run-operator: 정리 중에 중단 표시가 생기면(재시작 틈) 두 
   assert.deepEqual(g.calls, []);
 });
 
-test('run-operator: 마지막 시도 중에 생긴 중단 표시도 보류 표시 없이 종료 코드 3', async () => {
+test('run-operator: 마지막 시도 중에 생긴 중단 표시도 보류 표시 없이 종료 코드 3', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const g = gh();
   let launches = 0, cleans = 0;
@@ -472,7 +473,7 @@ test('run-operator: 마지막 시도 중에 생긴 중단 표시도 보류 표�
   assert.equal(out.lines.length, 0);
 });
 
-test('launchSession: session.json을 쓴 직후 중단 표시가 있으면 자기 자식을 종료한다', { timeout: 5000 }, async () => {
+test('launchSession: session.json을 쓴 직후 중단 표시가 있으면 자기 자식을 종료한다', { timeout: 5000, skip: skipNoRustCmd }, async () => {
   const s = setup();
   mkdirSync(`${s.run}/handoffs/h1`, { recursive: true });
   writeFileSync(marker(s.run, 'h1'), '{}');
@@ -492,7 +493,7 @@ test('launchSession: session.json을 쓴 직후 중단 표시가 있으면 자�
   assert.equal(JSON.parse(readFileSync(`${s.run}/handoffs/h1/session.json`, 'utf8')).pid, 987654);
 });
 
-test('stop-operator: 종료 도중 session.json에 새 pid가 생기면(재시작) 지우지 않고 그 pid도 종료한다', async () => {
+test('stop-operator: 종료 도중 session.json에 새 pid가 생기면(재시작) 지우지 않고 그 pid도 종료한다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 1111, startedAt: 'a' });
   const killed = [];
@@ -511,7 +512,7 @@ test('stop-operator: 종료 도중 session.json에 새 pid가 생기면(재시�
 });
 
 // ---- Fix round 3 ----
-test('stop-operator: pid 검증 등으로 kill 전에 실패하면(종료 코드 2) 이번 호출이 만든 중단 표시는 지운다', async () => {
+test('stop-operator: pid 검증 등으로 kill 전에 실패하면(종료 코드 2) 이번 호출이 만든 중단 표시는 지운다', { skip: skipNoRustCmd }, async () => {
   const bodies = [null, '{broken', JSON.stringify({ pid: null }), JSON.stringify({ pid: 'x' }), JSON.stringify({ pids: Array.from({ length: 65 }, (_, i) => 100000 + i) })];
   for (const body of bodies) {
     const s = setup();
@@ -522,7 +523,7 @@ test('stop-operator: pid 검증 등으로 kill 전에 실패하면(종료 코드
   }
 });
 
-test('stop-operator: 이전에 있던 중단 표시는 실패해도 지우지 않는다', async () => {
+test('stop-operator: 이전에 있던 중단 표시는 실패해도 지우지 않는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', '{broken');
   writeFileSync(marker(s.run, 'h1'), '{"stoppedAt":"old"}');
@@ -530,7 +531,7 @@ test('stop-operator: 이전에 있던 중단 표시는 실패해도 지우지 �
   assert.ok(existsSync(marker(s.run, 'h1')));
 });
 
-test('stop-operator: 시작 실패로 끝난 세션(pid null + endedAt)은 kill 없이 정리하고 종료 코드 3', async () => {
+test('stop-operator: 시작 실패로 끝난 세션(pid null + endedAt)은 kill 없이 정리하고 종료 코드 3', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: null, endedAt: '2026-01-01T00:00:00Z' });
   let k = 0, c = 0;
@@ -541,7 +542,7 @@ test('stop-operator: 시작 실패로 끝난 세션(pid null + endedAt)은 kill 
   assert.ok(existsSync(marker(s.run, 'h1')));
 });
 
-test('stop-operator: 중단 표시는 session.json을 읽기 전에 쓴다(훅으로 순서 확인)', async () => {
+test('stop-operator: 중단 표시는 session.json을 읽기 전에 쓴다(훅으로 순서 확인)', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 1111 });
   const killed = [];
@@ -564,7 +565,7 @@ test('stop 보강: pid 64개는 허용, 이미지 nodemon.exe는 거부, tasklis
   assert.match(calls[0], /System32[\\/]tasklist\.exe$/i);
 });
 
-test('stop-operator: pid 64개는 통과', async () => {
+test('stop-operator: pid 64개는 통과', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pids: Array.from({ length: 64 }, (_, i) => 100000 + i) });
   let k = 0;
@@ -572,7 +573,7 @@ test('stop-operator: pid 64개는 통과', async () => {
   assert.equal(k, 64);
 });
 
-test('stop-operator: 오퍼레이터가 끝났어도(endedAt) pids의 살아 있는 워커 pid는 kill한다', async () => {
+test('stop-operator: 오퍼레이터가 끝났어도(endedAt) pids의 살아 있는 워커 pid는 kill한다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 1002, endedAt: '2026-01-01T00:00:00Z', pids: [3003, 3004] });
   const killed = [];
@@ -589,7 +590,7 @@ test('stop-operator: 오퍼레이터가 끝났어도(endedAt) pids의 살아 있
   assert.equal(k, 0);
 });
 
-test('stop-operator: pids의 죽은 pid는 다시 확인해 kill하지 않는다(오퍼레이터 pid는 그대로)', async () => {
+test('stop-operator: pids의 죽은 pid는 다시 확인해 kill하지 않는다(오퍼레이터 pid는 그대로)', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   session(s.run, 'h1', { pid: 1002, pids: [3003, 3004] });
   const killed = [];
@@ -598,7 +599,7 @@ test('stop-operator: pids의 죽은 pid는 다시 확인해 kill하지 않는다
   assert.deepEqual(killed, [1002, 3004]);
 });
 
-test('run-research: 라벨 없는 조사 이슈도 보고하고(라벨 없음), 세션 전에 라벨을 보장한다', async () => {
+test('run-research: 라벨 없는 조사 이슈도 보고하고(라벨 없음), 세션 전에 라벨을 보장한다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const out = collect();
   const order = [];
@@ -610,7 +611,7 @@ test('run-research: 라벨 없는 조사 이슈도 보고하고(라벨 없음), 
   assert.deepEqual(out.lines, ['#9 | 라벨 없음 | https://example.test/issues/9']);
 });
 
-test('run-research: 세션이 끝난 뒤에는 읽어 둔 이슈 값을 버리고 새로 읽는다(refresh → fetchIssue)', async () => {
+test('run-research: 세션이 끝난 뒤에는 읽어 둔 이슈 값을 버리고 새로 읽는다(refresh → fetchIssue)', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const order = [];
   const g = { async fetchTeam() { order.push('fetchTeam'); return null; }, async fetchIssue() { order.push('fetchIssue'); return { state: '리뷰대기', url: 'u' }; }, async setState() {}, refresh() { order.push('refresh'); } };

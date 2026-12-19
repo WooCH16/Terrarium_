@@ -5,8 +5,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { main, workerTypeOf, latestReport, findIssueWorktree, readAdviceLog, MAX_ADVICE_CHARS } from '../../scripts/parity/oracle/operator/run-reviewer.mjs';
 import { collectAllowed } from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const main = rustMain('run-reviewer');
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -60,7 +61,7 @@ function setup({ body = ISSUE_BODY, report, jev = fakeJev(), files = { 'src/sort
 }
 
 // ---------- 결과 보고서 판정 ----------
-test('#44 허용: 모든 질문이 예면 허용 댓글(두 줄)과 Jev 판단 표를 남기고 stdout은 한 줄', async () => {
+test('#44 허용: 모든 질문이 예면 허용 댓글(두 줄)과 Jev 판단 표를 남기고 stdout은 한 줄', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const r = await s.run(['--issue', '7']);
   assert.equal(r.code, 0, r.err.join());
@@ -73,7 +74,7 @@ test('#44 허용: 모든 질문이 예면 허용 댓글(두 줄)과 Jev 판단 �
   assert.ok(!text.includes('test-key'), '키는 댓글에 없다');
 });
 
-test('#44 요청: 기준마다 met·evidence 두 Noul, 상태는 보고서, 모델은 설정의 고정 ID, 키는 Authorization에만', async () => {
+test('#44 요청: 기준마다 met·evidence 두 Noul, 상태는 보고서, 모델은 설정의 고정 ID, 키는 Authorization에만', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   await s.run(['--issue', '7']);
   const [c] = s.jev.calls;
@@ -88,7 +89,7 @@ test('#44 요청: 기준마다 met·evidence 두 Noul, 상태는 보고서, 모�
   assert.deepEqual(c.req.state, { report: s.report });
 });
 
-test('#44 거부: 아니오나 애매(0.3~0.7)가 하나라도 있으면 거부하고 그 질문과 확률을 이유로 남긴다', async () => {
+test('#44 거부: 아니오나 애매(0.3~0.7)가 하나라도 있으면 거부하고 그 질문과 확률을 이유로 남긴다', { skip: skipNoRustCmd }, async () => {
   for (const [probs, re] of [[{ met_2: 0.1 }, /아니오 \(0\.10\): 충족으로 적혔는가 — 기준 2: 문서가 있다/], [{ evidence_1: 0.5 }, /판단이 서지 않음 \(0\.50\): 근거 위치가 구체적인가 — 기준 1: 정렬 옵션이 있다/]]) {
     const s = setup({ jev: fakeJev(probs) });
     const r = await s.run(['--issue', '7']);
@@ -101,7 +102,7 @@ test('#44 거부: 아니오나 애매(0.3~0.7)가 하나라도 있으면 거부�
   }
 });
 
-test('결정 8-44: 거부 이유마다 [스스로 고침] 또는 [사용자 결정]을 붙인다. scope는 허용·거부를 바꾸지 않는다', async () => {
+test('결정 8-44: 거부 이유마다 [스스로 고침] 또는 [사용자 결정]을 붙인다. scope는 허용·거부를 바꾸지 않는다', { skip: skipNoRustCmd }, async () => {
   // 기준 2가 미충족이고, 그 기준은 이슈 범위 안에서 고칠 수 없다(scope_2 아니오) → 사용자 결정. 기준 1의 근거가 애매 → 스스로 고침.
   let s = setup({ jev: fakeJev({ met_2: 0.1, scope_2: 0.1, evidence_1: 0.5, scope_1: 0.5 }) });
   await s.run(['--issue', '7']);
@@ -119,7 +120,7 @@ test('결정 8-44: 거부 이유마다 [스스로 고침] 또는 [사용자 결�
   assert.match(s.posted[0].text, /^- \[스스로 고침\] /m);
 });
 
-test('#44 코드 검사: 해시 줄·칸·완료 기준 표·근거 파일에 문제가 있으면 Jev를 부르지 않고 거부한다', async () => {
+test('#44 코드 검사: 해시 줄·칸·완료 기준 표·근거 파일에 문제가 있으면 Jev를 부르지 않고 거부한다', { skip: skipNoRustCmd }, async () => {
   const cases = [
     [(h) => reportOf(h).replace(/커밋 해시: .*/, `커밋 해시: ${h}\n커밋 해시: ${h}`), /커밋 해시/, ISSUE_BODY],
     [(h) => reportOf(h).replace('### 남은 문제\n없음\n', ''), /`남은 문제` 칸이 없습니다/, ISSUE_BODY],
@@ -141,7 +142,7 @@ test('#44 코드 검사: 해시 줄·칸·완료 기준 표·근거 파일에 �
   }
 });
 
-test('#44 Jev 실패는 판정이 아니다: 429·500은 종료 코드 6, 댓글 없음. 키가 없으면 종료 코드 2', async () => {
+test('#44 Jev 실패는 판정이 아니다: 429·500은 종료 코드 6, 댓글 없음. 키가 없으면 종료 코드 2', { skip: skipNoRustCmd }, async () => {
   for (const status of [429, 500]) {
     const s = setup({ jev: fakeJev({}, { status }) });
     const r = await s.run(['--issue', '7']);
@@ -156,7 +157,7 @@ test('#44 Jev 실패는 판정이 아니다: 429·500은 종료 코드 6, 댓글
   assert.equal(s.jev.calls.length, 0);
 });
 
-test('#44 병합 어댑터의 collectAllowed가 허용 댓글을 허용으로, 거부 댓글을 허용 아님으로 읽는다', async () => {
+test('#44 병합 어댑터의 collectAllowed가 허용 댓글을 허용으로, 거부 댓글을 허용 아님으로 읽는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const r = await s.run(['--issue', '7']);
   const url = r.out[0].split(' | ')[0];
@@ -174,7 +175,7 @@ test('#44 병합 어댑터의 collectAllowed가 허용 댓글을 허용으로, �
   assert.deepEqual(collectAllowed(issues), []);
 });
 
-test('보고서가 없거나 인자가 틀리면 종료 코드 2, 댓글 없음', async () => {
+test('보고서가 없거나 인자가 틀리면 종료 코드 2, 댓글 없음', { skip: skipNoRustCmd }, async () => {
   const none = setup();
   none.comments = [{ body: '그냥 댓글' }];
   assert.equal((await none.run(['--issue', '7'])).code, 2);
@@ -187,34 +188,15 @@ test('보고서가 없거나 인자가 틀리면 종료 코드 2, 댓글 없음'
   assert.equal(s.posted.length, 0);
 });
 
-test('댓글 게시가 실패하면 종료 코드 5', async () => {
+test('댓글 게시가 실패하면 종료 코드 5', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const r = await s.run(['--issue', '7'], { deps: { postComment: async () => { throw new Error('gh 실패'); } } });
   assert.equal(r.code, 5);
 });
 
-test('workerTypeOf와 latestReport', () => {
-  assert.equal(workerTypeOf('- 워커 모델: muse (x)'), 'muse');
-  assert.equal(workerTypeOf('워커 모델: `gemini`'), 'gemini');
-  assert.equal(workerTypeOf('- 워커 모델: codex'), null);
-  const h = 'c'.repeat(40);
-  const rep = latestReport([{ body: `## 결과 보고서\n커밋 해시: ${'1'.repeat(40)}` }, { body: 'x' }, { body: `## 결과 보고서\n커밋 해시: ${h}` }]);
-  assert.equal(rep.hash, h);
-  assert.equal(latestReport([{ body: 'x' }]), null);
-  assert.equal(latestReport([{ body: `## 결과 보고서\n커밋 해시: ${'A'.repeat(40)}` }]).hash, null);
-});
-
-test('findIssueWorktree: 하달 번호가 가장 큰 이슈 워크트리를 고르고, 없으면 null', () => {
-  const root = fwd(mkdtempSync(`${fwd(tmpdir())}/fw-`));
-  made.push(root);
-  assert.equal(findIssueWorktree(root, 7), null);
-  for (const d of ['h1/issue-7', 'h2/issue-7', 'h10/issue-8', 'x/issue-7']) mkdirSync(`${root}/worktrees/${d}`, { recursive: true });
-  assert.equal(findIssueWorktree(root, 7), `${root}/worktrees/h2/issue-7`);
-  assert.equal(findIssueWorktree(root, 8), `${root}/worktrees/h10/issue-8`);
-  assert.equal(findIssueWorktree(root, 9), null);
-});
-
 // ---------- 조언 판정 (ADR 0006, 판정자 Jev) ----------
+const MAX_ADVICE_CHARS = 16000; // rust/src/port/cmd/run_reviewer.rs의 같은 이름 상수
+const readAdviceLog = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim() !== '').map((l) => JSON.parse(l)) : []);
 const PROPOSAL = '# 제안문: 정렬\n\n## 작업 단위 1: 정렬\n### 목표\n정렬\n### 완료 기준\n| 기준 | 확인 방법 |\n|---|---|\n| list --sort title이 가나다순으로 출력한다 | node --test test/sort.test.mjs |\n### 먼저 끝나야 할 것\n없음\n### 전제·위험\n없음\n';
 const sha = (text) => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
 
@@ -333,7 +315,7 @@ test('실행 기록이 깨졌으면 한도를 셀 수 없어 종료 코드 2로 
   assert.equal(s.jev.calls.length, 0);
 });
 
-test('#25: Jev가 한 번 503이어도 스크립트가 다시 불러 판정을 남긴다(종료 코드 0)', async () => {
+test('#25: Jev가 한 번 503이어도 스크립트가 다시 불러 판정을 남긴다(종료 코드 0)', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   let n = 0;
   const flaky = async (url, init) => (++n === 1 ? { status: 503, text: async () => 'down' } : s.jev.fetch(url, init));

@@ -9,6 +9,7 @@
 - CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).
 - 하네스 진입 파일이 하네스 실행 파일(Rust)이 없을 때 Node 구현으로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부). Node 구현은 시험·대조의 기준으로만 남았다([인벤토리](docs/checks/node-removal-inventory.md), 결정 8-77). 개발 폴더에서는 `node scripts/build-native.mjs`를 먼저 돌려야 하네스가 돈다.
 - Node 구현(판정·프로토콜·설정·흐름·명령 본문 모듈 40개)을 `harness/`에서 `scripts/parity/oracle/`(대조용 스크립트 자리)로 옮기고, 남는 소비자가 없던 6개(`agy-verify`·`compact-notice`·`config`·`github-workflows`·`worker/agy-guard`·`worker/agy-mcp`)는 지웠다(34개가 남는다). 지운 모듈의 시험은 실행 파일(Rust)의 출력을 보는 시험으로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. Electron 앱이 직접 쓰는 5개 파일만 `harness/operator/`에 남고, 개발 도구 `harness/e2e/`·`harness/stubs/*.mjs`는 설치 파일에서 빠졌다(결정 8-78, [인벤토리](docs/checks/node-removal-inventory.md)).
+- 명령 시험이 `main`만 쓰던 Node 모듈 8개(`wait-operator`·`run-research`·`run-reflect`·`merge-adapter-enqueue`·`merge-adapter-land`·`result-draft`·`ask-advisor`·`run-reviewer`)도 지웠다. 시험은 Rust 시험 실행 파일을 곧바로 부르고, 함수 시험 4개는 Rust 단위 시험으로 옮겼다(결정 8-79). 대조용 Node 구현은 26개가 남는다.
 - 판정·함수 대조의 기대값을 `rust/tests/golden`에 얼려 `cargo test`가 Node 없이 재생한다. 윈도우 CI가 실행 파일을 만든 뒤 하네스 시험 전체를 돌린다. Electron 판 `npm run dist`는 실행 파일을 만들어 설치 파일에 넣는다.
 
 ## [0.4.0-beta.1] - 2026-12-18 (Windows, 미리보기)

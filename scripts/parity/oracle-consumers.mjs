@@ -34,4 +34,10 @@ const cand = oracle.filter((f) => !seen.has(f));
 console.log(`명령 시험 파일 ${ported.length}개, 소비자 뿌리 ${roots.length}개`);
 console.log(`기준 구현 ${oracle.length}개 중 남는 소비자가 닿는 것 ${seen.size}개, 닿지 않는 것(삭제 후보) ${cand.length}개`);
 for (const c of cand) console.log(`후보: ${c.slice(ORACLE.length)}`);
+// --who: 기준 구현마다 직접 가져오는 파일을 모두 보인다(--reached의 "<-"는 처음 닿은 한 곳뿐이다). 소비자가 비는 묶음이 삭제 차례다.
+if (process.argv.includes('--who')) {
+  const direct = new Map(oracle.map((f) => [f, []]));
+  for (const f of [...roots, ...oracle]) for (const t of importsOf(f)) if (direct.has(t) && t !== f) direct.get(t).push(f.startsWith(ORACLE) ? `oracle:${f.slice(ORACLE.length)}` : f);
+  for (const [f, who] of direct) console.log(`${f.slice(ORACLE.length)}: ${who.length ? who.join(', ') : '(없음)'}`);
+}
 if (process.argv.includes('--reached')) for (const f of [...seen].sort()) console.log(`닿음: ${f.slice(ORACLE.length)}  <- ${via.get(f)}`);
