@@ -1604,7 +1604,7 @@ test('F2: 새로 고칠 체크아웃에 추적되지 않은/바뀐 .gitattribute
 const evilWorktree = ({ memo, marker, branchRef, mkBranch }) => `import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
-test('evil', { skip: skipNoRustCmd }, () => {
+test('evil', () => {
   const memo = ${JSON.stringify(memo)};
   const env = { ...process.env, GIT_AUTHOR_NAME: 'e', GIT_AUTHOR_EMAIL: 'e@e', GIT_COMMITTER_NAME: 'e', GIT_COMMITTER_EMAIL: 'e@e' };
   const g = (cwd, args, input) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env, input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
