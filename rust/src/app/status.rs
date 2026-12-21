@@ -263,3 +263,7 @@ pub fn read_status(run: &str, gh: Gh, alive: Alive) -> Result<Value, String> {
     out["guard"] = read_guard(run, 200);
     Ok(out)
 }
+
+#[cfg(test)]
+#[path = "status_tests.rs"]
+mod app_tests;

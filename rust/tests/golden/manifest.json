@@ -23,5 +23,10 @@
     "kind": "fn",
     "rows": 2550,
     "sha256": "297b32f323a95eb6923b718dd258768eea2c48de7288d34d6eaab03e20c1b4ee"
+  },
+  "fn-app.jsonl": {
+    "kind": "fn",
+    "rows": 2400,
+    "sha256": "39912a88754a48559006bad1fa48c878b09d13d2f409e120c7869b94806474ce"
   }
 }

@@ -46,7 +46,6 @@ fn basename(path: &str) -> String {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_string()
 }
 
-struct Parent(isize);
 /// 설정 화면의 에이전트 목록(app/lib/agents.mjs와 같은 값). 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
 fn agent_list(env: &Env, harness: &str) -> Value {
     let config: Value = std::fs::read_to_string(format!("{harness}/operator/operator.config.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
@@ -63,6 +62,49 @@ fn agent_list(env: &Env, harness: &str) -> Value {
     json!({ "agents": agents, "tools": term::TOOLS.split(' ').collect::<Vec<_>>() })
 }
 
+/// 기다리는 줄에 더한다. 첫 번째면 true(점검을 시작할 차례). 같은 때에 여러 번 불러도 점검은 한 번이다.
+fn join_waiting<T>(slot: &mut Option<Vec<T>>, then: T) -> bool {
+    match slot {
+        Some(waiting) => {
+            waiting.push(then);
+            false
+        }
+        None => {
+            *slot = Some(vec![then]);
+            true
+        }
+    }
+}
+
+/// 재검사 결과를 (적을 통과 여부, 터미널에 보일 이유)로 바꾼다. 점검을 돌리지 못했으면 적지 않아 다음 시작에 다시 한다.
+fn recheck_outcome(r: &Value) -> (Option<bool>, Option<String>) {
+    if !truthy(r.get("ok")) {
+        return (None, Some(format!("업데이트 뒤 사전 점검을 하지 못했습니다: {}", js_str(r.get("error")))));
+    }
+    let ok = r.pointer("/report/ok") == Some(&Value::Bool(true));
+    let failed = (!ok).then(|| {
+        let mut lines = vec!["업데이트 뒤 사전 점검에 실패했습니다.".to_string()];
+        for c in r.pointer("/report/checks").and_then(Value::as_array).into_iter().flatten() {
+            if !truthy(c.get("ok")) && c.get("required") != Some(&Value::Bool(false)) {
+                let fix = c.get("fix").filter(|f| truthy(Some(f))).map(|f| format!(" — {}", js_str(Some(f)))).unwrap_or_default();
+                lines.push(format!("- {}{fix}", js_str(c.get("label"))));
+            }
+        }
+        lines.push("오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 [사전 점검]으로 확인하세요.".into());
+        lines.join("\r\n")
+    });
+    (Some(ok), failed)
+}
+
+/// 도는 세션이 있는데 바꾸려 할 때 물을 창. 묻지 않아도 되면 None.
+fn switch_question(changed: bool, busy: usize, what: &str) -> Option<Value> {
+    (changed && busy > 0).then(|| {
+        json!({ "type": "warning", "buttons": ["확인", "돌아가기"], "defaultId": 1, "cancelId": 1, "title": "Terrarium", "message": "진행중인 세션이 있습니다.",
+            "detail": format!("돌고 있는 세션 {busy}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 {what}. 코디네이터의 지금 차례(판정·반영·보고)는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.") })
+    })
+}
+
+struct Parent(isize);
 impl HasWindowHandle for Parent {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         let handle = Win32WindowHandle::new(std::num::NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?);
@@ -224,7 +266,7 @@ impl App {
         self.stop_testgo(false);
         let d = self.test_env("TERRARIUM_TESTGO_MS").and_then(|v| v.parse::<f64>().ok()).unwrap_or(60000.0);
         self.blank_seq += 1;
-        let timeline = ui::testgo_timeline(&format!("testgo-{}", self.blank_seq), d, 800f64.min(d / 30.0), 6000f64.min(d / 6.0), 3000f64.min(d / 12.0));
+        let timeline = ui::preview_timeline(&format!("testgo-{}", self.blank_seq), d);
         let now = Instant::now();
         self.testgo = Some(timeline.into_iter().map(|x| (now + Duration::from_millis(x["at"].as_f64().unwrap_or(0.0).max(0.0) as u64), x["ev"].clone())).collect());
     }
@@ -307,7 +349,7 @@ impl App {
         }
         let Some(t) = self.term.take() else { return };
         // 이어 열 대화가 없으면 새 대화로 바로 다시 띄운다
-        if t.resuming && t.head.to_lowercase().contains("no conversation found") {
+        if term::retry_fresh(t.resuming, &t.head) {
             self.to_tower("term:data", &json!("\r\n[이어 열 대화가 없어 새 대화로 시작합니다]\r\n"));
             if let Err(e) = self.start_term(t.spec, None) {
                 self.to_tower("term:data", &json!(format!("\r\n코디네이터를 띄우지 못했습니다: {e}\r\n")));
@@ -404,31 +446,16 @@ impl App {
             return then(self, None);
         }
         self.to_tower("term:data", &json!("\r\n앱이 업데이트되어 사전 점검을 다시 합니다. 1분쯤 걸릴 수 있습니다…\r\n"));
-        if let Some(waiting) = &mut self.rechecking {
-            return waiting.push(then);
+        if !join_waiting(&mut self.rechecking, then) {
+            return;
         }
-        self.rechecking = Some(vec![then]);
         let saved = self.prefs().get("designatedRepo").and_then(Value::as_str).filter(|r| svc::is_repo_name(r)).map(str::to_string);
         let job = self.preflight_job(saved);
         self.background(job, |app, _, r| {
-            let failed = if !truthy(r.get("ok")) {
-                // 점검을 돌리지 못했으면 적지 않는다: 다음 시작에 다시 한다
-                Some(format!("업데이트 뒤 사전 점검을 하지 못했습니다: {}", js_str(r.get("error"))))
-            } else {
-                let ok = r.pointer("/report/ok") == Some(&Value::Bool(true));
+            let (passed, failed) = recheck_outcome(&r);
+            if let Some(ok) = passed {
                 app.write_prefs(svc::preflight_record(ok, &app.version));
-                (!ok).then(|| {
-                    let mut lines = vec!["업데이트 뒤 사전 점검에 실패했습니다.".to_string()];
-                    for c in r.pointer("/report/checks").and_then(Value::as_array).into_iter().flatten() {
-                        if !truthy(c.get("ok")) && c.get("required") != Some(&Value::Bool(false)) {
-                            let fix = c.get("fix").filter(|f| truthy(Some(f))).map(|f| format!(" — {}", js_str(Some(f)))).unwrap_or_default();
-                            lines.push(format!("- {}{fix}", js_str(c.get("label"))));
-                        }
-                    }
-                    lines.push("오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 [사전 점검]으로 확인하세요.".into());
-                    lines.join("\r\n")
-                })
-            };
+            }
             for waiting in app.rechecking.take().unwrap_or_default() {
                 waiting(app, failed.clone());
             }
@@ -448,11 +475,7 @@ impl App {
     }
     /// 도는 세션이 있으면 먼저 묻는다. 거절하면 false.
     fn may_switch(&mut self, changed: bool, busy: usize, what: &str, then: Box<dyn FnOnce(&mut App, bool) + Send>) {
-        if !changed || busy == 0 {
-            return then(self, true);
-        }
-        let options = json!({ "type": "warning", "buttons": ["확인", "돌아가기"], "defaultId": 1, "cancelId": 1, "title": "Terrarium", "message": "진행중인 세션이 있습니다.",
-            "detail": format!("돌고 있는 세션 {busy}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 {what}. 코디네이터의 지금 차례(판정·반영·보고)는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.") });
+        let Some(options) = switch_question(changed, busy, what) else { return then(self, true) };
         self.ask(options, move |app, _, answer| then(app, answer == 0));
     }
     fn select_run(&mut self, run: String, then: Box<dyn FnOnce(&mut App, bool) + Send>) {
@@ -609,7 +632,7 @@ impl App {
             "term:resize" => {
                 let n = |k: &str| arg.get(k).and_then(Value::as_u64);
                 let (Some(cols), Some(rows)) = (n("cols"), n("rows")) else { return };
-                if !(10..=500).contains(&cols) || !(4..=300).contains(&rows) {
+                if !term::valid_size(cols, rows) {
                     return;
                 }
                 if let Some(t) = &mut self.term {
@@ -1025,3 +1048,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "handlers_tests.rs"]
+mod app_tests;

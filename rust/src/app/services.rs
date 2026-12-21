@@ -504,3 +504,7 @@ pub fn statusline(raw: &str) -> (Value, String) {
 pub fn env_of<'a>(env: &'a Env, name: &str) -> Option<&'a String> {
     env_get(env, name)
 }
+
+#[cfg(test)]
+#[path = "services_tests.rs"]
+mod app_tests;

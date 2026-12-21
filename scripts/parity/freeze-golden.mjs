@@ -1,9 +1,11 @@
 // Node 판이 만든 무작위 대조 입력과 기대값을 저장소에 얼려 둔다(rust/tests/golden/). cargo test가 Node 없이 재생한다.
-//   node scripts/parity/freeze-golden.mjs [--check]
+//   node scripts/parity/freeze-golden.mjs [--check] [--only <파일 이름>]
+// --only는 그 파일만 만들고(또는 대조하고) manifest의 다른 항목은 그대로 둔다.
+// fn-app.jsonl은 app/lib(Electron 판)를 원본으로 만든다. app/lib를 지운 뒤에는 다시 만들 수 없고, 얼린 것이 기준이다.
 // 만들 때만 Node가 필요하다(기대값은 Node 원본이 계산한다). --check는 저장된 파일이 지금 Node 원본이 만든 것과 같은지 대조만 한다.
 // --check는 파일을 만든 컴퓨터에서만 의미가 있다(함수 무작위 입력 일부가 그 컴퓨터의 환경 변수를 담아, 다른 컴퓨터에서는 다르게 만들어진다). CI에는 넣지 않는다.
 // 얼리는 것: 판정 변형 전부(16,565건, 시드 1), 함수 무작위 가운데 함수마다 같은 간격으로 뽑은 표본(함수당 150건 이하).
-// 얼리지 못한 것(실행 폴더 파일이나 임시 경로가 입력에 들어 있어 옮길 수 없음): 설정·흐름·파일·프로세스·사전 점검 무작위, 앱 로직. 이들은 Node 기준 그대로 run-all이 돌린다.
+// 얼리지 못한 것(실행 폴더 파일이나 임시 경로가 입력에 들어 있어 옮길 수 없음): 설정·흐름·파일·프로세스·사전 점검 무작위. 이들은 Node 기준 그대로 run-all이 돌린다.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,6 +19,7 @@ const out = join(root, 'rust', 'tests', 'golden');
 const data = join(here, 'data');
 const PER_FN = 150;
 const check = process.argv.includes('--check');
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 
 // 작업 폴더는 드라이브 루트(C:\)로 고정한다. "/c" 같은 경로가 현재 드라이브에 따라 C:/c 또는 D:/c로 풀려서, 다른 컴퓨터(CI 러너는 D:)에서 재생하면 달라진다.
 // cargo 시험(rust/tests/golden.rs)도 같은 루트에서 구현을 띄운다.
@@ -47,21 +50,20 @@ const work = mkdtempSync(join(tmpdir(), 'golden-'));
 try {
   const file = (n) => join(work, n);
   // run-all.mjs와 같은 시드·개수(전체 모드)
-  run('fuzz-policy.mjs', join(data, 'policy-corpus.jsonl'), '--n', '20000', '--out', file('p.jsonl'));
-  run('fuzz-fn.mjs', '1', '3000', file('f.jsonl'));
-  run('fuzz-ask.mjs', file('a.jsonl'), '30000');
-  run('fuzz-merge.mjs', file('m.jsonl'), '6000');
-  run('fuzz-run.mjs', '1', '1500', file('r.jsonl'));
-  const sets = {
-    'policy-variants.jsonl': { kind: 'policy', rows: lines(file('p.jsonl')) },
-    'fn-leaf.jsonl': { kind: 'fn', rows: sample(lines(file('f.jsonl'))) },
-    'fn-ask.jsonl': { kind: 'fn', rows: sample(lines(file('a.jsonl'))) },
-    'fn-merge.jsonl': { kind: 'fn', rows: sample(lines(file('m.jsonl'))) },
-    'fn-run.jsonl': { kind: 'fn', rows: sample(lines(file('r.jsonl'))) },
+  const makers = {
+    'policy-variants.jsonl': ['policy', () => { run('fuzz-policy.mjs', join(data, 'policy-corpus.jsonl'), '--n', '20000', '--out', file('p.jsonl')); return lines(file('p.jsonl')); }],
+    'fn-leaf.jsonl': ['fn', () => { run('fuzz-fn.mjs', '1', '3000', file('f.jsonl')); return sample(lines(file('f.jsonl'))); }],
+    'fn-ask.jsonl': ['fn', () => { run('fuzz-ask.mjs', file('a.jsonl'), '30000'); return sample(lines(file('a.jsonl'))); }],
+    'fn-merge.jsonl': ['fn', () => { run('fuzz-merge.mjs', file('m.jsonl'), '6000'); return sample(lines(file('m.jsonl'))); }],
+    'fn-run.jsonl': ['fn', () => { run('fuzz-run.mjs', '1', '1500', file('r.jsonl')); return sample(lines(file('r.jsonl'))); }],
+    'fn-app.jsonl': ['fn', () => { run('fuzz-app.mjs', file('app.jsonl'), '2000'); return sample(lines(file('app.jsonl'))); }],
   };
-  const manifest = {};
+  if (only && !makers[only]) throw new Error(`--only: 모르는 파일 ${only}`);
+  const manifest = only ? JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) : {};
   mkdirSync(out, { recursive: true });
-  for (const [name, { kind, rows }] of Object.entries(sets)) {
+  for (const [name, [kind, make]] of Object.entries(makers)) {
+    if (only && name !== only) continue;
+    const rows = make();
     const text = `${rows.join('\n')}\n`;
     manifest[name] = { kind, rows: rows.length, sha256: createHash('sha256').update(text).digest('hex') };
     if (check) {

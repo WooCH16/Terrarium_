@@ -97,6 +97,19 @@ fn want(entry: &Value) -> Value {
     }
 }
 
+/// 소수부가 0인 수를 정수로 맞춘다.
+fn js_numbers(v: Value) -> Value {
+    match v {
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && f.abs() < 9.0e15 => Value::from(f as i64),
+            _ => Value::Number(n),
+        },
+        Value::Array(a) => Value::Array(a.into_iter().map(js_numbers).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, x)| (k, js_numbers(x))).collect()),
+        other => other,
+    }
+}
+
 /// 판정 코퍼스: 기록한 판정과 글자까지 같은지(JSON.stringify 비교와 같다: 키 순서 포함)
 fn assert_policy(name: &str, text: &str) {
     let lines = rows(text);
@@ -122,7 +135,10 @@ fn assert_fn(name: &str, text: &str) {
     for (i, (line, got)) in lines.iter().zip(&got).enumerate() {
         let entry: Value = serde_json::from_str(&well_formed(line)).unwrap_or_else(|e| panic!("{name} {}번째 줄을 읽을 수 없다: {e}", i + 1));
         let got: Value = serde_json::from_str(got).unwrap();
-        if want(&entry) != got {
+        // 앱 로직의 결과는 화면(JS)이 읽는다. JS에는 800과 800.0이 같은 값이고 Node 대조(replay-fn.mjs)도 그렇게 본다.
+        let app = entry["module"] == "app";
+        let same = if app { js_numbers(want(&entry)) == js_numbers(got.clone()) } else { want(&entry) == got };
+        if !same {
             let tag = format!("{}:{}", entry["module"].as_str().unwrap_or("?"), entry["fn"].as_str().unwrap_or("?"));
             bad.push(format!("{}번째 {tag}: 기대 {} / 구현 {}", i + 1, want(&entry), got));
         }
@@ -159,7 +175,7 @@ fn replay_recorded_function_corpus() {
 
 #[test]
 fn replay_function_samples() {
-    for name in ["fn-leaf.jsonl", "fn-ask.jsonl", "fn-merge.jsonl", "fn-run.jsonl"] {
+    for name in ["fn-leaf.jsonl", "fn-ask.jsonl", "fn-merge.jsonl", "fn-run.jsonl", "fn-app.jsonl"] {
         assert_fn(name, &golden(name));
     }
 }

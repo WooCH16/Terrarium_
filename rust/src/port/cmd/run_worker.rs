@@ -313,7 +313,7 @@ fn release_pid(file: &str, pid: u32, me: u32) {
 }
 
 // ---- 워커 기록(handoffs/h<N>/workers.jsonl) ----
-fn log_worker(run: &str, handoff: &str, mut entry: Value) {
+pub(crate) fn log_worker(run: &str, handoff: &str, mut entry: Value) {
     entry["time"] = json!(now_iso());
     let file = format!("{run}/handoffs/{handoff}/workers.jsonl");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {

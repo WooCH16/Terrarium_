@@ -9,6 +9,11 @@ const COMMANDS: [&str; 2] = [PREVIEW_COMMAND, "/testgo"];
 const MODELS: [&str; 4] = ["claude", "gemini", "muse", "codex"];
 
 /// 가짜 세션 이벤트의 시간표: [{ at, ev }] 시간 순.
+/// 미리보기 길이(ms)에 맞춘 간격으로 시간표를 만든다. 짧게 돌릴 때는 간격도 함께 줄인다.
+pub fn preview_timeline(run_id: &str, duration: f64) -> Vec<Value> {
+    testgo_timeline(run_id, duration, 800f64.min(duration / 30.0), 6000f64.min(duration / 6.0), 3000f64.min(duration / 12.0))
+}
+
 pub fn testgo_timeline(run_id: &str, duration: f64, step: f64, jev_every: f64, jev_ms: f64) -> Vec<Value> {
     let mut out: Vec<(f64, Value)> = Vec::new();
     let mut at = |t: f64, ev: Value| {
@@ -393,3 +398,7 @@ pub fn app_detail(detail: Option<&Value>) -> String {
 pub fn head(s: &str, n: usize) -> String {
     utf16_prefix(s, n)
 }
+
+#[cfg(test)]
+#[path = "ui_tests.rs"]
+mod app_tests;
