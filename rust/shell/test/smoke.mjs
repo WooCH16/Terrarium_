@@ -372,6 +372,9 @@ async function smoke() {
   check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
   await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
   writeFileSync(join(out, '10-settings-agents.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
+  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 4, found);
+  await sjs("document.querySelector('[data-tab=agents]').click()");
   await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
   await wait(300);
   writeFileSync(join(out, '08-gemini-settings.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

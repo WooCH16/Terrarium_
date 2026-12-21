@@ -1,0 +1,77 @@
+[
+  {
+    "input": "",
+    "line": "Claude · Terrarium 코디네이터",
+    "snap": {
+      "model": null,
+      "version": null,
+      "fiveHour": null,
+      "sevenDay": null,
+      "context": null
+    }
+  },
+  {
+    "input": "{",
+    "line": "Claude · Terrarium 코디네이터",
+    "snap": {
+      "model": null,
+      "version": null,
+      "fiveHour": null,
+      "sevenDay": null,
+      "context": null
+    }
+  },
+  {
+    "input": "{}",
+    "line": "Claude · Terrarium 코디네이터",
+    "snap": {
+      "model": null,
+      "version": null,
+      "fiveHour": null,
+      "sevenDay": null,
+      "context": null
+    }
+  },
+  {
+    "input": "[]",
+    "line": "Claude · Terrarium 코디네이터",
+    "snap": {
+      "model": null,
+      "version": null,
+      "fiveHour": null,
+      "sevenDay": null,
+      "context": null
+    }
+  },
+  {
+    "input": "{\"model\":{\"display_name\":\"Claude 모델\"},\"version\":\"2.1.295\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":12.5,\"resets_at\":1797500000},\"seven_day\":{\"used_percentage\":0.49}},\"context_window\":{\"used_percentage\":33.5}}",
+    "line": "Claude 모델 · 5h 13% · 7d 0% · ctx 34% · Terrarium 코디네이터",
+    "snap": {
+      "model": "Claude 모델",
+      "version": "2.1.295",
+      "fiveHour": {
+        "pct": 13,
+        "resetsAt": 1797500000
+      },
+      "sevenDay": {
+        "pct": 0,
+        "resetsAt": null
+      },
+      "context": 34
+    }
+  },
+  {
+    "input": "{\"model\":{\"display_name\":5},\"version\":null,\"rate_limits\":{\"five_hour\":{\"used_percentage\":\"1\"},\"seven_day\":{\"used_percentage\":99.5,\"resets_at\":\"x\"}},\"context_window\":{}}",
+    "line": "Claude · 7d 100% · Terrarium 코디네이터",
+    "snap": {
+      "model": null,
+      "version": null,
+      "fiveHour": null,
+      "sevenDay": {
+        "pct": 100,
+        "resetsAt": null
+      },
+      "context": null
+    }
+  }
+]

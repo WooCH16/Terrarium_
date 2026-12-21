@@ -10,7 +10,8 @@
 
 ### 바뀜 (개발)
 
-- 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 남긴다. [대응표](docs/checks/app-test-port.md).
+- 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 `app/test/tower.test.mjs`로 모았다. [대응표](docs/checks/app-test-port.md).
+- Rust 껍데기 시험이 Electron 코드와 `electron` 패키지 없이도 돈다(연결부 계약·statusline 기대값을 저장, 키 저장 모양을 직접 확인, 업데이트 연습의 Electron 판은 `v0.3.15` 태그에서 만듦). Electron과 화면을 눈으로 대조하던 `pair.mjs`·`compare.ps1`은 지웠다.
 - CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).
 - 하네스 진입 파일이 하네스 실행 파일(Rust)이 없을 때 Node 구현으로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부). Node 구현은 시험·대조의 기준으로만 남았다([인벤토리](docs/checks/node-removal-inventory.md), 결정 8-77). 개발 폴더에서는 `node scripts/build-native.mjs`를 먼저 돌려야 하네스가 돈다.
 - Node 구현(판정·프로토콜·설정·흐름·명령 본문 모듈 40개)을 `harness/`에서 `scripts/parity/oracle/`(대조용 스크립트 자리)로 옮기고, 남는 소비자가 없던 6개(`agy-verify`·`compact-notice`·`config`·`github-workflows`·`worker/agy-guard`·`worker/agy-mcp`)는 지웠다(34개가 남는다). 지운 모듈의 시험은 실행 파일(Rust)의 출력을 보는 시험으로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. Electron 앱이 직접 쓰는 5개 파일만 `harness/operator/`에 남고, 개발 도구 `harness/e2e/`·`harness/stubs/*.mjs`는 설치 파일에서 빠졌다(결정 8-78, [인벤토리](docs/checks/node-removal-inventory.md)).

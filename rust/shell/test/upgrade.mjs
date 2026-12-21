@@ -1,6 +1,7 @@
 // 설치·업데이트 연습: 진짜 설치 파일로 켜 둔 Electron 판 → Rust 판 → 앱 안 [업데이트]로 다음 Rust 판 → 도는 앱 위에 다시 설치.
 // 모두 TerrariumRehearsal이라는 다른 appId·이름이라 설치해 둔 Terrarium은 건드리지 않고(끝에 대조한다), 끝나면 제거한다.
 // 업데이트 배포처는 이 PC 안의 임시 서버다. app/에서 npm ci를 먼저 해 둔다.
+// Electron 판은 v0.3.15 태그의 app/·harness/를 작업 폴더에 풀어 그 자리에서 npm ci로 만든다(사용자가 올라오는 바로 그 판, 내려받기가 필요하다).
 //   node rust/shell/test/upgrade.mjs <작업 폴더>     (없는 폴더. 릴리스 전에 돌린다. 창이 뜨고 몇 분 걸린다)
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -37,8 +38,17 @@ mkdirSync(work, { recursive: true });
 
 // ---- 설치 파일 셋 만들기 ----
 console.log('설치 파일을 만듭니다(Electron 판, Rust 0.0.1, Rust 0.0.2)');
-const builder = createRequire(join(repo, 'app', 'package.json'))('electron-builder');
-await builder.build({ projectDir: join(repo, 'app'), targets: builder.Platform.WINDOWS.createTarget(['nsis']), publish: 'never', config: { appId: 'dev.terrarium.desktop.rehearsal', productName: NAME, directories: { output: join(work, 'electron') }, extraMetadata: { productName: NAME, version: '0.0.0', name: 'terrarium-rehearsal' } } });
+const OLD = 'v0.3.15';
+const oldSource = join(work, 'electron-src');
+// Windows의 tar는 한글 파일 이름을 풀지 못해 git이 직접 쓰게 한다(임시 index, 저장소는 그대로)
+const gitEnv = { ...process.env, GIT_INDEX_FILE: join(work, 'old.index') };
+execFileSync('git', ['-C', repo, 'read-tree', OLD], { env: gitEnv });
+execFileSync('git', ['-C', repo, 'checkout-index', '--all', '--force', `--prefix=${oldSource.replace(/\\/g, '/')}/`], { env: gitEnv });
+const oldApp = join(oldSource, 'app');
+execFileSync(process.env.ComSpec, ['/d', '/s', '/c', 'npm ci --no-audit --no-fund'], { cwd: oldApp, stdio: 'inherit' });
+const builder = createRequire(join(oldApp, 'package.json'))('electron-builder');
+// publish: null — 연습판이 실제 릴리스를 확인하지 않게 app-update.yml을 만들지 않는다
+await builder.build({ projectDir: oldApp, targets: builder.Platform.WINDOWS.createTarget(['nsis']), publish: 'never', config: { appId: 'dev.terrarium.desktop.rehearsal', productName: NAME, publish: null, directories: { output: join(work, 'electron') }, extraMetadata: { productName: NAME, version: '0.0.0', name: 'terrarium-rehearsal' } } });
 const release = (out, ...args) => execFileSync(process.execPath, [join(repo, 'scripts', 'build-release.mjs'), '--rehearsal', '--out', join(work, out), ...args], { stdio: 'inherit' });
 release('v1', '--version', '0.0.1', '--testhooks');
 release('v2', '--version', '0.0.2');
@@ -65,6 +75,7 @@ let server = null;
 try {
   // ---- 1. Electron 판 위에 Rust 판 (0.3.15의 업데이터가 넘기는 인자) ----
   check('Electron 판 설치', await run(setup('electron', '0.0.0'), ['/S', `/D=${inst}`]) === 0 && existsSync(join(inst, 'resources', 'app.asar')));
+  check('Electron 연습판은 실제 릴리스를 보지 않는다', !existsSync(join(inst, 'resources', 'app-update.yml')));
   // 실제 사용자처럼 켜 둔 채로 올린다. 다시 켜는 앱은 탐색기의 환경을 받으므로 데이터 폴더를 바꾸지 않고 연습판의 진짜 자리를 쓴다
   mkdirSync(appData, { recursive: true });
   const seeded = { 'prefs.json': JSON.stringify({ marker: 'upgrade-rehearsal' }), 'keys.json': '{"marker":"가짜 키 파일"}' };

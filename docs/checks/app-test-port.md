@@ -2,12 +2,33 @@
 
 `app/test`의 시험 75개가 어디로 갔는지 적는다. 원본 시험은 지우지 않았다.
 
-- 옮김 57, 일부 10, 남김(화면) 8. 합 75.
-- 남김(화면): `app/tower`의 JS를 보는 시험이다. 화면은 JS로 남으므로 옮기지 않는다. Electron 판을 지울 때 이 8개는 지우지 말고 옮겨 두어야 한다.
+- Rust로 옮김 57, 일부 10, 화면 시험 8. 합 75.
+- 화면 시험 8개는 `app/tower`의 JS를 본다. 화면은 JS로 남으므로 Rust로 옮기지 않고, `app/lib`에 기대지 않는 `app/test/tower.test.mjs`로 모았다. Electron 판을 지워도 남는다.
 - 일부: 창(App) 안의 동작이라 단위 시험이 못 닿는 부분이 있다. 비고에 적었다.
 - 이름 있는 시험 말고도, 원본 `app/lib`의 함수 16개를 무작위 입력으로 돌린 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼렸다(`cargo test`가 Node 없이 재생). `app/lib`를 지우면 다시 만들 수 없고, 얼린 것이 기준이다.
 - 골든이 다루지 않는 것(이름 있는 시험만 있다): 규칙 갱신, Gemini 상태·확인·한도, 동시 워커 수 계산, 설정 저장, 키 보관, `read_status`, 업데이트 알림, 껍데기의 터미널·재검사·에이전트 목록.
 - 골든의 앱 항목은 수를 값으로 비교한다(800과 800.0은 같다). 화면(JS)이 읽는 값이고 Node 대조도 그렇게 본다.
+
+## Electron 판을 지우기 전 상태 (2026-12-21)
+
+Electron 코드(`app/main.js`, `app/preload.cjs`, `app/lib`)와 `electron` 패키지를 숨기고 `rust/shell/test/run.mjs`와 화면 시험을 돌려 모두 통과했다. 아직 아무것도 지우지 않았다.
+
+| Rust 시험 | 전 | 지금 |
+|---|---|---|
+| `bridge.test.mjs` | `preload.cjs`와 직접 대조 | `bridge-contract.json`(Electron에서 뽑음)과 대조. `preload.cjs`가 있으면 그것도 계약과 대조 |
+| `statusline.mjs` | `app/lib/statusline.mjs`와 직접 대조 | `statusline-golden.json`과 대조. 원본이 있으면 함께 대조 |
+| `keys-compat.mjs` | Electron의 safeStorage로 쓰고 읽음 | 같은 저장 모양(DPAPI 열쇠 + AES-256-GCM)을 직접 쓰고 읽음. `electron`이 있으면 진짜와 서로 읽히는지도 확인 |
+| `upgrade.mjs` | 지금 `app/`로 Electron 판을 만듦 | `v0.3.15` 태그에서 Electron 판을 만듦(npm ci로 내려받기 필요) |
+| `pair.mjs`, `compare.ps1` | Electron과 화면을 눈으로 대조 | 지웠다. 대조할 상대가 Electron뿐이고, 새 설정 화면과 이름이 맞지 않아 이미 낡았다(`capture.ps1`은 `window.mjs`가 써서 남김) |
+
+`app/`에서 Electron을 지워도 남는 것: `tower/`, `renderer/`, `package.json`(설치 정보와 `electron-builder`), `test/tower.test.mjs`, `test/fake-coordinator.mjs`·`test/fake-agy.mjs`(Rust 스모크가 쓴다).
+
+지울 때 함께 고쳐야 하는 것:
+- `scripts/parity/run-all.mjs`의 무작위 앱 로직 대조(`fuzz-app.mjs`가 `app/lib`를 읽는다). 안 고치면 CI의 `rust (core)`가 실패한다. 얼린 `fn-app.jsonl`이 그 자리를 맡는다.
+- `scripts/test.mjs`와 `app/package.json`의 앱 시험 목록, `app/package.json`의 `start`·`smoke`·`dist`·`main`·의존성.
+- `harness/test/changed-tests.test.mjs`가 예로 드는 `app/lib/terminal.mjs`.
+- 릴리스 스킬: `npm run dist`와 `stage-assets.mjs`의 기본 폴더(`app/dist`)를 Rust 판(`build-release.mjs`)으로.
+- README와 문서의 Electron 실행 안내.
 
 ## lib.test.mjs (12)
 
@@ -31,17 +52,17 @@
 | 원본 시험 | 결과 | Rust 시험 | 비고 |
 |---|---|---|---|
 | 실행 폴더 바꾸기: 도는 세션이 있으면 묻고, [돌아가기]면 바꾸지 않는다 | 일부 | `handlers::switching_asks_only_…` | 물을 창을 만드는 부분만. 답에 따라 바꾸는 단계는 App 안 |
-| 탭 닫기: 지금 탭을 닫으려는데 바꾸기를 거절하면 탭이 남는다 | 남김(화면) | — |  |
+| 탭 닫기: 지금 탭을 닫으려는데 바꾸기를 거절하면 탭이 남는다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
 | 메뉴: 다시 읽기는 터미널이 쓰는 Ctrl+R을 잡지 않는다 | 옮김 | `handlers::reload_is_f5_…` | preload.js·main.rs의 글자 대조 |
 | 진행 기록: 하네스의 모든 상태와 결정 이슈 라벨을 안다 | 옮김 | `status::knows_every_harness_state_…` |  |
 | 키 파일이 깨져도 읽기는 던지지 않고, 새 값을 저장할 수 있다 | 옮김 | `services::a_broken_key_file_…` |  |
-| 터미널 시작이 던지면 오류를 보이고, Enter로 다시 시도할 수 있다 | 남김(화면) | — |  |
+| 터미널 시작이 던지면 오류를 보이고, Enter로 다시 시도할 수 있다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
 | 바깥 명령이 시간 초과면 그렇다고 알린다 | 옮김 | `services::a_command_that_takes_too_long_…` |  |
 | 설정 저장: 합쳐 쓰고, 쓰다 실패해도 있던 설정은 남는다 | 옮김 | `services::prefs_are_merged_…` |  |
 | 규칙 확인과 적용: 옛 규칙이면 알리고, 적용하면 백업을 남기고 같아진다 | 옮김 | `services::outdated_rules_…` | setup.mjs의 답은 정해 둔다. 실제 실행은 껍데기 스모크가 본다 |
 | 규칙 확인: 다른 하네스 폴더를 쓰는 실행 폴더는 건드리지 않는다 | 옮김 | `services::a_run_folder_of_another_harness_…` |  |
-| 관제탑: [적용]이 성공하면 백업 위치를 알리고, 거절하면 알림이 남는다 | 남김(화면) | — |  |
-| 관제탑: 화면 미리보기 동안에만 설명 띠를 켠다 | 남김(화면) | — |  |
+| 관제탑: [적용]이 성공하면 백업 위치를 알리고, 거절하면 알림이 남는다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
+| 관제탑: 화면 미리보기 동안에만 설명 띠를 켠다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
 | 사전 점검 통과는 통과한 앱 버전에서만 통한다: 업데이트하면 다시 해야 한다 | 옮김 | `services::a_preflight_pass_holds_…` |  |
 | 업데이트 뒤: 지난 통과 기록이면 사전 점검을 스스로 돌리고 통과를 새 버전으로 적는다 | 일부 | `handlers::a_passing_recheck_…` | 결과 해석만. 기록 쓰기와 알림은 App 안 |
 | 업데이트 뒤: 이 버전에서 통과했거나 통과한 적이 없으면 돌리지 않는다 | 일부 | `handlers::a_recheck_runs_only_…` | 판정 함수(preflight_state)만. recheck()의 분기는 App 안 |
@@ -90,10 +111,10 @@
 | /testgo 줄은 코디네이터에 보내지 않고(친 글자는 지움), 다른 줄은 그대로 보낸다 | 옮김 | `ui::the_preview_line_is_erased_…` |  |
 | 마우스·포커스·붙여넣기 표시는 친 글자가 아니다: 화면 기록 줄에 들어가지 않는다 | 옮김 | `ui::mouse_focus_and_paste_…` |  |
 | /testgo를 치는 사이에 마우스를 움직여도 /testgo로 알아본다(마우스는 그대로 보낸다) | 옮김 | `ui::moving_the_mouse_…` |  |
-| 배치: 워커는 한 줄에 셋, 넷째부터 아랫줄. 창끼리 겹치지 않고 연결선이 창을 지나지 않는다 | 남김(화면) | — |  |
-| 배치: 워커 셋까지는 한 줄 | 남김(화면) | — |  |
-| 배치: 어드바이저는 세로 셋, 넷째부터 옆에 새 줄. 연결선이 창을 지나지 않는다 | 남김(화면) | — |  |
-| 배치: 오퍼레이터 줄과 그 연결선은 어드바이저 아래에 있다(코디네이터 창이 작아도) | 남김(화면) | — |  |
+| 배치: 워커는 한 줄에 셋, 넷째부터 아랫줄. 창끼리 겹치지 않고 연결선이 창을 지나지 않는다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
+| 배치: 워커 셋까지는 한 줄 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
+| 배치: 어드바이저는 세로 셋, 넷째부터 옆에 새 줄. 연결선이 창을 지나지 않는다 | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
+| 배치: 오퍼레이터 줄과 그 연결선은 어드바이저 아래에 있다(코디네이터 창이 작아도) | 옮김(화면) | `app/test/tower.test.mjs` | 원문 그대로 |
 | /tpreview가 사용자 명령이고 /testgo도 그대로 된다 | 옮김 | `ui::tpreview_is_the_user_command_…` |  |
 
 ## flow.test.mjs (9)
