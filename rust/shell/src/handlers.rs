@@ -939,7 +939,7 @@ impl App {
             "term:start" => self.term_start(arg.clone(), reply),
             "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }
@@ -947,6 +947,17 @@ impl App {
                 self.close_settings();
                 reply(self, json!({ "ok": true }));
             }
+            "computers:get" => {
+                let computers = self.prefs().get("computers").cloned().unwrap_or_else(|| json!([]));
+                reply(self, json!({ "computers": computers }));
+            }
+            "computers:set" => match svc::check_computers(arg.get("computers")) {
+                Ok(computers) => {
+                    self.write_prefs(json!({ "computers": computers }));
+                    reply(self, json!({ "ok": true }));
+                }
+                Err(e) => reply(self, json!({ "ok": false, "error": e })),
+            },
             "settings:get" => {
                 let repo = self.prefs().get("designatedRepo").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| json!(""));
                 reply(self, json!({ "designatedRepo": repo }));

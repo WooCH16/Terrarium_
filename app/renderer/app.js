@@ -8,10 +8,11 @@ let savedRun = '';
 let savedRepo = '';
 const keyInputs = new Map();
 let savedGemini = 'pi'; // 고른 실행 폴더에 저장돼 있는 Gemini 워커
+let savedComputers = '[]';
 const geminiChoice = () => document.querySelector('[name=gm-cli]:checked').value;
 const geminiPick = (cli) => { document.querySelector(`[name=gm-cli][value=${cli}]`).checked = true; };
 function isDirty() {
-  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || [...keyInputs.values()].some((i) => i.value !== '');
+  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || JSON.stringify(computerRows()) !== savedComputers || [...keyInputs.values()].some((i) => i.value !== '');
 }
 function markDirty() { $('dirty').hidden = !isDirty(); }
 
@@ -229,7 +230,45 @@ async function loadSettings() {
 }
 $('pf-repo').addEventListener('input', markDirty);
 
-async function resetAll() { await Promise.all([loadRuns(), loadKeys(), loadSettings()]); }
+async function resetAll() { await Promise.all([loadRuns(), loadKeys(), loadSettings(), loadComputers()]); }
+
+// ---- 오퍼레이터 컴퓨터 ---- 등록만 한다. [저장]을 눌러야 적힌다.
+const PC_FIELDS = [['name', '이름'], ['host', '주소 (호스트 이름 또는 IP)'], ['user', '사용자 (선택)'], ['port', '포트 (선택)']];
+// 화면의 줄. 아무것도 안 적은 줄은 없는 것으로 친다.
+function computerRows() {
+  return [...document.querySelectorAll('.computer')]
+    .map((row) => Object.fromEntries(PC_FIELDS.map(([key]) => [key, row.querySelector(`[data-pc=${key}]`).value.trim()])))
+    .filter((c) => Object.values(c).some((v) => v !== ''));
+}
+function addComputer(c = {}) {
+  const row = el('div', 'computer');
+  for (const [key, label] of PC_FIELDS) {
+    const input = el('input');
+    input.dataset.pc = key;
+    input.placeholder = label;
+    input.setAttribute('aria-label', label);
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.value = c[key] ?? '';
+    input.addEventListener('input', markDirty);
+    row.append(input);
+  }
+  const remove = el('button', 'ghost', '✕');
+  remove.title = '이 컴퓨터 빼기';
+  remove.setAttribute('aria-label', '이 컴퓨터 빼기');
+  remove.addEventListener('click', () => { row.remove(); markDirty(); });
+  row.append(remove);
+  $('pc-list').append(row);
+  return row;
+}
+$('pc-add').addEventListener('click', () => { addComputer().querySelector('input').focus(); markDirty(); });
+async function loadComputers() {
+  const { computers } = await T.computers();
+  $('pc-list').replaceChildren();
+  for (const c of computers) addComputer(c);
+  savedComputers = JSON.stringify(computerRows());
+  markDirty();
+}
 
 // ---- 저장·돌아가기 ----
 // 묻는 창: resolve(true)면 [예] 쪽 단추를 누른 것이다.
@@ -253,6 +292,7 @@ function changesText() {
   if ($('pf-repo').value.trim() !== savedRepo) out.push(`지정 저장소: ${$('pf-repo').value.trim() || '(비움)'}`);
   for (const [name, i] of keyInputs) if (i.value !== '') out.push(`API 키: ${name}`);
   if (geminiChoice() !== savedGemini) out.push(`Antigravity 워커(${currentRun.split('/').pop()}): ${geminiChoice() === 'agy' ? 'agy 구독 한도' : 'Pi + Gemini API 키'}`);
+  if (JSON.stringify(computerRows()) !== savedComputers) out.push(`오퍼레이터 컴퓨터: ${computerRows().length}대`);
   return out.length ? out.join('\n') : '바뀐 값이 없습니다.';
 }
 async function save() {
@@ -265,6 +305,7 @@ async function save() {
   }
   const repo = $('pf-repo').value.trim();
   if (repo !== savedRepo) { const r = await T.saveSettings({ designatedRepo: repo }); if (r.ok) savedRepo = repo; else errors.push(r.error); }
+  if (JSON.stringify(computerRows()) !== savedComputers) { const rows = computerRows(); const r = await T.saveComputers(rows); if (r.ok) savedComputers = JSON.stringify(rows); else errors.push(r.error); }
   // Gemini 워커는 고른 실행 폴더의 값이다: 폴더 바꾸기를 취소하면 쓰지 않는다.
   const gemini = currentRun && geminiChoice() !== savedGemini ? { run: currentRun, cli: geminiChoice() } : null;
   let switchedBack = false;

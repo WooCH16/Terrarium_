@@ -17,6 +17,7 @@
       <p class="nav-group">에이전트</p>
       <button role="tab" data-tab="agents" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v2M15 13v2"/></svg>에이전트</button>
       <button role="tab" data-tab="accounts" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.500 2 8 6"/></svg>계정</button>
+      <button role="tab" data-tab="computers" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>오퍼레이터 컴퓨터</button>
       <p class="nav-group">프로젝트</p>
       <button role="tab" data-tab="install" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.500 14.500h5"/></svg>실행 폴더 설치</button>
       <button role="tab" data-tab="progress" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>진행 기록</button>
@@ -131,6 +132,15 @@
         <div class="panel">
           <p class="hint">키는 이 컴퓨터의 암호화 저장소에만 두고, 코디네이터 터미널을 띄울 때 환경 변수로만 넘깁니다. 화면에는 값을 다시 보이지 않습니다.</p>
           <div id="keys"></div>
+        </div>
+      </section>
+
+      <section id="tab-computers" class="tab">
+        <h2>오퍼레이터 컴퓨터</h2>
+        <div class="panel">
+          <p class="hint">오퍼레이터를 띄울 다른 컴퓨터를 적어 둡니다. <b>지금은 등록만 합니다.</b> 하달은 아직 이 PC에서만 돕니다. 암호나 키는 저장하지 않습니다.</p>
+          <div id="pc-list"></div>
+          <button id="pc-add" class="ghost">+ 컴퓨터 추가</button>
         </div>
       </section>
 

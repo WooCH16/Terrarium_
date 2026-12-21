@@ -32,6 +32,9 @@
     verifyGemini: (run) => invoke('gemini:verify', { run }),
     pickProject: () => invoke('project:pick'),
     agents: () => invoke('agents:list'),
+    // 오퍼레이터 컴퓨터 목록(이름과 주소)
+    computers: () => invoke('computers:get'),
+    saveComputers: (computers) => invoke('computers:set', { computers }),
     install: (input) => invoke('install', input),
     listRuns: () => invoke('runs:list'),
     selectRun: (run) => invoke('runs:select', { run }),

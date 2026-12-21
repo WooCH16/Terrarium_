@@ -376,3 +376,56 @@ fn learned_samples_move_the_automatic_limit() {
     assert_eq!(st["auto"], 6, "워커 1개가 가벼우면 최대(6)까지");
     assert!(worker_limit_text(&st).contains("워커 1개당 약 0.5GB·CPU 8%로 학습(5회)"), "{}", worker_limit_text(&st));
 }
+
+// ---- 오퍼레이터 컴퓨터 목록(app/test/computers.test.mjs) ----
+fn pc(over: Value) -> Value {
+    let mut base = json!({ "name": "작업실 PC", "host": "192.168.0.10", "user": "", "port": "" });
+    for (k, v) in over.as_object().cloned().unwrap_or_default() {
+        base[k] = v;
+    }
+    base
+}
+fn checked(list: Value) -> Result<Vec<Value>, String> {
+    check_computers(Some(&list))
+}
+
+#[test]
+fn a_computer_needs_a_name_and_an_address_and_is_trimmed() {
+    assert_eq!(
+        checked(json!([pc(json!({ "name": "  작업실 PC ", "host": " build.local ", "user": " dev ", "port": "2222" })), pc(json!({ "name": "b", "host": "fe80::1" }))])).unwrap(),
+        [json!({ "name": "작업실 PC", "host": "build.local", "user": "dev", "port": 2222 }), json!({ "name": "b", "host": "fe80::1", "user": "", "port": null })]
+    );
+    assert!(checked(json!([])).unwrap().is_empty());
+    assert_eq!(checked(json!([pc(json!({ "user": "DOMAIN\\dev", "port": 22 }))])).unwrap()[0]["port"], 22);
+}
+
+#[test]
+fn addresses_and_users_that_look_like_options_or_hold_spaces_are_refused() {
+    let long = "x".repeat(254);
+    for host in ["", "-oProxyCommand=x", "a b", "a;b", "a\nb", "host/path", "user@host", "$(x)", long.as_str()] {
+        assert!(checked(json!([pc(json!({ "host": host }))])).is_err(), "{host:?}");
+    }
+    let long_user = "x".repeat(65);
+    for user in ["-l", "a b", "a;b", long_user.as_str()] {
+        assert!(checked(json!([pc(json!({ "user": user }))])).is_err(), "{user:?}");
+    }
+}
+
+#[test]
+fn names_are_unique_ports_are_in_range_and_the_list_is_bounded() {
+    let error = |list: Value| checked(list).unwrap_err();
+    let long = "x".repeat(41);
+    for name in ["", "   ", long.as_str(), "a\tb"] {
+        assert!(error(json!([pc(json!({ "name": name }))])).contains("이름"), "{name:?}");
+    }
+    assert!(error(json!([pc(json!({ "name": "A" })), pc(json!({ "name": "a" }))])).contains("같은 이름"));
+    for port in [json!(0), json!(65536), json!("1.5"), json!("abc"), json!(-1)] {
+        assert!(error(json!([pc(json!({ "port": port }))])).contains("포트"), "{port}");
+    }
+    let many = |n: usize| Value::Array((0..n).map(|i| pc(json!({ "name": format!("c{i}") }))).collect());
+    assert!(checked(many(32)).is_ok());
+    assert!(error(many(33)).contains("32대"));
+    for bad in [json!(null), json!("x"), json!({}), json!([null]), json!([5])] {
+        assert!(checked(bad.clone()).is_err(), "{bad}");
+    }
+}

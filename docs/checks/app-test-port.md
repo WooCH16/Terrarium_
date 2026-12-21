@@ -7,6 +7,7 @@
 - 일부: 창(App) 안의 동작이라 단위 시험이 못 닿는 부분이 있다. 비고에 적었다.
 - 이름 있는 시험 말고도, 원본 `app/lib`의 함수 16개를 무작위 입력으로 돌린 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼렸다(`cargo test`가 Node 없이 재생). `app/lib`를 지우면 다시 만들 수 없고, 얼린 것이 기준이다.
 - 골든이 다루지 않는 것(이름 있는 시험만 있다): 규칙 갱신, Gemini 상태·확인·한도, 동시 워커 수 계산, 설정 저장, 키 보관, `read_status`, 업데이트 알림, 껍데기의 터미널·재검사·에이전트 목록.
+- 이식 뒤에 더한 오퍼레이터 컴퓨터 목록 검사는 computers.test.mjs(3)와 services 시험 3개가 같은 경우를 본다. 위 75개에는 들어 있지 않다.
 - 골든의 앱 항목은 수를 값으로 비교한다(800과 800.0은 같다). 화면(JS)이 읽는 값이고 Node 대조도 그렇게 본다.
 
 ## Electron 판을 지우기 전 상태 (2026-12-21)
@@ -29,6 +30,7 @@ Electron 코드(`app/main.js`, `app/preload.cjs`, `app/lib`)와 `electron` 패�
 - `harness/test/changed-tests.test.mjs`가 예로 드는 `app/lib/terminal.mjs`.
 - 릴리스 스킬: `npm run dist`와 `stage-assets.mjs`의 기본 폴더(`app/dist`)를 Rust 판(`build-release.mjs`)으로.
 - README와 문서의 Electron 실행 안내.
+- 확인하지 않은 것: `electron` 패키지를 뺀 상태에서 `build-release.mjs`가 설치 파일을 만드는지(숨긴 채 돌린 것은 `run.mjs`와 화면 시험뿐이다).
 
 ## lib.test.mjs (12)
 

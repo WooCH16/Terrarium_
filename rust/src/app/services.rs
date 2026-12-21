@@ -373,6 +373,55 @@ pub fn worker_limit_text(st: &Value) -> String {
     }
 }
 
+// ---- computers.mjs ----
+const MAX_COMPUTERS: usize = 32;
+static HOST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,252}|[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f.]{0,15}){2,8})$").expect("regex"));
+static USER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[A-Za-z0-9_][A-Za-z0-9._\\-]{0,63})?$").expect("regex"));
+static PORT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{1,5}$").expect("regex"));
+/// 오퍼레이터 컴퓨터 목록을 저장 전에 검사한다. 암호나 키는 받지 않는다.
+/// 주소와 사용자 이름은 나중에 명령줄에 들어갈 수 있어, '-'로 시작하는 것과 빈칸·기호는 받지 않는다.
+pub fn check_computers(list: Option<&Value>) -> Result<Vec<Value>, String> {
+    let list = list.and_then(Value::as_array).ok_or("컴퓨터 목록 모양이 올바르지 않습니다.")?;
+    if list.len() > MAX_COMPUTERS {
+        return Err(format!("컴퓨터는 {MAX_COMPUTERS}대까지 등록할 수 있습니다."));
+    }
+    let mut names = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for (i, c) in list.iter().enumerate() {
+        let fail = |why: &str| format!("{}번째 컴퓨터: {why}", i + 1);
+        if !c.is_object() {
+            return Err(fail("모양이 올바르지 않습니다."));
+        }
+        let text = |k: &str| get(c, k).and_then(Value::as_str).map(|s| js_trim(s).to_string()).unwrap_or_default();
+        let (name, host, user) = (text("name"), text("host"), text("user"));
+        if name.is_empty() || name.encode_utf16().count() > 40 || name.chars().any(|c| c.is_ascii_control()) {
+            return Err(fail("이름은 1~40자여야 합니다."));
+        }
+        if !names.insert(name.to_lowercase()) {
+            return Err(fail("같은 이름이 있습니다."));
+        }
+        if !HOST.is_match(&host) {
+            return Err(fail("주소는 호스트 이름이나 IP여야 합니다."));
+        }
+        if !USER.is_match(&user) {
+            return Err(fail("사용자 이름 모양이 올바르지 않습니다."));
+        }
+        let given = match get(c, "port") {
+            Some(Value::Number(n)) => n.to_string(),
+            _ => text("port"),
+        };
+        let port = match given.as_str() {
+            "" => Value::Null,
+            p => match p.parse::<u32>().ok().filter(|n| PORT.is_match(p) && (1..=65535).contains(n)) {
+                Some(n) => json!(n),
+                None => return Err(fail("포트는 1~65535 사이 숫자여야 합니다.")),
+            },
+        };
+        out.push(json!({ "name": name, "host": host, "user": user, "port": port }));
+    }
+    Ok(out)
+}
+
 // ---- prefs.mjs ----
 pub fn read_prefs(file: &str) -> Value {
     std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or_else(|| json!({}))

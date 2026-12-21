@@ -6,6 +6,7 @@
     "app.info:function",
     "appVersion:function",
     "closeSettings:function",
+    "computers:function",
     "folders.list:function",
     "folders.pick:function",
     "folders.select:function",
@@ -23,6 +24,7 @@
     "rules.apply:function",
     "rules.onChanged:function",
     "rules.status:function",
+    "saveComputers:function",
     "saveSettings:function",
     "selectRun:function",
     "setGemini:function",
@@ -85,6 +87,12 @@
       {
         "kind": "invoke",
         "channel": "settings:close"
+      }
+    ],
+    "computers": [
+      {
+        "kind": "invoke",
+        "channel": "computers:get"
       }
     ],
     "folders.list": [
@@ -197,6 +205,17 @@
       {
         "kind": "invoke",
         "channel": "rules:status"
+      }
+    ],
+    "saveComputers": [
+      {
+        "kind": "invoke",
+        "channel": "computers:set",
+        "arg": {
+          "computers": {
+            "sample": "saveComputers"
+          }
+        }
       }
     ],
     "saveSettings": [
