@@ -21,9 +21,46 @@ function showTab(tab) {
   if (!b) return;
   for (const x of document.querySelectorAll('[data-tab]')) x.setAttribute('aria-selected', String(x === b));
   for (const s of document.querySelectorAll('.tab')) s.classList.toggle('active', s.id === `tab-${tab}`);
+  $('crumb').textContent = b.textContent.trim();
+  $('crumb').closest('.body').querySelector('main').scrollTop = 0;
   if (tab === 'progress') refreshProgress();
+  if (tab === 'agents') loadAgents();
 }
 for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+
+// ---- 설정 검색 ---- 왼쪽 메뉴를 그 화면에 있는 글로 좁힌다. Enter는 첫 번째 것을 연다.
+const navTabs = () => [...document.querySelectorAll('[data-tab]')];
+function searchNav() {
+  const q = $('nav-search').value.trim().toLowerCase();
+  for (const b of navTabs()) b.hidden = q !== '' && !`${b.textContent} ${$(`tab-${b.dataset.tab}`).textContent}`.toLowerCase().includes(q);
+  for (const g of document.querySelectorAll('.nav-group')) g.hidden = q !== '';
+}
+$('nav-search').addEventListener('input', searchNav);
+$('nav-search').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { const first = navTabs().find((b) => !b.hidden); if (first) showTab(first.dataset.tab); }
+  // Esc는 먼저 검색어를 지운다(화면을 닫는 Esc와 겹치지 않게).
+  if (e.key === 'Escape' && e.target.value !== '') { e.stopPropagation(); e.target.value = ''; searchNav(); }
+});
+
+// ---- 에이전트 ---- 이 컴퓨터에서 찾은 것만 감지됨으로 센다.
+let agentSeq = 0;
+async function loadAgents() {
+  const seq = ++agentSeq;
+  const r = await T.agents();
+  if (seq !== agentSeq) return;
+  for (const a of r.agents) {
+    const box = $(`ag-${a.id}`);
+    const state = box.querySelector('.state');
+    state.textContent = a.found ? '감지됨' : '없음';
+    state.className = `state ${a.found ? 'ok' : 'bad'}`;
+    box.querySelector('.path').textContent = a.path ?? '이 컴퓨터에서 찾지 못했습니다';
+    const models = box.querySelector('.models');
+    if (models) models.textContent = a.models.join(', ') || '—';
+  }
+  $('ag-count').textContent = `${r.agents.filter((a) => a.found).length}개 감지됨`;
+  $('ag-tools').replaceChildren(...r.tools.map((t) => el('code', '', t)));
+}
+$('ag-refresh').addEventListener('click', loadAgents);
 // 관제탑에서 [설정]을 다시 누를 때마다 저장하지 않은 입력을 버리고 지금 값을 다시 읽는다.
 T.onSettingsTab(async (msg) => {
   const { tab, project } = typeof msg === 'string' ? { tab: msg } : msg;
@@ -173,7 +210,10 @@ async function loadKeys() {
     input.addEventListener('input', markDirty);
     const msg = el('span', s.has[name] ? 'ok' : 'muted', s.has[name] ? '있음' : '없음');
     if (name === 'GEMINI_API_KEY') msg.append(el('span', 'muted', ' · agy를 켠 폴더에서는 안 씀'));
-    row.append(el('label', '', `${s.labels[name]} (${name})`), input, msg);
+    // 회사 로고가 있는 키만 로고를 붙인다. 없는 것은 자리를 비워 줄을 맞춘다.
+    const mark = el(name === 'GEMINI_API_KEY' ? 'img' : 'span', 'logo');
+    if (name === 'GEMINI_API_KEY') { mark.src = 'icons/gemini.svg'; mark.alt = ''; }
+    row.append(mark, el('label', '', `${s.labels[name]} (${name})`), input, msg);
     box.append(row);
     keyInputs.set(name, input);
   }
@@ -239,6 +279,7 @@ async function back() {
 }
 $('save').addEventListener('click', save);
 $('back').addEventListener('click', back);
+$('close').addEventListener('click', back);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('confirm').open) back(); });
 
 // ---- 설치 ----

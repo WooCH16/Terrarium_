@@ -7,89 +7,158 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">TERRARIUM <span class="sub">설정</span></div>
-    <label class="run-pick">실행 폴더
-      <select id="run-select"><option value="">(없음)</option></select>
-      <button id="run-add" class="small" title="터미널로 만든 기존 실행 폴더를 엽니다">열기…</button>
+  <aside class="side">
+    <button id="back" class="side-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>앱으로 돌아가기</button>
+    <label class="side-search">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg>
+      <input id="nav-search" type="search" placeholder="설정 검색" aria-label="설정 검색" autocomplete="off" spellcheck="false">
     </label>
-    <div class="actions">
-      <span id="dirty" class="muted" hidden>저장하지 않은 변경이 있습니다</span>
-      <button id="back">돌아가기</button>
-      <button id="save" class="primary">저장</button>
-    </div>
-  </header>
+    <nav role="tablist" aria-orientation="vertical">
+      <p class="nav-group">에이전트</p>
+      <button role="tab" data-tab="agents" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v2M15 13v2"/></svg>에이전트</button>
+      <button role="tab" data-tab="accounts" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.500 2 8 6"/></svg>계정</button>
+      <p class="nav-group">프로젝트</p>
+      <button role="tab" data-tab="install" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.500 14.500h5"/></svg>실행 폴더 설치</button>
+      <button role="tab" data-tab="progress" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>진행 기록</button>
+    </nav>
+  </aside>
 
-  <dialog id="confirm" class="confirm" aria-labelledby="confirm-msg">
-    <p id="confirm-msg">저장을 하시겠습니까?</p>
-    <p id="confirm-detail" class="muted"></p>
-    <div class="row end">
-      <button id="confirm-no">취소</button>
-      <button id="confirm-yes" class="primary">저장하기</button>
-    </div>
-  </dialog>
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="accounts" aria-selected="true">계정</button>
-    <button role="tab" data-tab="install">설치</button>
-    <button role="tab" data-tab="progress">진행</button>
-  </nav>
+  <div class="body">
+    <header class="top">
+      <div class="crumb">설정 <span aria-hidden="true">›</span> <b id="crumb">계정</b></div>
+      <label class="run-pick">실행 폴더
+        <select id="run-select"><option value="">(없음)</option></select>
+        <button id="run-add" class="small" title="터미널로 만든 기존 실행 폴더를 엽니다">열기…</button>
+      </label>
+      <div class="actions">
+        <span id="dirty" class="muted" hidden>저장하지 않은 변경이 있습니다</span>
+        <button id="save" class="primary">저장</button>
+        <button id="close" class="icon-button" aria-label="닫기" title="닫기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </header>
 
-  <main>
-    <section id="tab-accounts" class="tab active">
-      <h2>계정 연결</h2>
-      <p class="hint">사전 점검으로 필요한 프로그램과 로그인을 확인합니다. 로그인은 각 프로그램의 창에서 합니다. 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 코디네이터 터미널이 뜨지 않습니다.</p>
-      <div class="row">
-        <input id="pf-repo" placeholder="지정 저장소 (소유자/이름, 선택)" spellcheck="false">
-        <button id="pf-run" class="primary">사전 점검</button>
+    <dialog id="confirm" class="confirm" aria-labelledby="confirm-msg">
+      <p id="confirm-msg">저장을 하시겠습니까?</p>
+      <p id="confirm-detail" class="muted"></p>
+      <div class="row end">
+        <button id="confirm-no">취소</button>
+        <button id="confirm-yes" class="primary">저장하기</button>
       </div>
-      <div id="pf-result" class="card muted">아직 점검하지 않았습니다.</div>
-      <h3>로그인 창 열기</h3>
-      <div class="row">
-        <button data-login="claude">Claude Code</button>
-        <button data-login="gh">GitHub (gh)</button>
-        <button data-login="pi-meta">Pi — Meta (muse)</button>
-      </div>
-      <h3>동시 워커 수 <span id="wl-scope"></span></h3>
-      <div class="col">
-        <label>한도 <select id="wl-select" disabled aria-label="동시 워커 수"><option value="auto">자동 (권장)</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option><option value="6">6개</option></select></label>
-        <div id="wl-state" class="muted">—</div>
-        <p class="hint">자동은 이 컴퓨터의 메모리·CPU와, 앱을 쓰면서 쌓이는 워커 1개당 사용량으로 정합니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 고르는 즉시 적용됩니다.</p>
-      </div>
-      <h3>Antigravity 워커 <span id="gm-scope"></span></h3>
-      <fieldset id="gm-box" class="gm col" disabled>
-        <label><input type="radio" name="gm-cli" value="pi" checked> Pi + Gemini API 키 (기본)</label>
-        <label><input type="radio" name="gm-cli" value="agy"> Antigravity CLI (agy) 구독 한도</label>
-        <div id="gm-state" class="muted">—</div>
-        <div class="row"><button id="gm-verify">agy 확인하기</button><span class="muted">agy를 1번 부릅니다. 구독 한도를 쓰고 1분쯤 걸립니다.</span></div>
-        <pre id="gm-result" class="card" hidden></pre>
-      </fieldset>
-      <h3>API 키 (CLI 로그인이 없는 것만)</h3>
-      <p class="hint">키는 이 컴퓨터의 암호화 저장소에만 두고, 코디네이터 터미널을 띄울 때 환경 변수로만 넘깁니다. 화면에는 값을 다시 보이지 않습니다.</p>
-      <div id="keys"></div>
-    </section>
+    </dialog>
 
-    <section id="tab-install" class="tab">
-      <h2>실행 폴더 설치</h2>
-      <p class="hint">지정 저장소는 <b>비공개</b>여야 합니다. 대상 프로젝트는 main 브랜치가 있는 git 폴더입니다. 비워 두면 시험용 메모 프로그램을 씁니다. 원래 저장소에는 쓰지 않고 복제본에서 일합니다.</p>
-      <div class="form">
-        <label>지정 저장소 <input id="in-repo" placeholder="소유자/이름" spellcheck="false"></label>
-        <label>실행 폴더 이름 <input id="in-name" placeholder="예: my-project" spellcheck="false"></label>
-        <label>대상 프로젝트 <span class="row"><input id="in-project" placeholder="(비우면 메모 예제)" spellcheck="false"><button id="in-pick">고르기</button></span></label>
-        <button id="in-run" class="primary">설치</button>
-      </div>
-      <pre id="in-result" class="card muted">설치하지 않았습니다.</pre>
-    </section>
+    <main>
+      <section id="tab-agents" class="tab">
+        <div class="panel">
+          <div class="set"><span>코디네이터</span><b class="brand-name"><img class="logo" src="icons/claude.svg" alt="">Claude Code</b></div>
+          <div class="set"><span>권한</span><b class="warn">정해진 도구는 확인 없이 씀</b></div>
+          <p class="hint">코디네이터가 확인 없이 쓰는 도구는 정해져 있고, 실행 폴더의 안전장치 훅이 함께 적용됩니다. 아래 Claude Code 칸에서 도구 목록을 볼 수 있습니다.</p>
+        </div>
 
-    <section id="tab-progress" class="tab">
-      <h2>진행 <button id="pg-refresh" class="small">새로 고침</button> <span id="pg-time" class="muted"></span></h2>
-      <div class="grid">
-        <div class="card"><h3>이슈</h3><div id="pg-issues" class="muted">실행 폴더를 고르세요.</div></div>
-        <div class="card"><h3>하달</h3><div id="pg-handoffs" class="muted">—</div></div>
-        <div class="card"><h3>조언 판정</h3><div id="pg-advice" class="muted">—</div></div>
-        <div class="card"><h3>훅 거부</h3><div id="pg-guard" class="muted">—</div></div>
-      </div>
-    </section>
-  </main>
+        <div class="list-head">
+          <h2>설치됨 <span id="ag-count" class="pill">확인 중…</span></h2>
+          <button id="ag-refresh" class="ghost"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button>
+        </div>
+        <div class="panel agents">
+          <details class="agent" id="ag-claude" open>
+            <summary><span class="agent-mark"><img class="logo" src="icons/claude.svg" alt=""></span><span class="agent-name"><b>Claude Code</b><code>claude</code></span><span class="state">확인 중…</span></summary>
+            <div class="agent-body">
+              <dl>
+                <dt>역할</dt><dd>코디네이터, 워커(claude)</dd>
+                <dt>실행 파일</dt><dd><code class="path">—</code></dd>
+                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted">(하네스 기본값)</span></dd>
+                <dt>확인 없이 쓰는 도구</dt><dd id="ag-tools" class="chips">—</dd>
+              </dl>
+              <div class="row"><button data-login="claude">로그인 창 열기</button></div>
+            </div>
+          </details>
+
+          <details class="agent" id="ag-agy">
+            <summary><span class="agent-mark"><img class="logo" src="icons/antigravity.svg" alt=""></span><span class="agent-name"><b>Antigravity CLI</b><code>agy</code></span><span class="state">확인 중…</span></summary>
+            <div class="agent-body">
+              <dl>
+                <dt>역할</dt><dd>Gemini 워커(켠 실행 폴더에서만)</dd>
+                <dt>실행 파일</dt><dd><code class="path">—</code></dd>
+              </dl>
+              <h3>Gemini 워커를 부르는 방법 <span id="gm-scope"></span></h3>
+              <fieldset id="gm-box" class="gm col" disabled>
+                <label><input type="radio" name="gm-cli" value="pi" checked> Pi + Gemini API 키 (기본)</label>
+                <label><input type="radio" name="gm-cli" value="agy"> Antigravity CLI (agy) 구독 한도</label>
+                <div id="gm-state" class="muted">—</div>
+                <div class="row"><button id="gm-verify">agy 확인하기</button><span class="muted">agy를 1번 부릅니다. 구독 한도를 쓰고 1분쯤 걸립니다.</span></div>
+                <pre id="gm-result" class="card" hidden></pre>
+              </fieldset>
+            </div>
+          </details>
+
+          <details class="agent" id="ag-pi">
+            <summary><span class="agent-mark"><img class="logo" src="icons/pi.svg" alt=""></span><span class="agent-name"><b>Pi</b><code>pi</code></span><span class="state">확인 중…</span></summary>
+            <div class="agent-body">
+              <dl>
+                <dt>역할</dt><dd>Gemini 워커(기본), Muse 워커</dd>
+                <dt>실행 파일</dt><dd><code class="path">—</code></dd>
+                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted">(하네스 기본값)</span></dd>
+              </dl>
+              <div class="row"><button data-login="pi-meta">Meta 로그인 창 열기 (muse)</button></div>
+            </div>
+          </details>
+        </div>
+
+        <h3>동시 워커 수 <span id="wl-scope"></span></h3>
+        <div class="panel col">
+          <div class="set"><span>한도</span><select id="wl-select" disabled aria-label="동시 워커 수"><option value="auto">자동 (권장)</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option><option value="6">6개</option></select></div>
+          <div id="wl-state" class="muted">—</div>
+          <p class="hint">자동은 이 컴퓨터의 메모리·CPU와, 앱을 쓰면서 쌓이는 워커 1개당 사용량으로 정합니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 고르는 즉시 적용됩니다.</p>
+        </div>
+      </section>
+
+      <section id="tab-accounts" class="tab active">
+        <h2>계정 연결</h2>
+        <div class="panel">
+          <p class="hint">사전 점검으로 필요한 프로그램과 로그인을 확인합니다. 로그인은 각 프로그램의 창에서 합니다. 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 코디네이터 터미널이 뜨지 않습니다.</p>
+          <div class="row">
+            <input id="pf-repo" placeholder="지정 저장소 (소유자/이름, 선택)" spellcheck="false">
+            <button id="pf-run" class="primary">사전 점검</button>
+          </div>
+          <div id="pf-result" class="card muted">아직 점검하지 않았습니다.</div>
+        </div>
+        <h3>로그인 창 열기</h3>
+        <div class="panel">
+          <div class="set"><span class="brand-name"><img class="logo" src="icons/claude.svg" alt="">Claude Code</span><button data-login="claude">로그인</button></div>
+          <div class="set"><span class="brand-name"><img class="logo" src="icons/github.svg" alt="">GitHub (gh)</span><button data-login="gh">로그인</button></div>
+          <div class="set"><span class="brand-name"><img class="logo" src="icons/meta.svg" alt="">Meta (muse, Pi로 로그인)</span><button data-login="pi-meta">로그인</button></div>
+        </div>
+        <h3>API 키 (CLI 로그인이 없는 것만)</h3>
+        <div class="panel">
+          <p class="hint">키는 이 컴퓨터의 암호화 저장소에만 두고, 코디네이터 터미널을 띄울 때 환경 변수로만 넘깁니다. 화면에는 값을 다시 보이지 않습니다.</p>
+          <div id="keys"></div>
+        </div>
+      </section>
+
+      <section id="tab-install" class="tab">
+        <h2>실행 폴더 설치</h2>
+        <div class="panel">
+          <p class="hint">지정 저장소는 <b>비공개</b>여야 합니다. 대상 프로젝트는 main 브랜치가 있는 git 폴더입니다. 비워 두면 시험용 메모 프로그램을 씁니다. 원래 저장소에는 쓰지 않고 복제본에서 일합니다.</p>
+          <div class="form">
+            <label>지정 저장소 <input id="in-repo" placeholder="소유자/이름" spellcheck="false"></label>
+            <label>실행 폴더 이름 <input id="in-name" placeholder="예: my-project" spellcheck="false"></label>
+            <label>대상 프로젝트 <span class="row"><input id="in-project" placeholder="(비우면 메모 예제)" spellcheck="false"><button id="in-pick">고르기</button></span></label>
+            <button id="in-run" class="primary">설치</button>
+          </div>
+          <pre id="in-result" class="card muted">설치하지 않았습니다.</pre>
+        </div>
+      </section>
+
+      <section id="tab-progress" class="tab">
+        <h2>진행 <button id="pg-refresh" class="small">새로 고침</button> <span id="pg-time" class="muted"></span></h2>
+        <div class="grid">
+          <div class="card"><h3>이슈</h3><div id="pg-issues" class="muted">실행 폴더를 고르세요.</div></div>
+          <div class="card"><h3>하달</h3><div id="pg-handoffs" class="muted">—</div></div>
+          <div class="card"><h3>조언 판정</h3><div id="pg-advice" class="muted">—</div></div>
+          <div class="card"><h3>훅 거부</h3><div id="pg-guard" class="muted">—</div></div>
+        </div>
+      </section>
+    </main>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

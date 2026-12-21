@@ -367,7 +367,12 @@ async function smoke() {
   await wait(900);
   const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
   check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
-  await sjs("document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
+  await sjs("document.querySelector('[data-tab=agents]').click()");
+  const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('.agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, icons: [...document.images].length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
+  check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
+  await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
+  writeFileSync(join(out, '10-settings-agents.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
   await wait(300);
   writeFileSync(join(out, '08-gemini-settings.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   await sjs("document.getElementById('gm-verify').click()");

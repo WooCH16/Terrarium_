@@ -14,6 +14,15 @@ The harness bundles the third-party agent skills below under `harness/third-part
 | `ponytail` | Copyright (c) 2026 DietrichGebert | MIT | https://github.com/DietrichGebert/ponytail (commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`), `skills/ponytail` | No |
 | `task-observer` | Eoghan Henn and contributors | CC-BY-4.0 | https://github.com/rebelytics/one-skill-to-rule-them-all (v3.14.0, commit `407f62489d7553c67e7579c4f16ecd20f05371c2`), `skills/task-observer` | No |
 
+## Logos in the settings screen
+
+`app/renderer/icons/` holds provider logos used only to identify each provider in the settings screen. The names and logos are trademarks of their owners; Terrarium is not affiliated with or endorsed by them.
+
+| File | Source | License of the file | Modified |
+|---|---|---|---|
+| `claude.svg`, `antigravity.svg`, `gemini.svg`, `meta.svg`, `github.svg` | [`@lobehub/icons-static-svg`](https://github.com/lobehub/lobe-icons) 1.107.0, Copyright (c) 2023 LobeHub | MIT | `github.svg`: fill color only |
+| `pi.svg` | Drawn from the logo grid and colors in [`@earendil-works/pi-coding-agent`](https://github.com/earendil-works/pi) | MIT | Redrawn as SVG |
+
 ## Attribution for CC-BY-4.0 material
 
 - **Material:** "Task Observer" (the `task-observer` skill), version 3.14.0.

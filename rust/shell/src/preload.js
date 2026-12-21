@@ -31,6 +31,7 @@
     setGemini: (run, cli) => invoke('gemini:set', { run, cli }),
     verifyGemini: (run) => invoke('gemini:verify', { run }),
     pickProject: () => invoke('project:pick'),
+    agents: () => invoke('agents:list'),
     install: (input) => invoke('install', input),
     listRuns: () => invoke('runs:list'),
     selectRun: (run) => invoke('runs:select', { run }),

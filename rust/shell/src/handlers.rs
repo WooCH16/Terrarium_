@@ -47,6 +47,22 @@ fn basename(path: &str) -> String {
 }
 
 struct Parent(isize);
+/// 설정 화면의 에이전트 목록(app/lib/agents.mjs와 같은 값). 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
+fn agent_list(env: &Env, harness: &str) -> Value {
+    let config: Value = std::fs::read_to_string(format!("{harness}/operator/operator.config.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    let agents: Vec<Value> = ["claude", "agy", "pi"]
+        .iter()
+        .map(|id| {
+            let found = launcher(id, env);
+            let models: Vec<Value> = config["runners"].as_object().map(|r| r.values().filter(|v| v["cli"] == *id).map(|v| v["modelId"].clone()).collect()).unwrap_or_default();
+            let is_found = found.is_some();
+            let file = found.map(|mut l| l.args.pop().unwrap_or(l.bin));
+            json!({ "id": id, "found": is_found, "path": file, "models": models })
+        })
+        .collect();
+    json!({ "agents": agents, "tools": term::TOOLS.split(' ').collect::<Vec<_>>() })
+}
+
 impl HasWindowHandle for Parent {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         let handle = Win32WindowHandle::new(std::num::NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?);
@@ -898,8 +914,9 @@ impl App {
                 );
             }
             "term:start" => self.term_start(arg.clone(), reply),
+            "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["accounts", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }

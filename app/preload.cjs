@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('terrarium', {
   gemini: (run) => ipcRenderer.invoke('gemini:get', { run }),
   setGemini: (run, cli) => ipcRenderer.invoke('gemini:set', { run, cli }),
   verifyGemini: (run) => ipcRenderer.invoke('gemini:verify', { run }),
+  // 설정 화면의 에이전트 목록(설치 여부·경로·모델·코디네이터 허용 도구)
+  agents: () => ipcRenderer.invoke('agents:list'),
   pickProject: () => ipcRenderer.invoke('project:pick'),
   install: (input) => ipcRenderer.invoke('install', input),
   listRuns: () => ipcRenderer.invoke('runs:list'),

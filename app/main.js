@@ -8,7 +8,8 @@ import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pty from 'node-pty';
-import { CoordinatorTerminal, coordinatorEnv } from './lib/terminal.mjs';
+import { CoordinatorTerminal, coordinatorEnv, TOOLS } from './lib/terminal.mjs';
+import { agentList } from './lib/agents.mjs';
 import { KeyStore, KEY_NAMES, KEY_LABELS } from './lib/keys.mjs';
 import { readStatus } from './lib/status.mjs';
 import { FlowTracker, readFlowSnapshot } from './lib/flow.mjs';
@@ -560,7 +561,14 @@ ipcMain.on('term:input', (_e, data) => {
   if (r.fire) startTestgo();
 });
 ipcMain.on('term:resize', (_e, { cols, rows } = {}) => term?.resize(cols, rows));
-ipcMain.handle('settings:open', (_e, { tab } = {}) => { openSettings(['accounts', 'install', 'progress'].includes(tab) ? tab : 'accounts'); return { ok: true }; });
+ipcMain.handle('settings:open', (_e, { tab } = {}) => { openSettings(['agents', 'accounts', 'install', 'progress'].includes(tab) ? tab : 'accounts'); return { ok: true }; });
+// 설정 화면의 에이전트 목록: 설치 여부·경로·모델, 그리고 코디네이터에게 허용한 도구.
+ipcMain.handle('agents:list', async () => {
+  const { launcher } = await import(pathToFileURL(`${harnessDir}/operator/model-exec.mjs`).href);
+  let config = null;
+  try { config = JSON.parse(readFileSync(`${harnessDir}/operator/operator.config.json`, 'utf8')); } catch { /* 모델 칸만 비운다 */ }
+  return { agents: agentList({ launcher: (name) => launcher(name, process.env), config }), tools: TOOLS.split(' ') };
+});
 ipcMain.handle('settings:close', () => { closeSettings(); return { ok: true }; });
 // 설정 화면이 기억하는 값: 지정 저장소 이름(사전 점검·설치 칸을 미리 채운다). 저장은 [저장]을 눌렀을 때만.
 const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -891,7 +899,19 @@ async function smoke(dir) {
     await wait(900);
     const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
     check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
-    await sjs("document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
+    // ---- 설정 화면: 에이전트 목록 ----
+    await sjs("document.querySelector('[data-tab=agents]').click()");
+    const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('.agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, crumb: document.getElementById('crumb').textContent, icons: document.images.length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
+    check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.crumb === '에이전트' && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
+    await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
+    writeFileSync(`${dir}/10-settings-agents.png`, (await v.webContents.capturePage()).toPNG());
+    // 설정 검색: 그 글이 있는 화면만 메뉴에 남고 Enter로 연다.
+    const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
+    check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 4, found);
+    await wait(300);
+    writeFileSync(`${dir}/11-settings-accounts.png`, (await v.webContents.capturePage()).toPNG());
+    await sjs("document.querySelector('[data-tab=agents]').click()");
+    await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
     await wait(300);
     writeFileSync(`${dir}/08-gemini-settings.png`, (await v.webContents.capturePage()).toPNG());
     // [agy 확인하기]: 가짜 agy는 실행에 실패하므로 확인 명령의 실패 사유가 화면에 보여야 한다(모델 호출 없음).
