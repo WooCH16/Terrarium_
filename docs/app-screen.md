@@ -1,6 +1,6 @@
 # 관제탑 화면과 세션 이벤트
 
-앱 본창의 관제탑 화면(`app/tower/`)이 무엇을 어디서 읽어 그리는지 적은 문서입니다. 코드의 기준은 `app/lib/flow.mjs`(기록 → 이벤트), `app/main.js`(IPC), `app/preload.cjs`(렌더러가 쓰는 API), `app/tower/app.js`(이벤트 → 화면)입니다.
+앱 본창의 관제탑 화면(`app/tower/`)이 무엇을 어디서 읽어 그리는지 적은 문서입니다. 코드의 기준은 `rust/src/app/flow.rs`(기록 → 이벤트), `rust/shell/src/handlers.rs`(화면이 부르는 통로), `rust/shell/src/preload.js`(화면이 쓰는 API), `app/tower/app.js`(이벤트 → 화면)입니다. 예전 Electron 판(`app/lib/flow.mjs`, `app/main.js`, `app/preload.cjs`)은 같은 동작을 하며 아직 저장소에 있습니다. 아래의 `app/lib` 이름은 그 판의 파일이고, Rust 쪽은 `rust/src/app/`에 있습니다.
 
 화면 디자인은 소유자가 만든 Terrarium UI(캔버스 위에 코디네이터 창과 하위 세션 창이 뜨는 모양)를 옮긴 것입니다. 원본의 목(mock) 오케스트레이터와 예시 데이터는 가져오지 않았고, 모든 창과 숫자는 실제 기록에서 나옵니다.
 
@@ -97,13 +97,14 @@
 - **알림:** 새 버전이 있으면 알리기만 하고, 사용자가 누르기 전에는 받지도 깔지도 않습니다. 관제탑 위쪽 가운데에 "새 버전(…)이 있습니다"와 [업데이트]·[나중에]를 띄웁니다.
 - **받고 깔기:** [업데이트]를 한 번 누르면 받고(받는 중 n% 표시), 다 받으면 자동으로 조용히 깔고 다시 켭니다. 세션이 돌고 있으면 누른 직후 먼저 "진행중인 세션이 있습니다." 경고를 띄웁니다(확인·돌아가기, 돌아가기면 아무것도 받지 않음). [나중에]는 이 알림만 숨기며, 앱을 닫아도 몰래 깔리지 않습니다. 받다가 실패하면 그렇다고 알리고, 다음 확인 때 다시 [업데이트]를 보여 줍니다.
 - **이벤트:** 메인 → 관제탑 `update:status` `{ state: idle|available|downloading|ready|error, version, percent }`. 관제탑은 `update:status`(지금 상태 읽기), `update:install`([업데이트]: 받고 깔기)을 부릅니다.
-- **릴리스 올리기:** `npm run dist`(`--publish never`, 손으로 올림)가 `app/dist/`에 설치 파일, `.blockmap`, `latest.yml`을 만듭니다. 세 파일을 모두 GitHub 릴리스에 올려야 설치판이 새 버전을 봅니다. `latest.yml`에는 설치 파일 이름과 SHA-512가 들어 있어, 올린 파일 이름이 다르면 받지 못합니다. 그래서 공백을 `-`로 바꾼 이름(`Terrarium-Setup-<버전>.exe`)으로 올립니다.
+- **릴리스 올리기:** `node scripts/build-release.mjs`(올리지는 않음, 손으로 올림)가 `rust/shell/dist/release/`에(Electron 판은 `npm run dist`가 `app/dist/`에) 설치 파일, `.blockmap`, `latest.yml`을 만듭니다. 세 파일을 모두 GitHub 릴리스에 올려야 설치판이 새 버전을 봅니다. `latest.yml`에는 설치 파일 이름과 SHA-512가 들어 있어, 올린 파일 이름이 다르면 받지 못합니다. 그래서 공백을 `-`로 바꾼 이름(`Terrarium-Setup-<버전>.exe`)으로 올립니다.
 - **실제 확인:** 2026-11-24 설치판 0.2.0-beta.4가 0.2.0-beta.5를 알리고, 다시 설치 없이 업데이트됐습니다(소유자 확인, 당시는 자동으로 받고 [지금 재시작]으로 깔던 방식). 알림만 하고 [업데이트]로 받아 까는 지금 방식은 설치판에서 아직 확인하지 않았습니다. 기록은 `docs/checks/app-screen-replace.md`의 "업데이트 알림".
 
 ## 8. 시험
 
-- `cd app && npm test`: `test/` 아래 시험 12개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, `agents`, `tower`, `computers`, 목록은 `app/package.json`의 `test`)를 돕니다. 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
-- `cd app && npm run smoke`: 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 설정의 에이전트 화면과 검색, 앱 버전 표시, 설정의 오퍼레이터 컴퓨터 등 58개를 봅니다. 결과와 그림은 `app/out/smoke/`.
+- `cd app && npm test`: `test/` 아래 시험 12개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, `agents`, `tower`, `computers`)를 돕니다. `tower`(화면 JS)를 뺀 11개는 Electron 판의 `app/lib`를 보며, 같은 시험이 Rust에도 있습니다([대응표](checks/app-test-port.md)). 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
+- `node rust/shell/test/run.mjs`: Rust 판의 단위 시험, 연결부 계약, 스모크, 키 저장, statusline, 창 시험을 돌립니다. 스모크 그림은 `app/out/smoke-rust/`.
+- `cd app && npm run smoke`(Electron 판): 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 설정의 에이전트 화면과 검색, 앱 버전 표시, 설정의 오퍼레이터 컴퓨터 등 58개를 봅니다. 결과와 그림은 `app/out/smoke/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.
 
 ## 9. 예전 관제탑에서 빠진 것

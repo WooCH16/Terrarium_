@@ -36,7 +36,7 @@ Everyone who takes part is expected to follow the [Code of Conduct](CODE_OF_COND
 - For a design change, read the decision records in `docs/adr/` and `docs/checks/owner-decisions.md` first. If your change differs from an existing decision, explain why in the PR description.
 - Most documents are written in short Korean sentences with decision numbers; follow that style. PRs in English are welcome.
 - Pages visitors read first (the READMEs, this guide, the code of conduct, the security policy and the templates) are in English with a Korean copy. When you change one, change both.
-- Discuss large design changes to the control-tower screen (`app/tower/`) in an issue first. After a change, `npm run smoke` in `app` must pass.
+- Discuss large design changes to the control-tower screen (`app/tower/`) in an issue first. After a change, `node rust/shell/test/run.mjs` must pass (and `npm run smoke` in `app` while the Electron build remains).
 
 ## What must not be committed
 

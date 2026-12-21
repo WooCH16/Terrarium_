@@ -10,6 +10,7 @@
 
 ### 바뀜 (개발)
 
+- Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. Electron 판은 아직 지우지 않았다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.
 - 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 `app/test/tower.test.mjs`로 모았다. [대응표](docs/checks/app-test-port.md).
 - Rust 껍데기 시험이 Electron 코드와 `electron` 패키지 없이도 돈다(연결부 계약·statusline 기대값을 저장, 키 저장 모양을 직접 확인, 업데이트 연습의 Electron 판은 `v0.3.15` 태그에서 만듦). Electron과 화면을 눈으로 대조하던 `pair.mjs`·`compare.ps1`은 지웠다.
 - CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).

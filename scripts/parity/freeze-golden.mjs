@@ -8,7 +8,7 @@
 // 얼리지 못한 것(실행 폴더 파일이나 임시 경로가 입력에 들어 있어 옮길 수 없음): 설정·흐름·파일·프로세스·사전 점검 무작위. 이들은 Node 기준 그대로 run-all이 돌린다.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,10 +59,14 @@ try {
     'fn-app.jsonl': ['fn', () => { run('fuzz-app.mjs', file('app.jsonl'), '2000'); return sample(lines(file('app.jsonl'))); }],
   };
   if (only && !makers[only]) throw new Error(`--only: 모르는 파일 ${only}`);
-  const manifest = only ? JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) : {};
+  // 원본(app/lib)을 지운 뒤의 fn-app.jsonl은 다시 만들 수 없다: 파일과 manifest 항목을 그대로 둔다.
+  const gone = existsSync(join(root, 'app', 'lib')) ? [] : ['fn-app.jsonl'];
+  if (gone.includes(only)) throw new Error(`--only ${only}: 원본 app/lib가 없다(얼린 것이 기준)`);
+  const manifest = only || gone.length ? JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) : {};
   mkdirSync(out, { recursive: true });
   for (const [name, [kind, make]] of Object.entries(makers)) {
     if (only && name !== only) continue;
+    if (gone.includes(name)) { process.stdout.write(`건너뜀: ${name}(원본 app/lib가 없다)\n`); continue; }
     const rows = make();
     const text = `${rows.join('\n')}\n`;
     manifest[name] = { kind, rows: rows.length, sha256: createHash('sha256').update(text).digest('hex') };

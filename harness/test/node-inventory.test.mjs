@@ -74,8 +74,11 @@ const shipped = (f) => {
 
 test('두 설치 파일의 거르기 규칙이 시험의 규칙(test/·bin/·e2e/·stubs/*.mjs 제외)과 같다', () => {
   const pkg = JSON.parse(readFileSync(join(repo, 'app', 'package.json'), 'utf8'));
-  const filter = pkg.build.extraResources.find((e) => e.to === 'harness').filter;
-  for (const g of ['!test/**', '!e2e/**', '!stubs/*.mjs']) assert.ok(filter.includes(g), `Electron 설치 파일이 ${g}를 거르지 않는다`);
+  // Electron 설치 파일의 규칙은 electron이 의존성에 있는 동안만 있다(지운 뒤에는 Rust 쪽 하나다).
+  if (pkg.devDependencies?.electron) {
+    const filter = pkg.build.extraResources.find((e) => e.to === 'harness').filter;
+    for (const g of ['!test/**', '!e2e/**', '!stubs/*.mjs']) assert.ok(filter.includes(g), `Electron 설치 파일이 ${g}를 거르지 않는다`);
+  }
   const shell = readFileSync(join(repo, 'scripts', 'build-shell.mjs'), 'utf8');
   for (const s of ["parts[0] === 'test'", "parts[0] === 'bin'", "parts[0] === 'e2e'", "parts[0] === 'stubs' && name.endsWith('.mjs')"]) assert.ok(shell.includes(s), `Rust 설치 파일 빌드가 (${s})를 거르지 않는다`);
 });

@@ -12,7 +12,27 @@
 
 ## Electron 판을 지우기 전 상태 (2026-12-21)
 
-Electron 코드(`app/main.js`, `app/preload.cjs`, `app/lib`)와 `electron` 패키지를 숨기고 `rust/shell/test/run.mjs`와 화면 시험을 돌려 모두 통과했다. 아직 아무것도 지우지 않았다.
+**아직 아무것도 지우지 않았다.** 아래 "지울 때" 목록을 숨기거나 뺀 상태에서 다음이 통과했다(이 컴퓨터, 한 번). CI는 이 상태를 돌리지 않는다.
+
+- `scripts/check.js`, `run-all.mjs --group core --quick`, `scripts/test.mjs --fast`(633개: 통과 632, 건너뜀 1), `freeze-golden.mjs`(골든 내용 변화 없음), `rust/shell/test/run.mjs`
+- `build-release.mjs`(설치 파일 10.3MB)와 `stage-assets.mjs`, `upgrade.mjs` 19항목
+
+| 막던 것 | 고친 것 |
+|---|---|
+| electron 패키지가 없으면 설치 파일 만들기가 실패 | `build-release.mjs`에 `electronVersion`(문제 기록 64) |
+| `run-all.mjs`의 무작위 앱 로직 대조가 `app/lib`를 읽음 | `app/lib`가 있을 때만 돌린다 |
+| `freeze-golden.mjs` 전체 실행이 `app/lib`를 읽음 | 없으면 `fn-app.jsonl`과 manifest 항목을 그대로 둔다 |
+| 앱 시험 목록이 파일 이름을 하나씩 적음(`scripts/test.mjs`에는 `workerlimit`이 빠져 있었다) | `app/test/*.test.mjs`를 폴더에서 읽는다 |
+| `node-inventory`가 `extraResources`를 요구 | `electron`이 의존성에 있을 때만 |
+| 릴리스 절차와 문서가 Electron 판을 기본으로 적음 | Rust 판을 기본으로, Electron 줄은 `app/main.js`가 있는 동안만 |
+
+### 지울 때
+
+1. 파일: `app/main.js`, `app/preload.cjs`, `app/lib/`, `app/test/smoke.mjs`, `app/test/{agents,computers,flow,gemini,lib,limits,links,robust,testgo,updater,workerlimit}.test.mjs`, `scripts/shell/record-ipc.cjs`, `rust/shell/test/keys-compat.cjs`, `scripts/parity/fuzz-app.mjs`
+2. `app/package.json`: `main`, `devDependencies.electron`, `dependencies`의 `electron-updater`·`node-pty`, `scripts`의 `start`·`smoke`·`predist`·`dist`, `build`의 `directories`·`files`·`asarUnpack`·`npmRebuild`·`extraResources`. 그 뒤 `npm install`로 `package-lock.json`을 새로 쓴다.
+3. 문서의 "Electron 판"·"`app/main.js`가 있는 동안" 줄: `.claude/skills/`의 `release`, `issue-flow`, `ci-batch-flow`, README 두 벌, CONTRIBUTING 두 벌, `docs/app-screen.md`
+
+확인하지 않은 것: 2번 뒤에 `package-lock.json`을 새로 써서 `npm ci`부터 다시 한 것(연습은 패키지 폴더를 숨기기만 했다).
 
 | Rust 시험 | 전 | 지금 |
 |---|---|---|
@@ -22,15 +42,7 @@ Electron 코드(`app/main.js`, `app/preload.cjs`, `app/lib`)와 `electron` 패�
 | `upgrade.mjs` | 지금 `app/`로 Electron 판을 만듦 | `v0.3.15` 태그에서 Electron 판을 만듦(npm ci로 내려받기 필요) |
 | `pair.mjs`, `compare.ps1` | Electron과 화면을 눈으로 대조 | 지웠다. 대조할 상대가 Electron뿐이고, 새 설정 화면과 이름이 맞지 않아 이미 낡았다(`capture.ps1`은 `window.mjs`가 써서 남김) |
 
-`app/`에서 Electron을 지워도 남는 것: `tower/`, `renderer/`, `package.json`(설치 정보와 `electron-builder`), `test/tower.test.mjs`, `test/fake-coordinator.mjs`·`test/fake-agy.mjs`(Rust 스모크가 쓴다).
-
-지울 때 함께 고쳐야 하는 것:
-- `scripts/parity/run-all.mjs`의 무작위 앱 로직 대조(`fuzz-app.mjs`가 `app/lib`를 읽는다). 안 고치면 CI의 `rust (core)`가 실패한다. 얼린 `fn-app.jsonl`이 그 자리를 맡는다.
-- `scripts/test.mjs`와 `app/package.json`의 앱 시험 목록, `app/package.json`의 `start`·`smoke`·`dist`·`main`·의존성.
-- `harness/test/changed-tests.test.mjs`가 예로 드는 `app/lib/terminal.mjs`.
-- 릴리스 스킬: `npm run dist`와 `stage-assets.mjs`의 기본 폴더(`app/dist`)를 Rust 판(`build-release.mjs`)으로.
-- README와 문서의 Electron 실행 안내.
-- 확인하지 않은 것: `electron` 패키지를 뺀 상태에서 `build-release.mjs`가 설치 파일을 만드는지(숨긴 채 돌린 것은 `run.mjs`와 화면 시험뿐이다).
+`app/`에서 Electron을 지워도 남는 것: `tower/`, `renderer/`, `assets/`, `package.json`(설치 정보와 `electron-builder`), `test/tower.test.mjs`, `test/fake-coordinator.mjs`·`test/fake-agy.mjs`(Rust 스모크가 쓴다).
 
 ## lib.test.mjs (12)
 

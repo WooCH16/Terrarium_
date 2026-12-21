@@ -401,6 +401,12 @@ ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 �
 - **해결방안:** 임시 index로 `git checkout-index`를 써서 git이 직접 파일을 쓰게 했다(저장소는 그대로). 고친 뒤 연습 19항목이 통과했다. 시험 실패는 다시 나면 전체 출력을 남겨 본다.
 - **이유:** 사용자가 올라오는 0.3.15에서 시작하는 연습이어야 하므로 태그에서 만드는 길을 버리지 않았다.
 
+### 64. electron 패키지를 빼면 Rust 판 설치 파일도 만들 수 없었다 (해결, 2026-12-21)
+- **문제 내용:** Electron 코드를 숨기면 Rust 판 시험은 통과했지만, `electron`을 의존성에서도 뺀 상태에서 `build-release.mjs`가 "Cannot compute electron version from installed node modules"로 멈췄다.
+- **원인:** Rust 판 설치 파일도 `electron-builder`가 만들고(`--prepackaged`), 이 도구는 Electron을 싣지 않아도 버전을 알아야 한다.
+- **해결방안:** `build-release.mjs`가 넘기는 설정에 `electronVersion`을 적었다. `package.json`의 `build`에는 넣지 않았다(Electron 판의 `npm run dist`와 설치 파일에 복사되는 정보라서).
+- **이유:** 폴더만 숨기면 `package.json`에 적힌 버전을 읽어 거짓으로 통과한다. "지운 것처럼" 만들 때는 파일과 선언을 함께 빼야 한다.
+
 ## 남은 일 (아직 해결하지 않음)
 
 | 항목 | 상태 |

@@ -61,13 +61,22 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 
 ```bash
 cd app
-npm install
+npm install          # 앱 의존성(화면이 쓰는 것, 설치 파일을 만드는 electron-builder)
+npm test             # 앱 논리 시험
+cd ..
+node scripts/build-shell.mjs        # 앱을 rust/shell/dist/Terrarium에 만든다(cargo 필요)
+./rust/shell/dist/Terrarium/Terrarium.exe   # 실행
+node rust/shell/test/run.mjs        # 진짜 창을 띄우는 앱 시험
+node scripts/build-release.mjs      # Windows 설치 파일: rust/shell/dist/release
+```
+
+예전 Electron 판은 아직 저장소에 있습니다(정식 릴리스 0.3.15가 Electron 판입니다).
+
+```bash
+cd app
 npm start            # 개발 실행
-npm test             # 앱 논리 시험(Electron 없이)
 npm run smoke        # 스모크 시험: 진짜 앱 창 + 가짜 코디네이터(모델·네트워크 안 씀), 그림은 app/out/smoke/
 npm run dist         # Windows 설치 파일(Electron 판): app/dist/Terrarium Setup <버전>.exe
-cd ..
-node scripts/build-release.mjs   # Windows 설치 파일(Rust 판, cargo 필요): rust/shell/dist/release
 ```
 
 **화면 미리보기 `/tpreview`:** 일이 돌아갈 때 화면이 어떤 모습인지 미리 볼 수 있습니다. 코디네이터 터미널에 `/tpreview`를 치고 Enter를 누르면 1분 동안 가짜 세션으로 보여 주고, 화면 위쪽에 무엇을 보고 있는지 설명이 뜹니다. 실제 작업은 하지 않습니다. 어드바이저 3명과 다섯 팀 오퍼레이터가 모두 뜨고, 워커는 0.8초마다 한 명씩 늘어(n번째 팀 아래 n명, 모두 15명, 약 15초 안에 다 뜸), JEV 표시가 6초마다 어드바이저 쪽과 오퍼레이터 쪽을 번갈아 켭니다. 1분이 지나면 모두 사라지고 미리보기 전 화면으로 돌아갑니다. 그 줄은 코디네이터에 보내지 않고, 모델·GitHub를 부르지 않으며, 실행 폴더에 아무것도 쓰지 않습니다. 코디네이터가 떠 있지 않을 때도 됩니다. 자세한 것은 [docs/app-screen.md](docs/app-screen.md)의 "화면 미리보기 `/tpreview`"를 보세요.
@@ -141,7 +150,8 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 | 경로 | 내용 |
 |---|---|
 | `harness/` | 하네스 코드와 역할 문서(기준). 역할마다 `harness/<역할>/AGENT.md`(코디네이터, 어드바이저, 오퍼레이터, 워커, 리뷰어)가 있고 설계는 `docs/<역할>.md`입니다. 코디네이터 문서는 실행 폴더의 `CLAUDE.md`가 됩니다 |
-| `app/` | 데스크톱 앱(Electron). 관제탑 화면은 `app/tower/`, 설정 화면은 `app/renderer/` |
+| `app/` | 데스크톱 앱의 화면: 관제탑은 `app/tower/`, 설정 화면은 `app/renderer/`. 예전 Electron 껍데기(`main.js`, `lib/`)도 있음 |
+| `rust/` | 앱 껍데기(`rust/shell/`)와 하네스 실행 파일(Rust) |
 | `docs/` | 정의, 설계, ADR, 확인과 실행 기록(`docs/checks/`) |
 | `scripts/` | 시험 실행(`test.mjs`), CI 검사(`check.js`) |
 

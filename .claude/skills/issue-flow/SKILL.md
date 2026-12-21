@@ -59,7 +59,7 @@ description: Use when the user asks to handle, process, or work on a numbered Gi
 **통과한 시험은 다시 돌리지 않는다.** 이 세션과 리뷰어를 포함해 이 세션이 시킨 에이전트 모두에 적용한다.
 - 시험이 통과하면 그때의 커밋을 `기록`에 적는다(예: `스모크 40개 통과 @ 3d3ba93`).
 - 다음에 돌릴지는 `git diff --name-only <통과 때 커밋>`으로 정한다. 바뀐 파일에 닿는 시험만 돌린다.
-- 앱 스모크(`npm run smoke`)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다.
+- 앱 스모크(Rust 판은 `node rust/shell/test/run.mjs`, `rust/shell/`이나 `rust/src/app/`이 바뀌어도 돌린다. `app/main.js`가 있는 동안에는 Electron 판 `npm run smoke`도)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다.
 - 돌리지 않은 시험은 보고에 `다시 돌리지 않음: <시험> — <통과 때 커밋> 뒤 관련 파일 변경 없음`으로 적는다. 관련 여부를 가릴 수 없으면 돌린다.
 
 시험을 먼저 쓸 수 없는 단계(문서만 바꾸는 단계 등)는 계획에 "시험 없음: <이유>"와 대신 확인할 방법을 적고, 계획 리뷰에서 리뷰어가 받아들여야 한다.

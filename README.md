@@ -61,13 +61,22 @@ You can open the same run folder from either one. To open a run folder made in t
 
 ```bash
 cd app
-npm install
-npm start            # run in development
-npm test             # app logic tests (no Electron)
-npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
-npm run dist         # Windows installer (Electron build): app/dist/Terrarium Setup <version>.exe
+npm install          # app dependencies (the screens use them; electron-builder makes the installer)
+npm test             # app logic tests
 cd ..
-node scripts/build-release.mjs   # Windows installer (Rust build, needs cargo): rust/shell/dist/release
+node scripts/build-shell.mjs        # build the app into rust/shell/dist/Terrarium (needs cargo)
+./rust/shell/dist/Terrarium/Terrarium.exe   # run it
+node rust/shell/test/run.mjs        # app tests with real windows
+node scripts/build-release.mjs      # Windows installer: rust/shell/dist/release
+```
+
+The old Electron build stays in the repository for now (the released 0.3.15 is Electron):
+
+```bash
+cd app
+npm start            # run in development
+npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
+npm run dist         # Windows installer (Electron): app/dist/Terrarium Setup <version>.exe
 ```
 
 **Screen preview `/tpreview`:** see what the screen looks like while work is running, before running anything. Type `/tpreview` in the coordinator terminal and press Enter: for 1 minute the app shows made-up sessions, with a short explanation (in Korean) at the top. No real work is done. Three advisors and operators for all five teams appear, workers are added one every 0.8 seconds (n workers under the n-th team, 15 in all, all up within about 15 seconds), and the JEV marks light up every 6 seconds, alternating between the advisor and operator sides. After 1 minute they all disappear and the screen returns to what it showed before. The line is not sent to the coordinator, no model or GitHub call is made, and nothing is written to the run folder. It also works while the coordinator is not running. See "화면 미리보기 `/tpreview`" in [docs/app-screen.md](docs/app-screen.md).
@@ -141,7 +150,8 @@ When `agy` updates itself, or an app update changes what the check looks at, ano
 | Path | Contents |
 |---|---|
 | `harness/` | Harness code and role documents. Each role (coordinator, advisor, operator, worker, reviewer) has `harness/<role>/AGENT.md` and a design document `docs/<role>.md` (Korean). The coordinator document becomes the run folder's `CLAUDE.md` |
-| `app/` | Desktop app (Electron). The control-tower screen is `app/tower/`, the settings screen `app/renderer/` |
+| `app/` | Desktop app screens: the control tower is `app/tower/`, the settings screen `app/renderer/`. Also the old Electron shell (`main.js`, `lib/`) |
+| `rust/` | The app shell (`rust/shell/`) and the harness executable, in Rust |
 | `docs/` | Definition, designs, ADRs, checks and run records (`docs/checks/`) |
 | `scripts/` | Test runner (`test.mjs`) and CI checks (`check.js`) |
 

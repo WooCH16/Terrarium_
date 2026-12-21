@@ -4,7 +4,7 @@
 //   --rehearsal            설치·업데이트 연습용. 다른 appId와 이름(TerrariumRehearsal)이라 설치해 둔 Terrarium을 건드리지 않는다
 //   --version <x.y.z>      연습용 버전 번호(--rehearsal과 함께)
 //   --testhooks            시험용 통로가 든 빌드(--rehearsal과 함께). 배포하지 않는다
-// app/에서 npm ci를 먼저 해 둔다(electron-builder). cargo가 PATH에 없으면 %LOCALAPPDATA%\terrarium-rust를 쓴다.
+// app/에서 npm ci를 먼저 해 둔다(electron-builder). electron 패키지는 없어도 된다. cargo가 PATH에 없으면 %LOCALAPPDATA%\terrarium-rust를 쓴다.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -37,6 +37,8 @@ const version = value('--version') ?? pkg.version;
 const productName = rehearsal ? 'TerrariumRehearsal' : pkg.productName;
 const config = {
   directories: { output: out },
+  // Electron은 싣지 않지만(prepackaged), electron 패키지가 없으면 electron-builder가 버전을 알아내지 못해 멈춘다(문제 기록 64).
+  electronVersion: '45.2.2',
   nsis: { ...pkg.build.nsis, include: join(repo, 'rust', 'shell', 'installer.nsh') },
   ...(rehearsal ? { appId: 'dev.terrarium.desktop.rehearsal', productName, extraMetadata: { productName, version, name: 'terrarium-rehearsal' } } : {}),
 };
