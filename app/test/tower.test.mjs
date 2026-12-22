@@ -30,6 +30,30 @@ test('탭 닫기: 지금 탭을 닫으려는데 바꾸기를 거절하면 탭이
   }
 });
 
+test('실행 폴더가 바뀌었다는 신호를 받으면 폴더 칸과 목록을 다시 읽는다(문제 기록 65)', async () => {
+  let answer = { folders: [{ name: 'b', path: '/b' }], current: '/b' };
+  const c = tower({ folders: { list: async () => answer } });
+  c.refresh = () => {};
+  Object.assign(c.state, { ws: [], activeWs: 0, folder: '', folderNote: '실행 폴더가 없습니다.' });
+  await c.readFolders();
+  assert.equal(c.state.folder, '/b');
+  assert.equal(c.state.folderNote, '');
+  assert.deepEqual(c.state.ws.map((w) => [w.name, w.id === c.state.activeWs]), [['b', true]]);
+  assert.deepEqual(c.folderList.map((f) => f.path), ['/b']);
+  // 화면이 스스로 바꾼 뒤에 온 같은 신호는 탭을 늘리지 않고, 열려 있던 탭도 그대로 둔다
+  const tabs = c.state.ws;
+  await c.readFolders();
+  assert.equal(c.state.ws, tabs);
+  answer = { folders: [{ name: 'b', path: '/b' }, { name: 'c', path: '/c' }], current: '/c' };
+  await c.readFolders();
+  assert.deepEqual(c.state.ws.map((w) => w.name), ['b', 'c']);
+  assert.equal(c.state.folder, '/c');
+  // 지금 실행 폴더를 못 읽으면 보이던 것을 지우지 않는다
+  answer = { folders: [], current: null };
+  await c.readFolders();
+  assert.equal(c.state.folder, '/c');
+});
+
 test('터미널 시작이 던지면 오류를 보이고, Enter로 다시 시도할 수 있다', async () => {
   let starts = 0;
   let type;

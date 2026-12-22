@@ -813,6 +813,12 @@ fn secrets_for(cfg: &Value, model: &str, merged: &Env, run: &str, harness_dir: &
     }
     Ok(Some(out))
 }
+/// 비밀값이 없어 쓸 수 없는 모델이면 그 까닭(이름만, 값은 다루지 않는다).
+fn missing_secrets(cfg: &Value, model: &str, merged: &Env, run: &str, harness_dir: &str) -> Option<String> {
+    let names = cfg.get("runners").and_then(|r| r.get(model)).and_then(|r| r.get("secretEnv")).and_then(Value::as_array)?;
+    let missing: Vec<String> = names.iter().map(|n| js_str(Some(n))).filter(|n| matches!(read_secret(n, merged, Some(run), Some(harness_dir)), Ok(None))).collect();
+    (!missing.is_empty()).then(|| format!("비밀값 {} 없음", missing.join("·")))
+}
 /// 러너를 띄울 수 있는가(비밀값, 실행 파일).
 fn default_available(p: &Plan, model: &str) -> bool {
     if !matches!(secrets_for(p.cfg, model, p.merged, p.run, p.harness_dir), Ok(Some(_))) {
@@ -1134,6 +1140,8 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     let agy_no: OnceCell<Option<String>> = OnceCell::new();
     let agy_check = || agy_refusal(&run, &|| agy_version(&merged, &merged));
     let agy_blocked = || agy_no.get_or_init(agy_check).clone();
+    let injected = host.injected("available");
+    let why = |m: &str| if injected { None } else { missing_secrets(&cfg, m, &merged, &run, &harness_dir) };
     let shared: RefCell<&mut dyn Host> = RefCell::new(host);
     let installed = |m: &str| {
         let mut host = shared.borrow_mut();
@@ -1145,7 +1153,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     };
     let available = |m: &str| !(!repo_agy.is_empty() && cli_of(&cfg, m).as_deref() == Some("agy")) && installed(m) && !(real_agy(m) && agy_blocked().is_some());
 
-    let chosen = match resolve_model(Some(&json!(requested)), &cfg, &available, public_ok_of(&body)) {
+    let chosen = match resolve_model(Some(&json!(requested)), &cfg, &available, public_ok_of(&body), &why) {
         Ok(mut chosen) => {
             let replaced = chosen.get("replacedFrom").is_some();
             if replaced && !repo_agy.is_empty() && cli_of(&cfg, requested).as_deref() == Some("agy") {
@@ -1208,6 +1216,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
         p: &mut p,
         st,
         available: &available,
+        why: &why,
         expected: &expected_worktree,
         names: (&session_file, &branch),
         files: (&prompt_file, &result_file, &ask_file, &answer_prefix, &record_file, &answer_file, &drafts),
@@ -1233,6 +1242,7 @@ struct Attempts<'a, 'h> {
     p: &'a mut Prepared,
     st: &'a mut State,
     available: &'a dyn Fn(&str) -> bool,
+    why: &'a dyn Fn(&str) -> Option<String>,
     expected: &'a dyn Fn(&str) -> String,
     /// (session.json, 이슈 브랜치)
     names: (&'a str, &'a str),
@@ -1254,7 +1264,7 @@ struct Attempts<'a, 'h> {
 }
 
 fn attempts_loop(a: Attempts) -> Result<i32, Failure> {
-    let Attempts { shared, plan, p, st, available, expected, names: (session_file, branch), files: (prompt_file, result_file, ask_file, answer_prefix, record_file, answer_file, drafts), memo, base, base_commit, main_before, record, decisions, owner, body, requested, sample_every, sample_at, me, main_hash } = a;
+    let Attempts { shared, plan, p, st, available, why, expected, names: (session_file, branch), files: (prompt_file, result_file, ask_file, answer_prefix, record_file, answer_file, drafts), memo, base, base_commit, main_before, record, decisions, owner, body, requested, sample_every, sample_at, me, main_hash } = a;
     let (run, handoff, issue, worktree, cfg) = (plan.run, plan.handoff, plan.issue, plan.worktree, plan.cfg);
     let host = || std::cell::RefMut::map(shared.borrow_mut(), |h| &mut **h);
     let harness_folder = format!("{worktree}/.harness");
@@ -1475,7 +1485,7 @@ fn attempts_loop(a: Attempts) -> Result<i32, Failure> {
                 stalled_models.push(p.model.clone());
             }
             let still = |m: &str| !stalled_models.iter().any(|s| s == m) && available(m);
-            match resolve_model(Some(&json!(requested)), cfg, &still, public_ok_of(body)) {
+            match resolve_model(Some(&json!(requested)), cfg, &still, public_ok_of(body), why) {
                 Ok(mut next) => {
                     if js_str(next.get("model")) != p.model {
                         next["replacedFrom"] = json!(requested);

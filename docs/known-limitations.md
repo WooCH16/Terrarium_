@@ -41,7 +41,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 5. 모델 ID가 낡을 수 있다
 
-- `harness/operator/operator.config.json`의 모델 ID(`claude-sonnet-5-5`, `claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3`, `opencode-go/deepseek-v4.1-flash`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)이 Pi 모델의 계정 준비와 Claude Code 버전을 확인하지만, 모델이 실제로 응답하는지는 첫 호출에서야 안다.
+- `harness/operator/operator.config.json`의 모델 ID(`claude-sonnet-5-5`, `claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3`, `opencode-go/deepseek-v4.1-flash`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)은 Pi 모델에 짧은 요청을 보내 접근 권한까지 보지만, claude 워커는 Claude Code 버전만 보므로 모델이 실제로 응답하는지는 첫 호출에서야 안다.
 - 제공사가 혼잡하면(예: Google 503) Pi는 출력 없이 계속 다시 시도한다. `run-worker`는 15분 동안 출력이 없으면 끊고 대체 모델로 넘긴다.
 
 ## 6. 데스크톱 앱

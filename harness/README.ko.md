@@ -38,7 +38,7 @@ node harness/setup.mjs --run C:/Users/<you>/terrarium-run [--project <대상 프
 # 이름을 직접 정하려면: --repo <owner/name> [--create-repo]
 ```
 
-사전 점검(`preflight.mjs`)은 node 22 이상, git, `gh` 설치와 로그인, 지정 저장소 비공개 여부, Claude Code(2.1.295 이상), Pi로 띄우는 모델마다의 계정 준비(`pi auth check --model`), Jev 키(`TYPESAFE_API_KEY`)가 있는지를 보고, 쓸 수 있는 워커 모델이 없거나 키가 없으면 실패합니다. 리뷰어는 Jev라 워커 모델은 1곳이면 됩니다(결정 9-3 바뀜, ADR 0008). 다른 모델로 대체하려면 2곳 이상이 낫습니다. 실패한 항목마다 할 일을 알려 줍니다. `--json`은 같은 결과를 JSON으로 냅니다. CLI의 계정 로그인 여부까지는 보지 않습니다. 다만 `--run <실행 폴더>`를 주면 그 폴더의 `operator.local.json`으로 점검하고, `agy`를 켠 gemini는 확인한 버전과 로그인(`agy usage`)을 봅니다. 확인은 `node harness/agy-verify.mjs --run <실행 폴더>`입니다(`agy`를 1번 부름).
+사전 점검(`preflight.mjs`)은 node 22 이상, git, `gh` 설치와 로그인, 지정 저장소 비공개 여부, Claude Code(2.1.295 이상), Pi로 띄우는 모델마다의 계정 준비(`pi auth check --model`)와 접근 권한(짧은 요청을 한 번 보냄, 아주 적은 요금이 듦), Jev 키(`TYPESAFE_API_KEY`)가 있는지를 보고, 쓸 수 있는 워커 모델이 없거나 키가 없으면 실패합니다. 리뷰어는 Jev라 워커 모델은 1곳이면 됩니다(결정 9-3 바뀜, ADR 0008). 다른 모델로 대체하려면 2곳 이상이 낫습니다. 실패한 항목마다 할 일을 알려 줍니다. `--json`은 같은 결과를 JSON으로 냅니다. CLI의 계정 로그인 여부까지는 보지 않습니다. 다만 `--run <실행 폴더>`를 주면 그 폴더의 `operator.local.json`으로 점검하고, `agy`를 켠 gemini는 확인한 버전과 로그인(`agy usage`)을 봅니다. 확인은 `node harness/agy-verify.mjs --run <실행 폴더>`입니다(`agy`를 1번 부름).
 
 대상 프로젝트를 지정하려면 `--project <git 폴더>`를 붙입니다(main 브랜치 필요). 그 저장소를 실행 폴더 안 `<폴더 이름>/`으로 복제하고 원래 저장소와의 연결(origin)은 끊어, 하네스가 원래 저장소에 쓰지 않습니다. 결과는 복제본의 main에서 가져갑니다. 지정하지 않으면 시험용 메모 프로그램(`fixtures/memo`)을 씁니다. 기록 문서는 `issues/records/<폴더 이름>.md`입니다.
 

@@ -418,6 +418,7 @@ test('#26: runners.<m>.secretEnv의 값을 실행 폴더 .env에서 읽어 러�
   assert.equal(none.code, 0, none.err.join());
   assert.equal(none.rec.model, 'claude');
   assert.equal(none.rec.replacedFrom, 'gemini');
+  assert.equal(none.rec.replacedReason, 'gemini 비밀값 GEMINI_API_KEY 없음', 'CLI가 아니라 키가 없다고 적는다(문제 기록 67)');
   // 실행 폴더 .env에 키가 있으면 gemini로 띄우고 러너가 키를 받는다. 결과 JSON에는 값이 없다.
   writeFileSync(`${s.run}/.env`, 'GEMINI_API_KEY=test-gemini-key\n');
   const r = await s.exec('gemini', { issue: 8, env });

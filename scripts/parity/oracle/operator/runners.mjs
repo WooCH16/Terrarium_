@@ -17,7 +17,8 @@ export function publicOkOf(body) {
   return lines.length === 1 && new RegExp(`${fieldLine(PUBLIC_OK).source}[ \\t]*\`?예\`?[ \\t]*$`).test(lines[0]);
 }
 
-// 지정 모델을 쓸 수 없으면(허용 목록 밖, CLI 없음) 대체 표(fallback)를 따라 순환한다(예: claude → gemini → muse → claude).
+// 지정 모델을 쓸 수 없으면(허용 목록 밖, CLI 없음, 비밀값 없음) 대체 표(fallback)를 따라 순환한다(예: claude → gemini → muse → claude).
+// opts.why(모델)은 CLI가 아닌 까닭을 아는 경우 그 글을 준다(문제 기록 67). 모르면 null이고 "CLI 없음"으로 적는다.
 // 한 바퀴 돌아 처음 모델로 돌아오면 멈춘다. runners.<모델>.publicOnly가 true인 모델은 opts.publicOk일 때만 대체로 들어간다(지정 모델이면 막지 않는다).
 export function resolveModel(requested, cfg, available, opts = {}) {
   if (typeof available !== 'function') {
@@ -34,13 +35,15 @@ export function resolveModel(requested, cfg, available, opts = {}) {
   if (allowed && available(requested)) return { model: requested };
 
   const reason = allowed
-    ? `${requested} CLI 없음`
+    ? `${requested} ${opts.why?.(requested) ?? 'CLI 없음'}`
     : `${requested}는 허용 목록 밖입니다`;
   if (!has(cfg.fallback, requested)) {
     throw new ConfigError(`${reason}, 대체 모델(fallback)도 없습니다.`);
   }
   const tried = [];
+  const causes = new Map(); // 쓸 수 없는 대체 모델 가운데 까닭을 아는 것
   const skipped = [];
+  const triedLabels = () => tried.map((m) => `${m}(${causes.get(m) ?? '쓸 수 없음'})`);
   const seen = new Set([requested]);
   let cur = requested;
   while (has(cfg.fallback, cur)) {
@@ -48,14 +51,21 @@ export function resolveModel(requested, cfg, available, opts = {}) {
     if (seen.has(next)) { if (tried.length === 0) tried.push(next); break; }
     seen.add(next);
     cur = next;
-    if (!cfg.allowedModels.includes(next) || !has(cfg.runners, next) || !available(next)) { tried.push(next); continue; }
+    if (!cfg.allowedModels.includes(next) || !has(cfg.runners, next)) { tried.push(next); continue; }
+    if (!available(next)) {
+      tried.push(next);
+      const cause = opts.why?.(next);
+      if (cause) causes.set(next, cause);
+      continue;
+    }
     if (cfg.runners[next].publicOnly === true && opts.publicOk !== true) { skipped.push(`${next}(${PUBLIC_OK} 표시 없음)`); continue; }
-    return { model: next, replacedFrom: requested, reason, ...(tried.length || skipped.length ? { skipped: [...tried.map((m) => `${m}(쓸 수 없음)`), ...skipped] } : {}) };
+    return { model: next, replacedFrom: requested, reason, ...(tried.length || skipped.length ? { skipped: [...triedLabels(), ...skipped] } : {}) };
   }
   if (skipped.length) {
-    throw new ModelBlockedError(`${reason}, 대체할 수 있는 모델이 없습니다(건너뜀: ${[...tried.map((m) => `${m}(쓸 수 없음)`), ...skipped].join(', ')}).`);
+    throw new ModelBlockedError(`${reason}, 대체할 수 있는 모델이 없습니다(건너뜀: ${[...triedLabels(), ...skipped].join(', ')}).`);
   }
-  throw new ConfigError(`${reason}, 대체 모델 ${tried.join(', ')}도 쓸 수 없습니다(허용 목록 밖이거나 CLI 없음).`);
+  const guess = tried.every((m) => causes.has(m)) ? '' : '(허용 목록 밖이거나 CLI 없음)';
+  throw new ConfigError(`${reason}, 대체 모델 ${tried.map((m) => (causes.has(m) ? `${m}(${causes.get(m)})` : m)).join(', ')}도 쓸 수 없습니다${guess}.`);
 }
 
 // 난이도(이슈 #26 뒤 소유자 결정 8-16): 이슈 본문의 `난이도: 쉬움|어려움` 줄(라우팅 route-issue.mjs가 정한다). 없거나 다른 값이면 null.

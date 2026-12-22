@@ -423,6 +423,15 @@ async function smoke() {
   await wait(900);
   await shot('09-gemini-limits');
   await click(usage2.x, usage2.y);
+  // 설정에서 새로 설치한 것처럼, 화면을 거치지 않고 실행 폴더가 바뀐 경우(문제 기록 65)
+  const chip = () => js(`document.querySelector('nav button[aria-haspopup="dialog"]').textContent`);
+  const chipBefore = await chip();
+  const newRun = join(userData, 'runs', 'smoke-second').replace(/\\/g, '/');
+  mkdirSync(`${newRun}/handoffs`, { recursive: true });
+  writeFileSync(`${newRun}/harness.json`, JSON.stringify({ harnessDir, designatedRepo: 'owner/smoke-issues', projectName: 'memo', runDir: newRun }, null, 2));
+  const switched = await test('selectRun', newRun);
+  const chipAfter = await until(async () => { const x = await chip(); return x.includes('smoke-second') ? x : null; }, 5000);
+  check('새로 설치한 실행 폴더로 바뀌면 왼쪽 위 폴더 칸도 그 폴더가 된다', switched === true && chipBefore.includes('smoke-run') && Boolean(chipAfter) && (await debug()).folder === newRun, { switched, chipBefore, chipAfter: chipAfter ?? await chip(), current: readPrefs().currentRun });
   check('콘솔 오류가 없다', errors.length === 0, errors.slice(0, 5));
   settings.close();
   // 껍데기에만 있는 확인: 화면이 쓰는 다리의 모양

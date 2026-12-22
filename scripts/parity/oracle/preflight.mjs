@@ -40,6 +40,11 @@ function defaultExec(bin, args, timeout = 20000, extraEnv = null) {
 }
 const firstLine = (s) => String(s ?? '').trim().split(/\r?\n/)[0] ?? '';
 
+// 로그인이 있어도 그 모델을 쓸 권한은 없을 수 있다(문제 기록 66). 짧은 요청을 한 번 보내 본다. 도구·확장·작업 폴더의 지시문은 모두 끈다.
+const askArgs = (id) => ['-p', '--model', id, '--no-session', '--no-tools', '--no-extensions', '--no-skills', '--no-mcp', '--no-context-files', '--no-prompt-templates', '--no-themes', '--no-approve', 'Reply with OK.'];
+// 제공사가 분명히 거절한 답(없는 모델, 권한 없음, 틀린 키). 시간 초과·네트워크·429·5xx는 여기에 들지 않는다.
+const DENIED = /(?:\(|\bcode"?[ ]*[:=][ ]*)40[134](?![0-9])|model_not_found|\bNOT_FOUND\b|\bPERMISSION_DENIED\b|\bUNAUTHENTICATED\b|\bAPI_KEY_INVALID\b|\binvalid_api_key\b/;
+
 // 돌려주는 값: { ok, checks: [{ id, label, ok, required, detail, fix? }], models: [{ model, cli, ok, detail }], providers }
 export function runPreflight(opts = {}, deps = {}) {
   const env = deps.env ?? process.env;
@@ -168,7 +173,15 @@ export function runPreflight(opts = {}, deps = {}) {
         const a = tryRun(find('pi'), ['auth', 'check', '--model', id], Object.keys(secrets).length ? secrets : null);
         if (a.status !== 0) bad.push(`${id}: ${firstLine(a.stdout) || firstLine(a.stderr) || `종료 코드 ${a.status}`}`);
       }
-      models.push({ model, cli, ok: bad.length === 0, detail: bad.length === 0 ? `${base.detail}, 계정 준비됨(${ids.join(', ')})` : `Pi 계정 준비 안 됨(${bad.join('; ')}). pi auth login으로 연결하세요` });
+      if (bad.length) { models.push({ model, cli, ok: false, detail: `Pi 계정 준비 안 됨(${bad.join('; ')}). pi auth login으로 연결하세요` }); continue; }
+      const denied = [];
+      const unsure = [];
+      for (const id of ids) {
+        const a = tryRun(find('pi'), askArgs(id), Object.keys(secrets).length ? secrets : null);
+        if (a.status !== 0) (DENIED.test(`${a.stdout}\n${a.stderr}`) ? denied : unsure).push(id);
+      }
+      const ready = `${base.detail}, 계정 준비됨(${ids.join(', ')})`;
+      models.push({ model, cli, ok: denied.length === 0, detail: denied.length ? `모델 접근 권한 없음(${denied.join(', ')}). 제공사 계정에서 이 모델을 쓸 수 있는지, 키가 맞는지 확인하세요` : unsure.length ? `${ready}, 모델 응답은 확인 못 함(${unsure.join(', ')})` : `${ready}, 모델 응답 확인` });
       continue;
     }
     // agy는 이 컴퓨터에서 확인한 버전이고, 워커처럼 빈 가짜 홈에서 한도를 읽을 수 있어야(로그인) 쓴다. 모델은 부르지 않는다.

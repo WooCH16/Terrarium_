@@ -62,6 +62,19 @@ test('기본 설정의 대체 표는 claude → gemini → muse → claude 순�
   assert.equal(base.runners.muse.publicOnly, true, '공개 기본 설정은 muse 공개 제한을 켠다(8-6은 실행 폴더의 로컬 설정에서만 끈다)');
 });
 
+test('쓸 수 없는 까닭을 알면 "CLI 없음" 대신 그것을 적는다(문제 기록 67)', () => {
+  const base = { allowedModels: ['claude', 'gemini', 'muse'], runners: { claude: {}, gemini: {}, muse: { publicOnly: true } }, fallback: { claude: 'gemini', gemini: 'muse', muse: 'claude' } };
+  const why = (m) => (m === 'gemini' ? '비밀값 GEMINI_API_KEY 없음' : null);
+  assert.equal(resolveModel('gemini', base, (m) => m === 'claude', { publicOk: true, why }).reason, 'gemini 비밀값 GEMINI_API_KEY 없음');
+  assert.equal(resolveModel('claude', base, (m) => m === 'muse', { publicOk: true, why }).reason, 'claude CLI 없음', '까닭을 모르면 예전 그대로');
+  assert.deepEqual(resolveModel('claude', base, (m) => m === 'muse', { publicOk: true, why }).skipped, ['gemini(비밀값 GEMINI_API_KEY 없음)']);
+  // 쓸 모델이 하나도 없을 때의 오류에도 적는다
+  throwsMsg(() => resolveModel('claude', base, () => false, { why }), /^claude CLI 없음, 대체 모델 gemini\(비밀값 GEMINI_API_KEY 없음\), muse도 쓸 수 없습니다\(허용 목록 밖이거나 CLI 없음\)\.$/);
+  throwsMsg(() => resolveModel('claude', { ...base, fallback: { claude: 'gemini' } }, () => false, { why }), /대체 모델 gemini\(비밀값 GEMINI_API_KEY 없음\)도 쓸 수 없습니다\.$/);
+  // 허용 목록 밖은 까닭을 묻지 않는다
+  assert.match(resolveModel('gemini', { ...base, allowedModels: ['claude'] }, () => true, { why }).reason, /허용 목록 밖/);
+});
+
 test('순환: 지정 모델 CLI가 없으면 표의 다음 모델, 그것도 없으면 그다음 모델', () => {
   assert.deepEqual(resolveModel('claude', base, (m) => m !== 'claude'), { model: 'gemini', replacedFrom: 'claude', reason: 'claude CLI 없음' });
   const r = resolveModel('gemini', base, (m) => m === 'claude', { publicOk: true });

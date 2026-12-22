@@ -141,6 +141,12 @@ export function secretsFor(cfg, model, { env, run, harnessDir }) {
   return out;
 }
 
+// 비밀값이 없어 쓸 수 없는 모델이면 그 까닭(이름만, 값은 다루지 않는다). 아니면 null.
+export function missingSecrets(cfg, model, { env, run, harnessDir }) {
+  const names = (cfg.runners[model]?.secretEnv ?? []).filter((name) => { try { return readSecret(name, { env: { ...process.env, ...env }, run, harnessDir }) === null; } catch { return false; } });
+  return names.length ? `비밀값 ${names.join('·')} 없음` : null;
+}
+
 export function defaultAvailable(env, cfg, where = {}) {
   // 러너는 셸 없이 띄우므로 .CMD·.BAT 래퍼는 띄울 수 없다. 실행 파일(.EXE·.COM)만 찾은 것으로 본다.
   const exts = process.platform === 'win32' ? ['', ...(env.PATHEXT || process.env.PATHEXT || '.EXE;.CMD').split(';').filter((x) => /^\.(exe|com)$/i.test(x))] : [''];
@@ -489,9 +495,10 @@ export async function main(argv, env = process.env, deps = {}) {
     let agyNo;
     const agyBlocked = () => (agyNo === undefined ? (agyNo = agyRefusal(run, { ...process.env, ...env })) : agyNo);
     const availableFn = (m) => !(repoAgyDirs.length && cliOf(cfg, m) === 'agy') && installed(m) && !(realAgy(m) && agyBlocked() !== null);
+    const why = deps.available ? undefined : (m) => missingSecrets(cfg, m, { env, run, harnessDir });
     let chosen;
     try {
-      chosen = resolveModel(requested, cfg, availableFn, { publicOk: publicOkOf(body) });
+      chosen = resolveModel(requested, cfg, availableFn, { publicOk: publicOkOf(body), why });
       if (chosen.replacedFrom && repoAgyDirs.length && cliOf(cfg, requested) === 'agy') chosen.reason = `대상 저장소에 ${repoAgyDirs.join(', ')} 폴더가 있어 agy로 띄우지 않습니다`;
       else if (chosen.replacedFrom && realAgy(requested) && agyNo) chosen.reason = agyNo;
     } catch (e) {
@@ -735,7 +742,7 @@ export async function main(argv, env = process.env, deps = {}) {
       if ((r.stalled || providerError) && breach === null) {
         stalledModels.add(P.model);
         try {
-          const next = resolveModel(requested, cfg, (m) => !stalledModels.has(m) && availableFn(m), { publicOk: publicOkOf(body) });
+          const next = resolveModel(requested, cfg, (m) => !stalledModels.has(m) && availableFn(m), { publicOk: publicOkOf(body), why });
           if (next.model !== P.model) P = prepare({ ...next, replacedFrom: requested, reason: `${[...stalledModels].join(', ')} 응답 없음·제공사 오류` });
         } catch (e) { if (!(e instanceof ModelBlockedError) && !(e instanceof ConfigError)) throw e; }
       }

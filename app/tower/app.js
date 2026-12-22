@@ -203,6 +203,14 @@ class Component extends DCLogic {
         this.setState({ folder: r.folder.path, ws: t.ws, activeWs: t.id, pop: null, folderNote: '' }, this.saveTabs);
       });
     };
+    // 다른 화면(설정의 설치 등)이 실행 폴더를 바꾸면 폴더 칸과 목록을 다시 읽는다. 열려 있는 탭은 그대로 둔다.
+    this.readFolders = () => this.backend.folders.list().then((r) => {
+      if (!r) return;
+      this.folderList = r.folders || [];
+      if (!r.current || r.current === this.state.folder) { this.refresh(); return; }
+      const t = this.tabFor(r.current);
+      this.setState({ folder: r.current, ws: t.ws, activeWs: t.id, folderNote: '' }, this.saveTabs);
+    });
     this.addWs = () => this.setState({ pop: 'folder' });
     this.selectWs = (id) => { const w = this.state.ws.find((x) => x.id === id); if (w) this.pickFolder(w); };
     this.closeWs = (id) => {
@@ -663,7 +671,7 @@ class Component extends DCLogic {
     }
     if (be.rules) {
       this.checkRules();
-      be.rules.onChanged(() => { this.setState({ rules: null, rulesNote: '' }); this.checkRules(); });
+      be.rules.onChanged(() => { this.setState({ rules: null, rulesNote: '' }); this.checkRules(); this.readFolders(); });
     }
     be.folders.list().then((r) => {
       if (!r) return;
