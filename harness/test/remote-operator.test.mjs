@@ -60,7 +60,11 @@ if (existsSync(process.env.FAKE_DOWN)) { console.error('ssh: connect to host pc 
 const env = { ...process.env, ANTHROPIC_API_KEY: 'test-stale', CLAUDE_CODE_OAUTH_TOKEN: 'test-stale' };
 for (const k of ['META_API_KEY', 'GEMINI_API_KEY', 'TYPESAFE_API_KEY', 'HARNESS_RUN_DIR', 'HARNESS_BG_WAIT_MS', 'HARNESS_OPERATOR_REMOTE']) delete env[k];
 // 파이프로 이어야 이 프로세스가 끝날 때 원격 프로그램의 입력도 닫힌다(진짜 ssh처럼)
-const c = spawn('cmd', ['/d', '/s', '/c', a.at(-1)], { cwd: process.env.FAKE_HOME, env, windowsHide: true, windowsVerbatimArguments: true });
+const opts = { cwd: process.env.FAKE_HOME, env, windowsHide: true, windowsVerbatimArguments: true };
+// 진짜 SSH 서버처럼 원격 프로그램을 '빠져나갈 수 있는 작업 개체'의 바로 안에 둔다(Node가 직접 띄운 자식이 그렇다).
+// cmd를 거치면 그 밖으로 나가, 빠져나가기를 막는 환경(GitHub 러너)의 작업 개체만 남는다.
+const agent = /^(\\S+\\.exe) (remote-agent)$/.exec(a.at(-1));
+const c = agent ? spawn(process.env.FAKE_HOME + '/' + agent[1], [agent[2]], opts) : spawn('cmd', ['/d', '/s', '/c', a.at(-1)], opts);
 process.stdin.pipe(c.stdin); c.stdout.pipe(process.stdout); c.stderr.pipe(process.stderr); c.stdin.on('error', () => {});
 c.on('close', (code) => process.exit(code ?? 1));
 const watch = setInterval(() => { if (existsSync(process.env.FAKE_DOWN)) process.exit(255); }, 50); watch.unref();
