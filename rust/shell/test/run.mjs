@@ -1,6 +1,6 @@
 // Rust 껍데기의 시험을 한 번에 돌린다. cargo와 MinGW dlltool이 PATH에 있어야 하고 app/node_modules가 있어야 한다.
 //   node rust/shell/test/run.mjs
-// 앱 창이 화면에 뜬다. 임시 앱 데이터만 쓴다. 원본과의 화면 대조(pair.mjs, compare.ps1)는 사람이 그림을 봐야 해서 넣지 않았다.
+// 앱 창이 화면에 뜬다. 임시 앱 데이터만 쓴다. electron 패키지와 app/의 Electron 코드는 없어도 돈다(있으면 원본과도 대조한다).
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';

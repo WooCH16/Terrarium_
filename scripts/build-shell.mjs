@@ -34,12 +34,13 @@ for (const part of ['package.json', 'tower', 'renderer', 'node_modules/react', '
   cpSync(from, join(app, part), { recursive: true, dereference: true });
 }
 
-// app/package.json의 extraResources와 같은 거르기. bin/은 여기서 거르고 방금 만든 것만 넣는다
+// app/package.json의 extraResources와 같은 거르기. bin/은 여기서 거르고 방금 만든 실행 파일만 넣는다.
+// (Electron 판은 predist가 harness/bin에 만든 실행 파일을 그대로 싣는다. 진입 파일은 실행 파일이 없으면 닫히므로 어느 설치 파일이든 실행 파일이 들어 있어야 한다: 결정 8-77)
 const harness = join(repo, 'harness');
 const skipped = (path) => {
   const parts = relative(harness, path).split(sep);
   const name = parts.at(-1);
-  return parts[0] === 'test' || parts[0] === 'bin' || parts.includes('node_modules') || (parts[0] === 'e2e' && parts[1] === 'scenarios') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log');
+  return parts[0] === 'test' || parts[0] === 'bin' || parts[0] === 'e2e' || (parts[0] === 'stubs' && name.endsWith('.mjs')) || parts.includes('node_modules') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log');
 };
 cpSync(harness, join(out, 'resources', 'harness'), { recursive: true, filter: (from) => !skipped(from) });
 mkdirSync(join(out, 'resources', 'harness', 'bin'), { recursive: true });

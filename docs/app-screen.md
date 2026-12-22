@@ -1,6 +1,6 @@
 # 관제탑 화면과 세션 이벤트
 
-앱 본창의 관제탑 화면(`app/tower/`)이 무엇을 어디서 읽어 그리는지 적은 문서입니다. 코드의 기준은 `app/lib/flow.mjs`(기록 → 이벤트), `app/main.js`(IPC), `app/preload.cjs`(렌더러가 쓰는 API), `app/tower/app.js`(이벤트 → 화면)입니다.
+앱 본창의 관제탑 화면(`app/tower/`)이 무엇을 어디서 읽어 그리는지 적은 문서입니다. 코드의 기준은 `rust/src/app/flow.rs`(기록 → 이벤트), `rust/shell/src/handlers.rs`(화면이 부르는 통로), `rust/shell/src/preload.js`(화면이 쓰는 API), `app/tower/app.js`(이벤트 → 화면)입니다. 예전 Electron 판(`app/lib/flow.mjs`, `app/main.js`, `app/preload.cjs`)은 같은 동작을 하며 아직 저장소에 있습니다. 아래의 `app/lib` 이름은 그 판의 파일이고, Rust 쪽은 `rust/src/app/`에 있습니다.
 
 화면 디자인은 소유자가 만든 Terrarium UI(캔버스 위에 코디네이터 창과 하위 세션 창이 뜨는 모양)를 옮긴 것입니다. 원본의 목(mock) 오케스트레이터와 예시 데이터는 가져오지 않았고, 모든 창과 숫자는 실제 기록에서 나옵니다.
 
@@ -65,7 +65,9 @@
 - **계정별 한도(사용량 단추를 누름):** 창에 **간략**(기본)과 **상세** 탭이 있습니다. 간략은 계정마다 한 줄(이름, 초기화까지 남은 시간, 대표 %)이고, 못 읽는 계정은 % 대신 짧은 이유("한도를 알려 주지 않음", "첫 답 뒤 표시" 등)를 흐리게 적습니다. 줄을 누르면 그 계정의 막대와 안내가 펼쳐지고, 상세 탭은 모든 계정을 펼친 채로 보입니다. 맨 아래 "계정 관리…"는 설정의 계정 탭을 엽니다. 연결된 계정마다 읽을 수 있는 한도만 보입니다(`app/lib/limits.mjs`, `limits:get`). Claude는 위 statusline 값(5시간·주간·컨텍스트), GitHub는 `gh api rate_limit`의 REST API 남은 횟수(1분 기억)를 막대로 보입니다. Antigravity(Gemini API 키)·Jev는 키 보관 여부만 보입니다. Pi(anthropic·meta)는 한도를 알려 주는 길이 없어 이 창에 넣지 않습니다(0.3.10부터. Pi 로그인 상태는 설정 → 계정과 사전 점검이 보입니다). 이 둘은 제공사가 남은 한도를 알려 주는 길이 없어 막대를 그리지 않고 그렇게 적습니다. 다만 지금 실행 폴더가 gemini 워커를 `agy`로 켰으면(ADR 0014) Antigravity 줄은 `agy usage`(모델 호출 없음, 1분 기억)의 5시간·주간 한도를 Claude처럼 쓴 양 막대로 보입니다. 키 값과 자격 증명은 읽지 않습니다.
 - **계정:** GitHub 로그인 이름(`gh api user`, 5분 기억), 실행 폴더의 지정 저장소, 사전 점검 통과 여부.
 - **워커 모델:** 하네스가 이슈마다 정합니다(Jev 라우팅). 화면에서는 보기만 합니다.
-- **동시 워커 수(설정 → 계정):** 실행 폴더마다 **자동**(기본) 또는 1~6개를 고르고, 고르면 바로 저장합니다(`worker-limit.json`). 자동은 처음에 보수적으로 2개 이하이고, 워커가 돌 때 이 컴퓨터의 메모리·CPU 변화를 재서 워커 1개당 비용(최근 20회의 중앙값)을 학습해 한도를 맞춥니다(`worker-resources.json`, 5회 모이기 전에는 2개 이하). 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다(`run-worker`의 자리 받기, `harness/operator/worker-slots.mjs`). 칸 아래 한 줄이 지금 한도와 학습 상황을 보입니다.
+- **설정 화면:** 왼쪽 메뉴(검색, 에이전트, 계정, 오퍼레이터 컴퓨터, 실행 폴더 설치, 진행 기록)와 오른쪽 카드로 되어 있습니다. 에이전트 화면은 Claude Code·Antigravity CLI·Pi를 이 컴퓨터에서 찾았는지, 실행 파일 경로, 하네스 설정의 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 보입니다(`app/lib/agents.mjs`, Rust 껍데기는 `agents:list`). 회사 로고는 `app/renderer/icons/`에 있습니다. 여기서 바꿀 수 있는 것은 Gemini 워커를 부르는 방법과 동시 워커 수뿐입니다.
+- **오퍼레이터 컴퓨터:** 오퍼레이터를 띄울 다른 컴퓨터를 `+`로 더해 적어 둡니다(이름과 주소, 사용자와 포트는 선택, 32대까지). [저장]을 눌러야 `prefs.json`의 `computers`에 적힙니다. 암호는 저장하지 않습니다. 그 아래 "오퍼레이터를 돌릴 곳"에서 등록한 컴퓨터를 고르면 다음 하달부터 오퍼레이터와 워커가 그쪽에서 돕니다([plan-remote-operator.md](plan-remote-operator.md)). 고른 값은 앱 데이터의 `operator-remote.json`에, Claude 토큰은 Windows 암호화로 잠근 `operator-remote-token.bin`에 있습니다. Rust 판에만 있습니다.
+- **동시 워커 수(설정 → 에이전트):** 실행 폴더마다 **자동**(기본) 또는 1~6개를 고르고, 고르면 바로 저장합니다(`worker-limit.json`). 자동은 처음에 보수적으로 2개 이하이고, 워커가 돌 때 이 컴퓨터의 메모리·CPU 변화를 재서 워커 1개당 비용(최근 20회의 중앙값)을 학습해 한도를 맞춥니다(`worker-resources.json`, 5회 모이기 전에는 2개 이하). 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다(`run-worker`의 자리 받기, `harness/operator/worker-slots.mjs`). 칸 아래 한 줄이 지금 한도와 학습 상황을 보입니다.
 
 ## 6. 화면 다루기
 
@@ -95,13 +97,14 @@
 - **알림:** 새 버전이 있으면 알리기만 하고, 사용자가 누르기 전에는 받지도 깔지도 않습니다. 관제탑 위쪽 가운데에 "새 버전(…)이 있습니다"와 [업데이트]·[나중에]를 띄웁니다.
 - **받고 깔기:** [업데이트]를 한 번 누르면 받고(받는 중 n% 표시), 다 받으면 자동으로 조용히 깔고 다시 켭니다. 세션이 돌고 있으면 누른 직후 먼저 "진행중인 세션이 있습니다." 경고를 띄웁니다(확인·돌아가기, 돌아가기면 아무것도 받지 않음). [나중에]는 이 알림만 숨기며, 앱을 닫아도 몰래 깔리지 않습니다. 받다가 실패하면 그렇다고 알리고, 다음 확인 때 다시 [업데이트]를 보여 줍니다.
 - **이벤트:** 메인 → 관제탑 `update:status` `{ state: idle|available|downloading|ready|error, version, percent }`. 관제탑은 `update:status`(지금 상태 읽기), `update:install`([업데이트]: 받고 깔기)을 부릅니다.
-- **릴리스 올리기:** `npm run dist`(`--publish never`, 손으로 올림)가 `app/dist/`에 설치 파일, `.blockmap`, `latest.yml`을 만듭니다. 세 파일을 모두 GitHub 릴리스에 올려야 설치판이 새 버전을 봅니다. `latest.yml`에는 설치 파일 이름과 SHA-512가 들어 있어, 올린 파일 이름이 다르면 받지 못합니다. 그래서 공백을 `-`로 바꾼 이름(`Terrarium-Setup-<버전>.exe`)으로 올립니다.
+- **릴리스 올리기:** `node scripts/build-release.mjs`(올리지는 않음, 손으로 올림)가 `rust/shell/dist/release/`에(Electron 판은 `npm run dist`가 `app/dist/`에) 설치 파일, `.blockmap`, `latest.yml`을 만듭니다. 세 파일을 모두 GitHub 릴리스에 올려야 설치판이 새 버전을 봅니다. `latest.yml`에는 설치 파일 이름과 SHA-512가 들어 있어, 올린 파일 이름이 다르면 받지 못합니다. 그래서 공백을 `-`로 바꾼 이름(`Terrarium-Setup-<버전>.exe`)으로 올립니다.
 - **실제 확인:** 2026-11-24 설치판 0.2.0-beta.4가 0.2.0-beta.5를 알리고, 다시 설치 없이 업데이트됐습니다(소유자 확인, 당시는 자동으로 받고 [지금 재시작]으로 깔던 방식). 알림만 하고 [업데이트]로 받아 까는 지금 방식은 설치판에서 아직 확인하지 않았습니다. 기록은 `docs/checks/app-screen-replace.md`의 "업데이트 알림".
 
 ## 8. 시험
 
-- `cd app && npm test`: `test/` 아래 시험 9개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, 목록은 `app/package.json`의 `test`)를 돕니다. 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
-- `cd app && npm run smoke`: 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 앱 버전 표시 등 52개를 봅니다. 결과와 그림은 `app/out/smoke/`.
+- `cd app && npm test`: `test/` 아래 시험 12개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, `agents`, `tower`, `computers`)를 돕니다. `tower`(화면 JS)를 뺀 11개는 Electron 판의 `app/lib`를 보며, 같은 시험이 Rust에도 있습니다([대응표](checks/app-test-port.md)). 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
+- `node rust/shell/test/run.mjs`: Rust 판의 단위 시험, 연결부 계약, 스모크, 키 저장, statusline, 창 시험을 돌립니다. 스모크 그림은 `app/out/smoke-rust/`.
+- `cd app && npm run smoke`(Electron 판): 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 설정의 에이전트 화면과 검색, 앱 버전 표시, 설정의 오퍼레이터 컴퓨터 등 58개를 봅니다. 결과와 그림은 `app/out/smoke/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.
 
 ## 9. 예전 관제탑에서 빠진 것

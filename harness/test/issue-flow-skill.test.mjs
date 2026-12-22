@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(harnessDir, p), 'utf8').replace(/\r\n/g, '\n');
@@ -78,7 +79,7 @@ test('규칙: 권한 절에 두 스크립트, 직접 push·gh pr·gh workflow는
   assert.match(read('operator/skills/operator-reflect/SKILL.md'), /run-train\.mjs --handoffs/);
 });
 
-test('setup --refresh가 새 스킬(coordinator-issue-flow)을 실행 폴더에 채워 복사한다', { timeout: 60000 }, () => {
+test('setup --refresh가 새 스킬(coordinator-issue-flow)을 실행 폴더에 채워 복사한다', { timeout: 60000, skip: skipNoNative }, () => {
   const root = mkdtempSync(join(tmpdir(), 'flow-skill-'));
   try {
     const run = join(root, 'run');

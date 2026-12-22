@@ -4,7 +4,7 @@
 // "사용자 승인 뒤에만 run-train"은 훅이 아니라 코디네이터 규칙이 지킨다(run-reflect와 같다): 훅은 승인 여부를 모른다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, PUSH_BRANCH, TRAIN_HANDOFFS } from '../policy.mjs';
+import { decide, PUSH_BRANCH, TRAIN_HANDOFFS } from '../../scripts/parity/oracle/policy.mjs';
 
 const run = 'C:/run';
 const hd = 'C:/src/Terrarium/harness';
@@ -94,15 +94,15 @@ test('8-35: 강제 push는 push-branch 안에서만(다시 만든 integration/h<
   refuse(`${PB} --branch +integration/h1`);
   allow(`${PB} --branch integration/h1`);
   // 스크립트의 강제 push 인자는 integration/h<N>에서만 나온다
-  const { forcePushArgs, parseArgs } = await import('../operator/push-branch.mjs');
+  const { forcePushArgs, parseArgs } = await import('../../scripts/parity/oracle/operator/push-branch.mjs');
   assert.throws(() => parseArgs(['--branch', 'integration/h1', '--force-with-lease']), /사용법/);
   for (const b of ['h1/issue-1', 'main', 'train/20261122-1']) assert.throws(() => forcePushArgs('origin', b, 'a'.repeat(40)));
   assert.match(forcePushArgs('origin', 'integration/h1', 'a'.repeat(40)).join(' '), /^push --porcelain --force-with-lease=refs\/heads\/integration\/h1:a{40} origin /);
 });
 
 test('S9: 정규식은 스크립트와 훅이 같은 것을 쓴다', async () => {
-  const { parseArgs } = await import('../operator/push-branch.mjs');
-  const { parseArgs: trainArgs } = await import('../operator/run-train.mjs');
+  const { parseArgs } = await import('../../scripts/parity/oracle/operator/push-branch.mjs');
+  const { parseArgs: trainArgs } = await import('../../scripts/parity/oracle/operator/run-train.mjs');
   for (const b of ['h1/issue-2', 'integration/h3', 'main', 'train/x', 'feature/x']) {
     let ok = true;
     try { parseArgs(['--branch', b]); } catch { ok = false; }

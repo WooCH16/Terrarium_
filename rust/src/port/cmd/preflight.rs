@@ -24,6 +24,13 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([0-9]+)\.([0-9]
 static REPO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").expect("regex"));
 static SHIM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.(cmd|bat)$").expect("regex"));
 
+/// 제공사가 분명히 거절한 답(없는 모델, 권한 없음, 틀린 키). 시간 초과·네트워크·429·5xx는 여기에 들지 않는다.
+static DENIED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?:\(|(?-u:\b)code"?[ ]*[:=][ ]*)40[134](?:[^0-9]|$)|model_not_found|(?-u:\b)(?:NOT_FOUND|PERMISSION_DENIED|UNAUTHENTICATED|API_KEY_INVALID|invalid_api_key)(?-u:\b)"#).expect("regex"));
+/// 로그인이 있어도 그 모델을 쓸 권한은 없을 수 있다. 짧은 요청을 한 번 보내 본다. 도구·확장·작업 폴더의 지시문은 모두 끈다.
+fn ask_args(id: &str) -> [&str; 13] {
+    ["-p", "--model", id, "--no-session", "--no-tools", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve", "Reply with OK."]
+}
+
 fn version_at_least(text: &str, min: &str) -> bool {
     let Some(got) = VERSION.captures(text) else { return false };
     min.split('.').enumerate().map(|(i, n)| got[i + 1].parse::<f64>().unwrap_or(0.0) - n.parse::<f64>().unwrap_or(0.0)).find(|d| *d != 0.0).is_none_or(|d| d > 0.0)
@@ -298,8 +305,27 @@ pub fn run_preflight(opts: &Options, deps: &dyn Deps) -> Result<Value, String> {
                     bad.push(format!("{id}: {why}"));
                 }
             }
-            let detail = if bad.is_empty() { format!("{base_detail}, 계정 준비됨({})", ids.join(", ")) } else { format!("Pi 계정 준비 안 됨({}). pi auth login으로 연결하세요", bad.join("; ")) };
-            push(Some(&cli), bad.is_empty(), detail);
+            if !bad.is_empty() {
+                push(Some(&cli), false, format!("Pi 계정 준비 안 됨({}). pi auth login으로 연결하세요", bad.join("; ")));
+                continue;
+            }
+            let (mut denied, mut unsure) = (Vec::new(), Vec::new());
+            for id in &ids {
+                let a = try_run(&deps.launcher("pi"), &ask_args(id), &secrets);
+                if !a.ok() {
+                    let list = if DENIED.is_match(&format!("{}\n{}", a.stdout, a.stderr)) { &mut denied } else { &mut unsure };
+                    list.push(id.as_str());
+                }
+            }
+            let ready = format!("{base_detail}, 계정 준비됨({})", ids.join(", "));
+            let detail = if !denied.is_empty() {
+                format!("모델 접근 권한 없음({}). 제공사 계정에서 이 모델을 쓸 수 있는지, 키가 맞는지 확인하세요", denied.join(", "))
+            } else if !unsure.is_empty() {
+                format!("{ready}, 모델 응답은 확인 못 함({})", unsure.join(", "))
+            } else {
+                format!("{ready}, 모델 응답 확인")
+            };
+            push(Some(&cli), denied.is_empty(), detail);
             continue;
         }
         if base_ok && cli == "agy" && first_command.and_then(Value::as_str) == Some("agy") {

@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { main as runOperator } from '../operator/run-operator.mjs';
-import { main as enqueueMain } from '../operator/merge-adapter-enqueue.mjs';
-import { main as reflectMain } from '../operator/run-reflect.mjs';
-import { collectAllowed, parseDependsOn } from '../operator/merge-adapter.mjs';
-import { workerTypeOf } from '../operator/run-reviewer.mjs';
+import { main as runOperator } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { collectAllowed, parseDependsOn } from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const reflectMain = rustMain('run-reflect');
+const enqueueMain = rustMain('merge-adapter-enqueue');
 
 // 소유자 결정 2-3(반영 없이 새 하달로 재작업), 2-1(한도 초과는 막힘으로 모아 보고), 2-4(결과 없음 재하달), 5-3(실제 워커 모델로 리뷰어 순환).
 // 실제 모델·gh는 부르지 않는다(세션과 gh는 주입한 가짜).
@@ -87,7 +87,7 @@ async function dispatch(f, repo, issues, launched) {
   return { code, lines: c.out.join('\n').split('\n') };
 }
 
-test('재작업(2-3): 허용됐지만 반영하지 않은 이슈를 새 하달로 다시 하달하면 받아들여 처리하고, 앞선 하달의 반영은 새 결과를 섞지 않는다', T, async () => {
+test('재작업(2-3): 허용됐지만 반영하지 않은 이슈를 새 하달로 다시 하달하면 받아들여 처리하고, 앞선 하달의 반영은 새 결과를 섞지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   // 하달 h1: 이슈 7, 8이 허용됐고 아직 반영하지 않았다.
   mkdirSync(`${f.run}/handoffs/h1`);
@@ -231,21 +231,6 @@ test('collectAllowed: 허용 판정 뒤에 새 결과 보고서가 있으면(재
   const later = reportOf('f'.repeat(40));
   assert.equal(collectAllowed([{ ...base, comments: [first, allow] }]).length, 1);
   assert.deepEqual(collectAllowed([{ ...base, comments: [first, allow, later] }]), []);
-});
-
-test('리뷰어 순환(5-3): 결과 보고서의 `실제 워커 모델:` 줄을 이슈 본문의 `워커 모델:`보다 먼저 쓴다', () => {
-  const body = '## 목표\nx\n- 워커 모델: claude\n';
-  const rep = (extra) => [{ body: `## 결과 보고서\n커밋 해시: ${'a'.repeat(40)}\n${extra}` }];
-  assert.equal(workerTypeOf(body), 'claude');
-  assert.equal(workerTypeOf(body, []), 'claude', '보고서가 없으면 본문 값');
-  assert.equal(workerTypeOf(body, rep('- 모델: claude → claude')), 'claude', '줄이 없으면 본문 값');
-  assert.equal(workerTypeOf(body, rep('- 모델: claude → gemini (claude CLI 없음)\n- 실제 워커 모델: gemini')), 'gemini');
-  assert.equal(workerTypeOf(body, rep('실제 워커 모델: `muse`')), 'muse');
-  // 가장 최근 보고서만 본다.
-  assert.equal(workerTypeOf(body, [...rep('- 실제 워커 모델: gemini'), { body: `## 결과 보고서\n커밋 해시: ${'b'.repeat(40)}\n` }]), 'claude');
-  // 줄이 있는데 잘못됐으면 본문으로 물러서지 않고 null(코드 2로 멈춘다).
-  assert.equal(workerTypeOf(body, rep('- 실제 워커 모델: codex')), null);
-  assert.equal(workerTypeOf(body, rep('- 실제 워커 모델: gemini\n- 실제 워커 모델: muse')), null);
 });
 
 const dependsBody = (...nums) => `## 목표\nx\n\n## 의존하는 이슈\n${nums.map((n) => `#${n}`).join(', ')}\n`;

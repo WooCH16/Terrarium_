@@ -4,6 +4,35 @@
 
 ## [Unreleased]
 
+### 바뀜 (앱)
+
+- 설정 화면을 왼쪽 메뉴(검색 포함)와 카드 목록으로 바꾸고 **에이전트** 화면을 더했다. Claude Code·Antigravity CLI·Pi의 감지 상태, 실행 파일, 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 회사 로고와 함께 보인다. 동시 워커 수와 Antigravity 워커 선택은 계정 탭에서 에이전트 화면으로 옮겼다.
+- 워커 모델에 `opencode`를 더했다. Pi로 OpenCode Go의 DeepSeek V4.1 Flash를 부른다. 설정 → 계정에 OpenCode API 키 칸이 있다. Jev 라우팅은 이 모델을 고르지 않고, 이슈의 `워커 모델` 줄에 적은 때만 쓴다. 띄우지 못하면 claude로 넘어간다.
+- **Pi로 띄우는 워커(muse, opencode, gemini 기본)에도 claude 워커와 같은 가드를 건다.** 정해진 명령만 돌고, 읽기와 쓰기는 작업 폴더 안만 된다. 가드가 판정하지 못하면 막는다. OS 샌드박스는 아니다. 대신 Node·파이썬이 아닌 프로젝트의 시험은 이 워커들도 돌리지 못한다. [ADR 0016](docs/adr/0016-pi-worker-guard.md).
+- `muse` 워커의 기본 모델을 `muse-spark-1.3`으로 바꿨다. 전에 쓰던 Contributor 모델은 접근 권한이 없는 계정에서 404가 나 claude로 넘어갔다.
+
+### 더함 (앱)
+
+- **오퍼레이터를 다른 Windows PC에서 돌릴 수 있다**(설정 → 오퍼레이터 컴퓨터 → 오퍼레이터를 돌릴 곳). 하달하면 오퍼레이터와 워커만 SSH로 닿는 그 PC에서 돌고, 진행 기록·브랜치·결과는 이 PC로 온다. 그 PC에는 로그인을 저장하지 않고 하달마다 토큰을 넘긴다. 연결이 끊겨도 하달은 계속 돌고 다시 붙어 결과를 받는다. 조사와 하달 이어받기는 이 PC에서만 된다. 켜지 않으면 전과 같다. [설계](docs/plan-remote-operator.md). 실제 다른 PC에서 연결, 끊김, 중단을 확인했다(Claude와 GitHub는 가짜). 진짜 이슈 하달은 아직이다.
+
+### 고침 (앱)
+
+- 설정에서 실행 폴더를 새로 설치하면 관제탑의 폴더 칸이 바로 그 폴더로 바뀐다. 전에는 앱을 다시 켤 때까지 "실행 폴더 없음"이나 옛 폴더가 남았다(문제 기록 65).
+- 워커 모델의 API 키가 없어 다른 모델로 넘어가면 "CLI 없음"이 아니라 없는 키의 이름을 적는다(문제 기록 67).
+- 사전 점검이 Pi로 쓰는 워커 모델(gemini 기본, muse, opencode)마다 짧은 요청을 한 번 보내, 로그인은 됐지만 접근 권한이 없는 모델을 찾아낸다. 점검할 때마다 모델 하나에 2~3초와 아주 적은 요금이 든다. 네트워크가 잠깐 나쁜 정도로는 막지 않는다.
+
+### 바뀜 (개발)
+
+- 코드 서명을 준비했다(아직 서명하지 않는다): 손으로 시작하는 `Release build` 워크플로, 서명할 수 있게 나눈 빌드(`build-release.mjs --prepare`·`--from`), 서명 뒤 업데이트 해시를 맞추는 `seal-release.mjs`, 공개 [코드 서명 정책](docs/code-signing-policy.ko.md). `terrarium-harness.exe`에 제품 이름과 버전이 적힌다. [계획](docs/plan-code-signing.md).
+- Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. Electron 판은 아직 지우지 않았다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.
+- 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 `app/test/tower.test.mjs`로 모았다. [대응표](docs/checks/app-test-port.md).
+- Rust 껍데기 시험이 Electron 코드와 `electron` 패키지 없이도 돈다(연결부 계약·statusline 기대값을 저장, 키 저장 모양을 직접 확인, 업데이트 연습의 Electron 판은 `v0.3.15` 태그에서 만듦). Electron과 화면을 눈으로 대조하던 `pair.mjs`·`compare.ps1`은 지웠다.
+- CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).
+- 하네스 진입 파일이 하네스 실행 파일(Rust)이 없을 때 Node 구현으로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부). Node 구현은 시험·대조의 기준으로만 남았다([인벤토리](docs/checks/node-removal-inventory.md), 결정 8-77). 개발 폴더에서는 `node scripts/build-native.mjs`를 먼저 돌려야 하네스가 돈다.
+- Node 구현(판정·프로토콜·설정·흐름·명령 본문 모듈 40개)을 `harness/`에서 `scripts/parity/oracle/`(대조용 스크립트 자리)로 옮기고, 남는 소비자가 없던 6개(`agy-verify`·`compact-notice`·`config`·`github-workflows`·`worker/agy-guard`·`worker/agy-mcp`)는 지웠다(34개가 남는다). 지운 모듈의 시험은 실행 파일(Rust)의 출력을 보는 시험으로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. Electron 앱이 직접 쓰는 5개 파일만 `harness/operator/`에 남고, 개발 도구 `harness/e2e/`·`harness/stubs/*.mjs`는 설치 파일에서 빠졌다(결정 8-78, [인벤토리](docs/checks/node-removal-inventory.md)).
+- 명령 시험이 `main`만 쓰던 Node 모듈 8개(`wait-operator`·`run-research`·`run-reflect`·`merge-adapter-enqueue`·`merge-adapter-land`·`result-draft`·`ask-advisor`·`run-reviewer`)도 지웠다. 시험은 Rust 시험 실행 파일을 곧바로 부르고, 함수 시험 4개는 Rust 단위 시험으로 옮겼다(결정 8-79). 대조용 Node 구현은 26개가 남는다.
+- 판정·함수 대조의 기대값을 `rust/tests/golden`에 얼려 `cargo test`가 Node 없이 재생한다. 윈도우 CI가 실행 파일을 만든 뒤 하네스 시험 전체를 돌린다. Electron 판 `npm run dist`는 실행 파일을 만들어 설치 파일에 넣는다.
+
 ## [0.4.0-beta.1] - 2026-12-18 (Windows, 미리보기)
  노트: [docs/releases/v0.4.0-beta.1.md](docs/releases/v0.4.0-beta.1.md).
 
@@ -29,6 +58,7 @@
 
 ### 바뀜 (앱)
 
+- 설정에 **오퍼레이터 컴퓨터** 화면을 더했다. `+`로 줄을 늘려 이름과 주소(사용자, 포트는 선택)를 적어 둔다. 아직 등록만 하고 하달은 이 PC에서만 돈다. 암호와 키는 저장하지 않는다.
 - [설정] → 계정의 "Pi — Anthropic" 로그인 단추를 없앴다.
 - 사전 점검 통과를 앱 버전과 함께 기억한다. **업데이트한 뒤 코디네이터를 처음 띄울 때 사전 점검을 자동으로 다시 한다.** 통과하면 그대로 뜨고, 실패하면 실패한 항목을 터미널에 보이며 [설정] → 계정에서 고쳐 다시 눌러야 한다. 업데이트로 올라간 조건(Claude Code 최소 버전 등)을 지난 통과 기록이 건너뛰던 것을 막는다.
 

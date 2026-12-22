@@ -18,11 +18,11 @@ ADR 0004는 워커를 Pi로 띄우려 했지만, Pi에서 Anthropic과 Google �
   - gemini: `pi ... --model google/gemini-4-hydrogen:medium` (소유자: 하이드로젠 모델. 생각 수준 medium은 예전 agy의 `gemini-4-hydrogen-medium`과 같음). Pi의 Google 연결은 API 키만 받는다(계정 로그인 없음).
     - **대체됨(일부) → [ADR 0014](0014-gemini-worker-agy.md):** 실행 폴더 설정으로 gemini 워커를 `agy`(구독 한도)로 띄울 수 있다. 그때는 아래의 Pi 옵션·`secretEnv`·"격리 없음"이 그 워커에 해당하지 않는다.
   - claude는 난이도별 모델을 둔다(`tiers`, 소유자 결정 8-16): 쉬움 `anthropic/claude-haiku-5-5`, 어려움·모름 `anthropic/claude-sonnet-5-5`.
-  - muse: 그대로 `pi ... --model meta/muse-spark-1.3-contributor`.
+  - muse: 그대로 `pi ... --model meta/muse-spark-1.3-contributor`. (2026-12-22: 계정에 Contributor 모델의 접근 권한이 없어 `meta/muse-spark-1.3`으로 바꿨다. 문제 기록 66.)
   - 세 모델 모두 같은 Pi 옵션(`--no-session --no-extensions --no-skills --no-mcp --no-context-files --no-prompt-templates --no-themes --mode json`)을 쓴다. `temporary` 표시는 없앴다.
 - 러너 비밀값은 `runners.<모델>.secretEnv`에 이름만 적는다(gemini: `GEMINI_API_KEY`). 스크립트가 환경 변수 → 실행 폴더 `.env` → 하네스 저장소 `.env`에서 읽어 그 러너의 환경 변수로만 넘긴다(`env-file.mjs`). 없으면 그 모델은 쓸 수 없는 것으로 보고 대체 표로 넘어간다. 값은 출력·기록에 남기지 않는다.
 - Claude Code 훅 설정은 모델이 아니라 실행 CLI가 `claude`일 때만 붙인다. 이제 기본 설정에서 훅이 걸리는 워커는 없다. 결과 JSON의 `isolation`은 세 모델 모두 "없음"이다.
-- 사전 점검은 Pi 모델마다 `pi auth check --model`과 비밀값 유무를 본다.
+- 사전 점검은 Pi 모델마다 `pi auth check --model`과 비밀값 유무를 보고, 짧은 요청을 한 번 보내 접근 권한을 본다(2026-12-22 추가, 문제 기록 67).
 
 ## 결과와 위험
 

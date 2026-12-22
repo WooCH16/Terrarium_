@@ -57,7 +57,7 @@ process.exit(0);
 // ---- 한 번의 실행(자식 프로세스): run-worker의 main을 부르고 결과를 JSON으로 낸다 ----
 if (process.argv[2] === '--drive') {
   const job = JSON.parse(readFileSync(process.argv[3], 'utf8'));
-  const { main } = await import(pathToFileURL(join(repo, 'harness/operator/run-worker.mjs')).href);
+  const { main } = await import(pathToFileURL(join(repo, 'scripts/parity/oracle/operator/run-worker.mjs')).href);
   const out = [];
   const err = [];
   const code = await main(job.argv, { ...process.env, ...job.env }, {
@@ -98,6 +98,7 @@ function setup(scenario) {
     HARNESS_RUN_DIR: run, HARNESS_CLAUDE_BIN: `${root}/fake.mjs`, HARNESS_PI_BIN: `${root}/fake.mjs`, FAKE_PLAN: `${root}/plan.json`,
     FAKE_LOG: `${root}/runner.log`, FAKE_RUN: run, HARNESS_WORKER_PASS_ENV: 'FAKE_*', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
     TYPESAFE_API_KEY: 'x', GEMINI_API_KEY: 'x', GOOGLE_API_KEY: 'x', META_API_KEY: 'x', MUSE_API_KEY: 'x', OPENROUTER_API_KEY: 'x',
+    ...(scenario.noKey ? { OPENCODE_API_KEY: '', GEMINI_API_KEY: '' } : {}),
   };
   return { root, run, target, env };
 }
@@ -163,6 +164,8 @@ const scenarios = [
   { name: '멈춘 러너에서 대체 모델로', allowed: ['claude', 'muse'], model: 'muse', fallback: { muse: 'claude' }, body: '공개 가능: 예\n', plan: [{ do: 'silent' }, { do: 'ok' }], deps: { stallMs: 1500 } },
   { name: '시간 초과', plan: [{ do: 'silent' }], deps: { timeoutMs: 1200 } },
   { name: '공개 표시 없어 막힘', allowed: ['muse'], fallback: { claude: 'muse' } },
+  { name: '비밀값이 없어 대체 모델로', allowed: ['claude', 'opencode'], model: 'opencode', fallback: { opencode: 'claude' }, noKey: true },
+  { name: '비밀값이 없고 대체도 없음', allowed: ['opencode', 'gemini'], model: 'opencode', fallback: { opencode: 'gemini' }, noKey: true },
   { name: '알 수 없는 모델', model: 'mystery' },
   { name: '나쁜 인자', calls: [{ argv: args('--base', '../x') }] },
   { name: 'agy 러너의 가짜 홈', allowed: ['gemini'], model: 'gemini', agy: true },

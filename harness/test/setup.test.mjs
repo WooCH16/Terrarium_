@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { nativeTest as test } from './helpers/native-exe.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

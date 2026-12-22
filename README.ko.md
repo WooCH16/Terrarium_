@@ -61,22 +61,31 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 
 ```bash
 cd app
-npm install
+npm install          # 앱 의존성(화면이 쓰는 것, 설치 파일을 만드는 electron-builder)
+npm test             # 앱 논리 시험
+cd ..
+node scripts/build-shell.mjs        # 앱을 rust/shell/dist/Terrarium에 만든다(cargo 필요)
+./rust/shell/dist/Terrarium/Terrarium.exe   # 실행
+node rust/shell/test/run.mjs        # 진짜 창을 띄우는 앱 시험
+node scripts/build-release.mjs      # Windows 설치 파일: rust/shell/dist/release
+```
+
+예전 Electron 판은 아직 저장소에 있습니다(정식 릴리스 0.3.15가 Electron 판입니다).
+
+```bash
+cd app
 npm start            # 개발 실행
-npm test             # 앱 논리 시험(Electron 없이)
 npm run smoke        # 스모크 시험: 진짜 앱 창 + 가짜 코디네이터(모델·네트워크 안 씀), 그림은 app/out/smoke/
 npm run dist         # Windows 설치 파일(Electron 판): app/dist/Terrarium Setup <버전>.exe
-cd ..
-node scripts/build-release.mjs   # Windows 설치 파일(Rust 판, cargo 필요): rust/shell/dist/release
 ```
 
 **화면 미리보기 `/tpreview`:** 일이 돌아갈 때 화면이 어떤 모습인지 미리 볼 수 있습니다. 코디네이터 터미널에 `/tpreview`를 치고 Enter를 누르면 1분 동안 가짜 세션으로 보여 주고, 화면 위쪽에 무엇을 보고 있는지 설명이 뜹니다. 실제 작업은 하지 않습니다. 어드바이저 3명과 다섯 팀 오퍼레이터가 모두 뜨고, 워커는 0.8초마다 한 명씩 늘어(n번째 팀 아래 n명, 모두 15명, 약 15초 안에 다 뜸), JEV 표시가 6초마다 어드바이저 쪽과 오퍼레이터 쪽을 번갈아 켭니다. 1분이 지나면 모두 사라지고 미리보기 전 화면으로 돌아갑니다. 그 줄은 코디네이터에 보내지 않고, 모델·GitHub를 부르지 않으며, 실행 폴더에 아무것도 쓰지 않습니다. 코디네이터가 떠 있지 않을 때도 됩니다. 자세한 것은 [docs/app-screen.md](docs/app-screen.md)의 "화면 미리보기 `/tpreview`"를 보세요.
 
 처음 쓸 때 순서:
 
-관제탑 오른쪽 위 톱니를 누르고 **[설정 열기]**를 누르면 본창이 설정 화면으로 바뀝니다. 실행 폴더 선택, API 키, 지정 저장소는 오른쪽 위 **[저장]**을 누르고 "저장하기"를 골라야 적용되고, 저장하면 관제탑으로 돌아옵니다. **[돌아가기]**나 Esc는 저장하지 않고 돌아옵니다.
+관제탑 오른쪽 위 톱니를 누르고 **[설정 열기]**를 누르면 본창이 설정 화면으로 바뀝니다. 실행 폴더 선택, API 키, 지정 저장소는 오른쪽 위 **[저장]**을 누르고 "저장하기"를 골라야 적용되고, 저장하면 관제탑으로 돌아옵니다. **[앱으로 돌아가기]**, ✕, Esc는 저장하지 않고 돌아옵니다.
 
-1. **[설정]의 계정 탭**: 로그인 창 단추로 Claude Code, GitHub, Pi에 로그인합니다. API 키를 넣고, 지정 저장소(`<소유자>/<이름>`)를 적어 **사전 점검**을 누릅니다. 점검을 통과해야 코디네이터 터미널이 뜹니다. 앱을 업데이트한 뒤에는 코디네이터를 처음 띄울 때 점검을 자동으로 다시 하고, 실패하면 실패 항목을 보여 줍니다. Gemini를 구독 한도로 쓰려면 [3번](#3-선택-gemini-워커를-구독-한도로-agy)을 봅니다. **동시 워커 수**도 같은 탭에 있습니다. 기본은 **자동**입니다: 처음에는 보수적으로(동시에 최대 2개) 시작하고, 앱으로 개발하는 동안 워커 1개가 이 컴퓨터의 메모리와 CPU를 얼마나 쓰는지 재서 한도를 맞춰 갑니다(최대 6개). 1~6개로 직접 정할 수도 있고 고르는 즉시 적용됩니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 측정값은 컴퓨터 전체의 변화로 어림한 것이라(다른 프로그램도 섞입니다), 정확히 바꾸고 싶으면 직접 정하세요.
+1. **[설정]의 계정 탭**: 로그인 창 단추로 Claude Code, GitHub, Pi에 로그인합니다. API 키를 넣고, 지정 저장소(`<소유자>/<이름>`)를 적어 **사전 점검**을 누릅니다. 점검을 통과해야 코디네이터 터미널이 뜹니다. 앱을 업데이트한 뒤에는 코디네이터를 처음 띄울 때 점검을 자동으로 다시 하고, 실패하면 실패 항목을 보여 줍니다. Gemini를 구독 한도로 쓰려면 [3번](#3-선택-gemini-워커를-구독-한도로-agy)을 봅니다. **동시 워커 수**는 **에이전트** 탭에 있습니다. 기본은 **자동**입니다: 처음에는 보수적으로(동시에 최대 2개) 시작하고, 앱으로 개발하는 동안 워커 1개가 이 컴퓨터의 메모리와 CPU를 얼마나 쓰는지 재서 한도를 맞춰 갑니다(최대 6개). 1~6개로 직접 정할 수도 있고 고르는 즉시 적용됩니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 측정값은 컴퓨터 전체의 변화로 어림한 것이라(다른 프로그램도 섞입니다), 정확히 바꾸고 싶으면 직접 정하세요.
 2. **[설정]의 설치 탭**: 지정 저장소, 실행 폴더 이름, 대상 프로젝트(main 브랜치가 있는 git 폴더, 비우면 시험용 메모 프로그램)를 넣고 **설치**를 누릅니다. 지정 저장소가 없으면 비공개로 만들지 묻습니다(1번 점검이 저장소가 없어 실패했다면, 만든 뒤 사전 점검을 다시 누릅니다).
 3. 본창 가운데 **코디네이터 창**: 터미널이 뜨면 코디네이터에게 바로 말합니다. 처음에는 폴더 신뢰 질문이 나옵니다. **기본 선택이 "No"라서 Enter만 누르면 No가 됩니다. 아래 화살표로 "Yes, I trust this folder"를 고른 뒤 Enter를 누르세요.** No면 허용 목록이 적용되지 않고, 하네스 훅도 돌지 않을 수 있습니다.
    - Esc로 턴을 끊고, `/compact` 같은 Claude Code 명령을 그대로 씁니다. 하달이 도는 중에 Esc를 눌러도 하달은 계속 돌고, 다음 턴에 코디네이터가 이어서 기다립니다. 하달을 멈추려면 Esc가 아니라 코디네이터에게 멈춰 달라고 말합니다(`stop-operator`).
@@ -97,6 +106,9 @@ node scripts/build-release.mjs   # Windows 설치 파일(Rust 판, cargo 필요)
 #    GEMINI_API_KEY=...        (gemini 워커를 쓸 때)
 
 # 2. 사전 점검 (지정 저장소는 3번에서 알아서 만듭니다)
+#    하네스 명령은 Rust 실행 파일이 돌립니다. 방금 받은 저장소에서는 먼저 만드세요(cargo 필요):
+#      node scripts/build-native.mjs
+#    harness/bin/terrarium-harness.exe가 없으면 명령은 종료 코드 127로 끝나고 안전장치 훅은 모든 도구 호출을 거부합니다.
 node harness/preflight.mjs
 
 # 3. 실행 폴더 설치 (대상 프로젝트를 주지 않으면 시험용 메모 프로그램)
@@ -119,7 +131,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 기본은 Pi와 `GEMINI_API_KEY`입니다. 원하면 실행 폴더마다 [Antigravity CLI](https://antigravity.google/docs/cli/reference/)(`agy`)로 바꿔 Antigravity 구독 한도를 씁니다(ADR 0014).
 
 1. **설치와 로그인:** `agy`를 설치하고 터미널에서 한 번 실행해 로그인합니다. `agy`에는 따로 로그인 명령이 없습니다.
-2. **켜기와 확인(앱):** 설정 → 계정의 `Antigravity 워커`에서 `agy`를 고르고 [저장]한 뒤, 설정을 다시 열어 **[agy 확인하기]**를 누릅니다. `agy`를 1번 부릅니다(구독 한도를 씁니다).
+2. **켜기와 확인(앱):** 설정 → 에이전트의 `Antigravity CLI`를 펼쳐 `agy`를 고르고 [저장]한 뒤, 설정을 다시 열어 **[agy 확인하기]**를 누릅니다. `agy`를 1번 부릅니다(구독 한도를 씁니다).
 3. **켜기와 확인(CLI):** 실행 폴더의 `operator.local.json`에 `{"runners":{"gemini":{"cli":"agy"}}}`를 적고(있는 값은 남깁니다) `node harness/agy-verify.mjs --run <실행 폴더>`, 이어서 `node harness/preflight.mjs --run <실행 폴더>`를 돌립니다.
 
 `agy`가 스스로 업데이트하거나 앱 업데이트로 확인 항목이 바뀌면, 다시 확인할 때까지 다른 모델이 대신합니다. 대상 저장소에 `.agents/` 같은 `agy` 설정 폴더가 있어도 그렇습니다.
@@ -138,7 +150,8 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 | 경로 | 내용 |
 |---|---|
 | `harness/` | 하네스 코드와 역할 문서(기준). 역할마다 `harness/<역할>/AGENT.md`(코디네이터, 어드바이저, 오퍼레이터, 워커, 리뷰어)가 있고 설계는 `docs/<역할>.md`입니다. 코디네이터 문서는 실행 폴더의 `CLAUDE.md`가 됩니다 |
-| `app/` | 데스크톱 앱(Electron). 관제탑 화면은 `app/tower/`, 설정 화면은 `app/renderer/` |
+| `app/` | 데스크톱 앱의 화면: 관제탑은 `app/tower/`, 설정 화면은 `app/renderer/`. 예전 Electron 껍데기(`main.js`, `lib/`)도 있음 |
+| `rust/` | 앱 껍데기(`rust/shell/`)와 하네스 실행 파일(Rust) |
 | `docs/` | 정의, 설계, ADR, 확인과 실행 기록(`docs/checks/`) |
 | `scripts/` | 시험 실행(`test.mjs`), CI 검사(`check.js`) |
 
@@ -156,6 +169,10 @@ node scripts/check.js          # CI 검사
 - 보안 문제는 공개 이슈 대신 비공개로: [SECURITY.ko.md](SECURITY.ko.md)
 - 행동 강령: [CODE_OF_CONDUCT.ko.md](CODE_OF_CONDUCT.ko.md)
 - 변경 기록: [CHANGELOG.md](CHANGELOG.md)
+
+## 코드 서명 정책 (Code signing policy)
+
+아직 릴리스에 서명하지 않습니다. 앞으로 어떻게 서명하고 누가 승인하는지, 개인정보를 어떻게 다루는지는 [코드 서명 정책](docs/code-signing-policy.ko.md)에 있습니다.
 
 ## 라이선스
 

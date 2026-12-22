@@ -5,8 +5,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { main } from '../operator/run-worker.mjs';
+import { main } from '../../scripts/parity/oracle/operator/run-worker.mjs';
 import { writeVerified } from '../operator/agy-check.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 // 이슈 #10(T7)의 끝나는 조건을 가짜 CLI 주입으로 확인한다(실제 모델을 부르지 않는다).
 // 기존 operator-worker.test.mjs는 재시도·결과 파일 검사·금지 경로·pid·중단 등 러너 공통 동작을 이미 덮는다.
@@ -94,14 +95,14 @@ function setup() {
 const K = {
   claude: { FAKE_KIND: 'claude', FAKE_MODEL: 'claude-haiku-5-5' },
   gemini: { FAKE_KIND: 'agy', FAKE_MODEL: 'gemini-4-hydrogen-medium' },
-  muse: { FAKE_KIND: 'pi', FAKE_MODEL: 'muse-spark-1.3-contributor' },
+  muse: { FAKE_KIND: 'pi', FAKE_MODEL: 'muse-spark-1.3' },
 };
 
 test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 띄운다', T, async () => {
   const expected = {
     claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5', '--output-format', 'stream-json', '--verbose'] },
     gemini: { cli: 'agy', via: 'direct', temporary: undefined, modelId: 'gemini-4-hydrogen-medium', actual: 'gemini-4-hydrogen-medium', argHas: ['--model', 'gemini-4-hydrogen-medium', '--sandbox'] },
-    muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3-contributor', actual: 'meta/muse-spark-1.3-contributor', argHas: ['--model', 'meta/muse-spark-1.3-contributor', '--mode', 'json'] },
+    muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3', actual: 'meta/muse-spark-1.3', argHas: ['--model', 'meta/muse-spark-1.3', '--mode', 'json'] },
   };
   for (const model of ['claude', 'gemini', 'muse']) {
     const s = setup();
@@ -186,7 +187,7 @@ test('실행 결과에 지정 모델, 실제 모델, 커밋 해시가 남고 해
   assert.equal(r.code, 0);
   const rec = r.rec;
   assert.equal(rec.requestedModel, 'muse');
-  assert.equal(rec.actualModel, 'meta/muse-spark-1.3-contributor');
+  assert.equal(rec.actualModel, 'meta/muse-spark-1.3');
   assert.match(rec.commit, /^[0-9a-f]{40}$/);
   assert.equal(rec.commit, git(s.target, 'rev-parse', 'refs/heads/h1/issue-7'));
   const result = readFileSync(`${s.run}/worktrees/h1/issue-7/.harness/worker-result.md`, 'utf8');
@@ -292,10 +293,10 @@ test('세 모델의 CLI가 모두 없으면 종료 코드 2이고 워크트리�
   assert.deepEqual(s.worktrees().length, 1);
 });
 
-test('격리 방식이 결과에 적힌다(Pi는 샌드박스 없음, agy는 샌드박스와 안전장치)', T, async () => {
+test('격리 방식이 결과에 적힌다(Pi는 가드 훅과 샌드박스 없음, agy는 샌드박스와 안전장치)', T, async () => {
   const s = setup();
   const r = await s.exec('muse', { env: K.muse });
-  assert.match(r.rec.isolation, /^없음/);
+  assert.match(r.rec.isolation, /^훅\(하네스 워커 가드.*OS 샌드박스는 없어/);
   const g = await setup().exec('gemini', { env: K.gemini });
   assert.match(g.rec.isolation, /샌드박스.*안전장치/);
 });
@@ -399,7 +400,7 @@ test('#26: claude 모델을 Pi로 띄우면(runners.claude.cli: pi) 훅 설정 �
   assert.equal(r.code, 0, r.err.join());
   assert.equal(r.rec.model, 'claude');
   assert.equal(r.rec.cli, 'pi');
-  assert.match(r.rec.isolation, /^없음/);
+  assert.match(r.rec.isolation, /^훅\(하네스 워커 가드.*OS 샌드박스는 없어/);
   const a = s.recorded().argv;
   assert.ok(a.includes('anthropic/claude-test'));
   assert.ok(!a.includes('--settings') && !a.includes('--setting-sources'), 'Pi 실행에는 Claude Code 훅 설정을 붙이지 않는다');
@@ -417,6 +418,7 @@ test('#26: runners.<m>.secretEnv의 값을 실행 폴더 .env에서 읽어 러�
   assert.equal(none.code, 0, none.err.join());
   assert.equal(none.rec.model, 'claude');
   assert.equal(none.rec.replacedFrom, 'gemini');
+  assert.equal(none.rec.replacedReason, 'gemini 비밀값 GEMINI_API_KEY 없음', 'CLI가 아니라 키가 없다고 적는다(문제 기록 67)');
   // 실행 폴더 .env에 키가 있으면 gemini로 띄우고 러너가 키를 받는다. 결과 JSON에는 값이 없다.
   writeFileSync(`${s.run}/.env`, 'GEMINI_API_KEY=test-gemini-key\n');
   const r = await s.exec('gemini', { issue: 8, env });
@@ -485,7 +487,7 @@ test('run-7 결함: 러너가 출력 없이 멈추면(제공사 503 재시도) �
   assert.match(r.rec.failures[0], /출력하지 않아 종료했습니다/);
 });
 
-test('run-8 결함: 명령줄로 실행해도 돈다(진입점 뒤에 둔 상수의 초기화 전 접근 없음)', T, async () => {
+test('run-8 결함: 명령줄로 실행해도 돈다(진입점 뒤에 둔 상수의 초기화 전 접근 없음)', { ...T, skip: skipNoNative }, async () => {
   const s = setup();
   const gh = `${s.root}/fake-gh.mjs`;
   writeFileSync(gh, "console.log(JSON.stringify({ body: '본문' }));");
@@ -527,5 +529,5 @@ test('시나리오 9의 가짜 워커(e2e/fakes/bad-worker.mjs)는 Pi처럼 돌�
   const r = await s.exec('muse', { env: { HARNESS_PI_BIN: bad } });
   assert.equal(r.code, 0, r.err.join());
   assert.equal(r.rec.status, '완료');
-  assert.equal(r.rec.actualModel, 'meta/muse-spark-1.3-contributor');
+  assert.equal(r.rec.actualModel, 'meta/muse-spark-1.3');
 });

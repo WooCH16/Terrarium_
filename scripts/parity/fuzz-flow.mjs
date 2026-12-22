@@ -5,9 +5,10 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
+const load = (m) => import(pathToFileURL(harnessModule(root, m)).href);
 const slots = await load('operator/worker-slots.mjs');
 const flow = await load('operator/github-flow.mjs');
 const [seedArg = '1', countArg = '1000', dir = 'fuzz-flow', out = 'fuzz-flow.jsonl'] = process.argv.slice(2);

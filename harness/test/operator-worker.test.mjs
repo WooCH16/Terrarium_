@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { main, defaultAvailable } from '../operator/run-worker.mjs';
-import { sessionSettings } from '../operator/launch.mjs';
+import { main, defaultAvailable } from '../../scripts/parity/oracle/operator/run-worker.mjs';
+import { sessionSettings } from '../../scripts/parity/oracle/operator/launch.mjs';
+import { PI_TOOLS } from '../worker/pi-ask.js';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -970,15 +971,17 @@ test('살아 있는 질문: 러너에 통로 환경 변수를 주고, 질문이 
 test('살아 있는 질문: 답을 기다리는 동안은 출력이 없어도 멈춤으로 죽이지 않는다', T, async () => {
   const s = setup();
   s.setPlan('live-ask');
+  // 멈춤 기준(stallMs)은 시험 프로세스가 질문을 내기까지(느린 CI 러너에서는 몇 초 걸린다)보다 길어야 하고, 답은 그보다 한참 늦어야 "기다리는 동안은 멈춤이 아니다"를 가린다.
+  // 예전 값(1500·4000)은 윈도우 러너에서 가끔 질문이 뜨기 전에 멈춤으로 죽었다(문제 기록 58).
   const r = await exec(s, ARGS, {
-    stallMs: 1500,
-    onAsk: (info) => { setTimeout(() => writeFileSync(info.answer, '빨강.'), 4000); },
+    stallMs: 4000,
+    onAsk: (info) => { setTimeout(() => writeFileSync(info.answer, '빨강.'), 9000); },
   });
   assert.equal(r.code, 0, r.err.join('\n'));
   assert.equal(JSON.parse(r.out[0]).attempts, 1);
 });
 
-test('Pi 워커는 --no-extensions 그대로 하네스의 pi-ask.js 하나만 -e로 읽는다', T, async () => {
+test('Pi 워커는 --no-extensions 그대로 하네스의 pi-ask.js 하나만 -e로 읽고, 정해진 도구만 켠다', T, async () => {
   const s = setup({ allowed: ['claude', 'gemini'] });
   const cfgFile = `${s.harnessDir}/operator/operator.config.json`;
   const cfg = JSON.parse(readFileSync(cfgFile, 'utf8'));
@@ -991,6 +994,7 @@ test('Pi 워커는 --no-extensions 그대로 하네스의 pi-ask.js 하나만 -e
   assert.ok(i > -1, a.argv.join(' '));
   assert.equal(a.argv.filter((x) => x === '-e').length, 1);
   assert.equal(a.argv[i + 1].replace(/\\/g, '/'), `${realHarness}/worker/pi-ask.js`);
+  assert.equal(a.argv[a.argv.indexOf('--tools') + 1], PI_TOOLS.join(','), '확장의 도구 목록과 같다');
   assert.ok(a.argv.includes('--no-extensions'));
 });
 

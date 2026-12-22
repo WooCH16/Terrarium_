@@ -3,8 +3,8 @@
 import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const KEY_NAMES = ['TYPESAFE_API_KEY', 'GEMINI_API_KEY'];
-export const KEY_LABELS = { TYPESAFE_API_KEY: 'Jev(TypeSafe) — 리뷰어·라우팅', GEMINI_API_KEY: 'Gemini API 키 — Antigravity 워커' };
+export const KEY_NAMES = ['TYPESAFE_API_KEY', 'GEMINI_API_KEY', 'OPENCODE_API_KEY'];
+export const KEY_LABELS = { TYPESAFE_API_KEY: 'Jev(TypeSafe) — 리뷰어·라우팅', GEMINI_API_KEY: 'Gemini API 키 — Antigravity 워커', OPENCODE_API_KEY: 'OpenCode API 키 — opencode 워커' };
 
 export class KeyStore {
   // safe: Electron safeStorage와 같은 모양({ isEncryptionAvailable, encryptString, decryptString })

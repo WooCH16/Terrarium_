@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { runPreflight, formatReport } = await import(pathToFileURL(join(root, 'harness/preflight.mjs')).href);
+const { runPreflight, formatReport } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/preflight.mjs')).href);
 const baseCfg = JSON.parse(readFileSync(join(root, 'harness/operator/operator.config.json'), 'utf8'));
 const out = process.argv[2];
 const count = Number(process.argv[3] ?? 3000);
@@ -45,7 +45,12 @@ function fixture() {
   for (const repo of ['o/r', 'owner/app']) on('gh', ['repo', 'view', repo, '--json', 'visibility', '-q', '.visibility'], answer(ran(pick(['PRIVATE\n', 'PUBLIC\n', 'INTERNAL', '']))));
   for (const f of ['harness-issue-pr.yml', 'harness-handoff-pr.yml', 'harness-train.yml']) on('gh', ['api', `repos/owner/app/contents/.github/workflows/${f}?ref=main`, '--jq', '.path'], chance(3) ? failure() : ran('.github/workflows/x\n'));
   on('gh', ['api', 'repos/owner/app/actions/permissions/workflow'], answer(ran(pick(['{"can_approve_pull_request_reviews":true,"default_workflow_permissions":"read"}', '{"can_approve_pull_request_reviews":false}', '{}', 'null', '0', 'x', '[1]', '{"can_approve_pull_request_reviews":"true","default_workflow_permissions":null}']))));
-  for (const id of ['m1', 'm2', ...Object.values(baseCfg.runners).flatMap((r) => [r.modelId, ...Object.values(r.tiers ?? {})]).filter(Boolean)]) on('pi', ['auth', 'check', '--model', id], answer(ran('ok')));
+  for (const id of ['m1', 'm2', ...Object.values(baseCfg.runners).flatMap((r) => [r.modelId, ...Object.values(r.tiers ?? {})]).filter(Boolean)]) {
+    on('pi', ['auth', 'check', '--model', id], answer(ran('ok')));
+    on('pi', ['-p', '--model', id, '--no-session', '--no-tools', '--no-extensions', '--no-skills', '--no-mcp', '--no-context-files', '--no-prompt-templates', '--no-themes', '--no-approve', 'Reply with OK.'], chance(2) ? ran('OK\n') : pick([
+      ran('', 1, 'meta API error (404): {"code":"model_not_found"}'), ran('', 1, 'API error (403)'), ran('error (401)\n', 1), ran('', 1, '{"error":{"code": 404,"status":"NOT_FOUND"}}'), ran('', 1, '"reason":"API_KEY_INVALID"'),
+      ran('', 1, 'API error (429)'), ran('', 1, 'API error (503): request 404123'), ran('', 1, 'code: 4040'), ran('', 1, '가code: 404'), ran('', 1, 'XNOT_FOUND'), ran('', 1, 'getaddrinfo ENOTFOUND'), failure()]));
+  }
   const env = {};
   if (chance(5)) env.HARNESS_CLAUDE_BIN = pick(['C:/x/claude.cmd', 'C:/x/claude.exe', 'C:/x/c.BAT', 'c.js', '']);
   return {

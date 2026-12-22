@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { encode } from './fn-encode.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [file, ...rest] = process.argv.slice(2);
@@ -31,7 +32,7 @@ if (cmd) {
 } else {
   outputs = [];
   for (const row of rows) {
-    const mod = await import(pathToFileURL(join(root, 'harness', row.module)).href);
+    const mod = await import(pathToFileURL(harnessModule(root, row.module)).href);
     if (row.fn.startsWith('const:')) { outputs.push({ result: encode(mod[row.fn.slice(6)]) }); continue; }
     try { outputs.push({ result: encode(mod[row.fn](...decode(row.args))) }); } catch (e) { outputs.push({ error: String(e?.message ?? e) }); }
   }

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { jobBinFromEnv, wrapWithJob } from '../supervisor.mjs';
-import { launchSession } from '../operator/launch.mjs';
+import { jobBinFromEnv, wrapWithJob } from '../../scripts/parity/oracle/supervisor.mjs';
+import { launchSession } from '../../scripts/parity/oracle/operator/launch.mjs';
 
 const made = [];
 after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });

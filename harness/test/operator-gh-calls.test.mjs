@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { makeGhDeps, defaultExec, main } from '../operator/run-operator.mjs';
+import { makeGhDeps, defaultExec, main } from '../../scripts/parity/oracle/operator/run-operator.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { STATES } from '../operator/report.mjs';
+import { STATES } from '../../scripts/parity/oracle/operator/report.mjs';
 
 const ALL_LABELS = [...STATES, '취소', '결정필요'];
 const REPORT = '## 결과 보고서';

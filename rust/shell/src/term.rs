@@ -29,6 +29,16 @@ pub fn is_uuid(v: &str) -> bool {
     v.len() == 36 && v.char_indices().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() })
 }
 
+/// 이어 열려던 대화가 없다고 하면 새 대화로 다시 띄운다. head는 터미널이 처음 낸 글.
+pub fn retry_fresh(resuming: bool, head: &str) -> bool {
+    resuming && head.to_lowercase().contains("no conversation found")
+}
+
+/// 화면이 보낸 크기가 말이 되는가.
+pub fn valid_size(cols: u64, rows: u64) -> bool {
+    (10..=500).contains(&cols) && (4..=300).contains(&rows)
+}
+
 pub fn coordinator_args(resume: Option<&str>, session_id: &str, settings_file: &str) -> Vec<String> {
     let mut args: Vec<String> = ["--setting-sources", "project,local", "--allowedTools", TOOLS, "--settings", settings_file].iter().map(|a| a.to_string()).collect();
     match resume {
@@ -210,6 +220,49 @@ impl Spawned {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // app/test/lib.test.mjs의 터미널 시험
+    const ID: &str = "fbd9aa0e-63c2-4f0a-81ab-99620753943e";
+
+    /// Rust 판은 statusline 설정 파일을 늘 넘긴다(원본은 없으면 뺐다).
+    #[test]
+    fn coordinator_args_match_the_readme_and_stay_interactive() {
+        let args = coordinator_args(None, ID, "C:/d/coordinator-settings.json");
+        assert_eq!(args, ["--setting-sources", "project,local", "--allowedTools", TOOLS, "--settings", "C:/d/coordinator-settings.json", "--session-id", ID]);
+        assert!(!args.iter().any(|a| a == "-p" || a == "--continue"));
+        let resumed = coordinator_args(Some(ID), ID, "s");
+        assert_eq!(resumed[resumed.len() - 2..], ["--resume", ID]);
+    }
+
+    #[test]
+    fn only_a_uuid_is_a_resumable_session() {
+        assert!(is_uuid(ID));
+        for bad in ["--dangerously", "abc", "not-a-uuid", ""] {
+            assert!(!is_uuid(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn starts_fresh_when_there_is_nothing_to_resume() {
+        assert!(retry_fresh(true, &format!("No conversation found with session ID: {ID}\r\n")));
+        assert!(!retry_fresh(false, "No conversation found"), "새로 연 대화는 다시 띄우지 않는다");
+        assert!(!retry_fresh(true, "Welcome"));
+    }
+
+    #[test]
+    fn nonsense_sizes_are_ignored() {
+        assert!(valid_size(120, 30));
+        assert!(!valid_size(3, 2));
+        assert!(!valid_size(501, 30) && !valid_size(120, 301));
+    }
+
+    #[test]
+    fn coordinator_env_drops_session_markers_and_keeps_user_settings() {
+        let env = [("CLAUDECODE", "1"), ("CLAUDE_CODE_CHILD_SESSION", "1"), ("claude_code_session_id", "x"), ("CLAUDE_CODE_GIT_BASH_PATH", "C:/git/bash.exe"), ("TYPESAFE_API_KEY", "k"), ("PATH", "p")];
+        let out = coordinator_env(env.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        let names: Vec<&str> = out.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(names, ["CLAUDE_CODE_GIT_BASH_PATH", "TYPESAFE_API_KEY", "PATH"]);
+    }
 
     /// 기대값은 app/node_modules/node-pty의 argsToCommandLine이 낸 것.
     #[test]

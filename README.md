@@ -61,22 +61,31 @@ You can open the same run folder from either one. To open a run folder made in t
 
 ```bash
 cd app
-npm install
-npm start            # run in development
-npm test             # app logic tests (no Electron)
-npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
-npm run dist         # Windows installer (Electron build): app/dist/Terrarium Setup <version>.exe
+npm install          # app dependencies (the screens use them; electron-builder makes the installer)
+npm test             # app logic tests
 cd ..
-node scripts/build-release.mjs   # Windows installer (Rust build, needs cargo): rust/shell/dist/release
+node scripts/build-shell.mjs        # build the app into rust/shell/dist/Terrarium (needs cargo)
+./rust/shell/dist/Terrarium/Terrarium.exe   # run it
+node rust/shell/test/run.mjs        # app tests with real windows
+node scripts/build-release.mjs      # Windows installer: rust/shell/dist/release
+```
+
+The old Electron build stays in the repository for now (the released 0.3.15 is Electron):
+
+```bash
+cd app
+npm start            # run in development
+npm run smoke        # smoke test: the real app window + a fake coordinator (no models or network); screenshots in app/out/smoke/
+npm run dist         # Windows installer (Electron): app/dist/Terrarium Setup <version>.exe
 ```
 
 **Screen preview `/tpreview`:** see what the screen looks like while work is running, before running anything. Type `/tpreview` in the coordinator terminal and press Enter: for 1 minute the app shows made-up sessions, with a short explanation (in Korean) at the top. No real work is done. Three advisors and operators for all five teams appear, workers are added one every 0.8 seconds (n workers under the n-th team, 15 in all, all up within about 15 seconds), and the JEV marks light up every 6 seconds, alternating between the advisor and operator sides. After 1 minute they all disappear and the screen returns to what it showed before. The line is not sent to the coordinator, no model or GitHub call is made, and nothing is written to the run folder. It also works while the coordinator is not running. See "화면 미리보기 `/tpreview`" in [docs/app-screen.md](docs/app-screen.md).
 
-Press the gear at the tower's top right, then **[설정 열기]** (Open settings), to switch the main window to the settings screen. The run folder choice, API keys, and designated repository take effect only after **[저장]** (Save) → **저장하기** (Save), which also returns you to the tower. **[돌아가기]** (Back) or Esc returns without saving.
+Press the gear at the tower's top right, then **[설정 열기]** (Open settings), to switch the main window to the settings screen. The run folder choice, API keys, and designated repository take effect only after **[저장]** (Save) → **저장하기** (Save), which also returns you to the tower. **[앱으로 돌아가기]** (Back to app), ✕, or Esc returns without saving.
 
 First use:
 
-1. **[설정] → 계정** (Accounts tab): log in to Claude Code, GitHub, and Pi with the login buttons. Enter API keys, type the designated repository (`<owner>/<name>`), and press **사전 점검** (preflight check). The coordinator terminal opens only after this check passes. After updating the app, the check runs again by itself the first time the coordinator starts, and lists what failed if it does not pass. To use your Gemini subscription limits, see [section 3](#3-optional-run-the-gemini-worker-on-your-subscription-agy). **Concurrent workers:** the same tab has a **동시 워커 수** (concurrent workers) box. The default is **자동** (automatic): the app starts conservatively (at most 2 at once) and, as you develop with it, measures how much memory and CPU each worker uses on this computer and adjusts the limit (up to 6). You can instead pick a fixed 1 to 6; it applies immediately. When the limit is reached, a new worker does not fail: it waits until a slot is free. The measurements are estimates from whole-computer changes (your other programs are included), so a fixed value is the way to override them.
+1. **[설정] → 계정** (Accounts tab): log in to Claude Code, GitHub, and Pi with the login buttons. Enter API keys, type the designated repository (`<owner>/<name>`), and press **사전 점검** (preflight check). The coordinator terminal opens only after this check passes. After updating the app, the check runs again by itself the first time the coordinator starts, and lists what failed if it does not pass. To use your Gemini subscription limits, see [section 3](#3-optional-run-the-gemini-worker-on-your-subscription-agy). **Concurrent workers:** the **에이전트** (Agents) tab has a **동시 워커 수** (concurrent workers) box. The default is **자동** (automatic): the app starts conservatively (at most 2 at once) and, as you develop with it, measures how much memory and CPU each worker uses on this computer and adjusts the limit (up to 6). You can instead pick a fixed 1 to 6; it applies immediately. When the limit is reached, a new worker does not fail: it waits until a slot is free. The measurements are estimates from whole-computer changes (your other programs are included), so a fixed value is the way to override them.
 2. **[설정] → 설치** (Run folder setup tab): enter the designated repository, a run folder name, and the target project (a git folder with a `main` branch; leave empty for the sample memo program), then press **설치** (Install). If the designated repository does not exist, the app asks whether to create it as private (if the step 1 check failed because the repository was missing, press the preflight check again after it is created).
 3. **Coordinator window** in the middle of the main window: when the terminal appears, talk to the coordinator. The first time, Claude Code asks whether you trust the folder. **The default selection is "No", so pressing Enter alone chooses No. Move down to "Yes, I trust this folder" and press Enter.** With No, the allow list does not apply and the harness hooks may not run.
    - Esc interrupts a turn, and Claude Code commands such as `/compact` work as usual. Pressing Esc while a handoff is running does not stop the handoff; on the next turn the coordinator picks it up again. To stop a handoff, ask the coordinator to stop it (`stop-operator`), not Esc.
@@ -97,6 +106,9 @@ Run the scripts in a terminal yourself, then start `claude` in the run folder an
 #    GEMINI_API_KEY=...        (when using the gemini worker)
 
 # 2. Preflight check (the designated repository is created in step 3)
+#    The harness commands run on the Rust executable. In a fresh checkout build it first (needs cargo):
+#      node scripts/build-native.mjs
+#    Without harness/bin/terrarium-harness.exe the commands exit with code 127 and the safety hook denies every tool call.
 node harness/preflight.mjs
 
 # 3. Set up a run folder (without a target project, the sample memo program is used)
@@ -119,7 +131,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <start time ISO>
 The default is Pi with `GEMINI_API_KEY`. If you want, each run folder can switch to [Antigravity CLI](https://antigravity.google/docs/cli/reference/) (`agy`) and use your Antigravity subscription limits (ADR 0014).
 
 1. **Install and log in:** install `agy` and run it once in a terminal to log in. `agy` has no separate login command.
-2. **Turn on and verify (app):** in Settings → 계정 (Accounts), under `Antigravity 워커` (Antigravity worker), choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` once (uses your subscription limits).
+2. **Turn on and verify (app):** in Settings → 에이전트 (Agents), open `Antigravity CLI`, choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` once (uses your subscription limits).
 3. **Turn on and verify (CLI):** put `{"runners":{"gemini":{"cli":"agy"}}}` in the run folder's `operator.local.json` (keep any existing values), run `node harness/agy-verify.mjs --run <run folder>`, then `node harness/preflight.mjs --run <run folder>`.
 
 When `agy` updates itself, or an app update changes what the check looks at, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
@@ -138,7 +150,8 @@ When `agy` updates itself, or an app update changes what the check looks at, ano
 | Path | Contents |
 |---|---|
 | `harness/` | Harness code and role documents. Each role (coordinator, advisor, operator, worker, reviewer) has `harness/<role>/AGENT.md` and a design document `docs/<role>.md` (Korean). The coordinator document becomes the run folder's `CLAUDE.md` |
-| `app/` | Desktop app (Electron). The control-tower screen is `app/tower/`, the settings screen `app/renderer/` |
+| `app/` | Desktop app screens: the control tower is `app/tower/`, the settings screen `app/renderer/`. Also the old Electron shell (`main.js`, `lib/`) |
+| `rust/` | The app shell (`rust/shell/`) and the harness executable, in Rust |
 | `docs/` | Definition, designs, ADRs, checks and run records (`docs/checks/`) |
 | `scripts/` | Test runner (`test.mjs`) and CI checks (`check.js`) |
 
@@ -156,6 +169,10 @@ node scripts/check.js          # CI checks
 - Report security problems privately, not in public issues: [SECURITY.md](SECURITY.md)
 - Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md) (Korean)
+
+## Code signing policy
+
+Releases are not signed yet. How they will be signed, who approves them, and the privacy policy are in the [code signing policy](docs/code-signing-policy.md).
 
 ## License
 

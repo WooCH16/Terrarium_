@@ -8,7 +8,9 @@ import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pty from 'node-pty';
-import { CoordinatorTerminal, coordinatorEnv } from './lib/terminal.mjs';
+import { CoordinatorTerminal, coordinatorEnv, TOOLS } from './lib/terminal.mjs';
+import { agentList } from './lib/agents.mjs';
+import { checkComputers } from './lib/computers.mjs';
 import { KeyStore, KEY_NAMES, KEY_LABELS } from './lib/keys.mjs';
 import { readStatus } from './lib/status.mjs';
 import { FlowTracker, readFlowSnapshot } from './lib/flow.mjs';
@@ -560,7 +562,14 @@ ipcMain.on('term:input', (_e, data) => {
   if (r.fire) startTestgo();
 });
 ipcMain.on('term:resize', (_e, { cols, rows } = {}) => term?.resize(cols, rows));
-ipcMain.handle('settings:open', (_e, { tab } = {}) => { openSettings(['accounts', 'install', 'progress'].includes(tab) ? tab : 'accounts'); return { ok: true }; });
+ipcMain.handle('settings:open', (_e, { tab } = {}) => { openSettings(['agents', 'accounts', 'computers', 'install', 'progress'].includes(tab) ? tab : 'accounts'); return { ok: true }; });
+// 설정 화면의 에이전트 목록: 설치 여부·경로·모델, 그리고 코디네이터에게 허용한 도구.
+ipcMain.handle('agents:list', async () => {
+  const { launcher } = await import(pathToFileURL(`${harnessDir}/operator/model-exec.mjs`).href);
+  let config = null;
+  try { config = JSON.parse(readFileSync(`${harnessDir}/operator/operator.config.json`, 'utf8')); } catch { /* 모델 칸만 비운다 */ }
+  return { agents: agentList({ launcher: (name) => launcher(name, process.env), config }), tools: TOOLS.split(' ') };
+});
 ipcMain.handle('settings:close', () => { closeSettings(); return { ok: true }; });
 // 설정 화면이 기억하는 값: 지정 저장소 이름(사전 점검·설치 칸을 미리 채운다). 저장은 [저장]을 눌렀을 때만.
 const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -569,6 +578,18 @@ ipcMain.handle('settings:save', (_e, { designatedRepo } = {}) => {
   const v = String(designatedRepo ?? '').trim();
   if (v !== '' && !REPO_RE.test(v)) return { ok: false, error: '지정 저장소는 <소유자>/<이름> 모양이어야 합니다.' };
   writePrefs({ designatedRepo: v });
+  return { ok: true };
+});
+
+// 오퍼레이터 컴퓨터 목록. 지정 저장소 저장(settings:save)과 따로다.
+ipcMain.handle('computers:get', () => ({ computers: readPrefs().computers ?? [] }));
+// 원격 오퍼레이터는 Rust 판에만 있다: 화면이 칸을 숨기게 답한다.
+ipcMain.handle('remote:get', () => ({ supported: false, name: '', hasToken: false }));
+for (const c of ['set', 'token', 'check', 'clean']) ipcMain.handle(`remote:${c}`, () => ({ ok: false, error: '이 판에서는 쓸 수 없습니다.' }));
+ipcMain.handle('computers:set', (_e, { computers } = {}) => {
+  const checked = checkComputers(computers);
+  if (!checked.ok) return checked;
+  writePrefs({ computers: checked.computers });
   return { ok: true };
 });
 
@@ -891,13 +912,60 @@ async function smoke(dir) {
     await wait(900);
     const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
     check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
-    await sjs("document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
+    // ---- 설정 화면: 에이전트 목록 ----
+    await sjs("document.querySelector('[data-tab=agents]').click()");
+    const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('.agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, crumb: document.getElementById('crumb').textContent, icons: document.images.length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
+    check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.crumb === '에이전트' && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
+    await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
+    writeFileSync(`${dir}/10-settings-agents.png`, (await v.webContents.capturePage()).toPNG());
+    // 설정 검색: 그 글이 있는 화면만 메뉴에 남고 Enter로 연다.
+    const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
+    check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 5, found);
+    await wait(300);
+    writeFileSync(`${dir}/11-settings-accounts.png`, (await v.webContents.capturePage()).toPNG());
+    await sjs("document.querySelector('[data-tab=agents]').click()");
+    await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
     await wait(300);
     writeFileSync(`${dir}/08-gemini-settings.png`, (await v.webContents.capturePage()).toPNG());
     // [agy 확인하기]: 가짜 agy는 실행에 실패하므로 확인 명령의 실패 사유가 화면에 보여야 한다(모델 호출 없음).
     await sjs("document.getElementById('gm-verify').click()");
     const verified = await until(async () => { const x = await sjs("({ text: document.getElementById('gm-result').textContent, verify: document.getElementById('gm-verify').disabled })"); return /실패: agy를 쓰지 않습니다/.test(x.text) && !x.verify ? x : null; }, 60000);
     check('[agy 확인하기]는 확인 명령을 돌려 결과를 화면에 보이고 단추를 다시 켠다', Boolean(verified), verified ?? await sjs("document.getElementById('gm-result').textContent"));
+    // ---- 설정 화면: 오퍼레이터 컴퓨터 ----
+    await sjs("document.querySelector('[data-tab=computers]').click(); document.getElementById('pc-add').click(); document.getElementById('pc-add').click()");
+    const pcFill = (rows) => sjs(`(() => { const rows = ${JSON.stringify(rows)}; [...document.querySelectorAll('.computer')].forEach((row, i) => [...row.querySelectorAll('input')].forEach((input, j) => { if (rows[i]) { input.value = rows[i][j]; input.dispatchEvent(new Event('input')); } })); })()`);
+    const pcSave = async () => { await sjs("document.getElementById('save').click()"); await wait(300); await sjs("document.getElementById('confirm-yes').click()"); await wait(800); };
+    const pcRows = () => sjs("[...document.querySelectorAll('.computer')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join('|'))");
+    await pcFill([['작업실 PC', '192.168.0.10', 'dev', '22'], ['서버', 'build.local', '', '']]);
+    await pcSave();
+    const pcStored = readPrefs().computers;
+    check('설정의 컴퓨터: +로 두 줄을 더해 [저장]하면 적히고 관제탑으로 돌아온다', !(attached()) && JSON.stringify(pcStored) === JSON.stringify([{ name: '작업실 PC', host: '192.168.0.10', user: 'dev', port: 22 }, { name: '서버', host: 'build.local', user: '', port: null }]), pcStored);
+    openSettings('accounts');
+    await wait(900);
+    const pcAgain = await until(async () => { const x = await pcRows(); return x.length === 2 ? x : null; }, 15000);
+    check('다시 열면 등록한 컴퓨터가 보인다', JSON.stringify(pcAgain) === JSON.stringify(['작업실 PC|192.168.0.10|dev|22', '서버|build.local||']), pcAgain ?? await pcRows());
+    await sjs("document.querySelector('[data-tab=computers]').click()");
+    await wait(400);
+    writeFileSync(`${dir}/12-settings-computers.png`, (await v.webContents.capturePage()).toPNG());
+    const [fullW, fullH] = win.getContentSize();
+    win.setContentSize(720, 520);
+    fitSettings();
+    await wait(700);
+    const narrow = await sjs("(() => { const m = document.querySelector('main'); const right = Math.max(...[...document.querySelectorAll('.computer > *')].map((e) => e.getBoundingClientRect().right)); return { width: innerWidth, right: Math.round(right), overflow: m.scrollWidth - m.clientWidth }; })()");
+    check('좁은 창(720)에서도 컴퓨터 줄이 화면 밖으로 넘치지 않는다', narrow.width < 800 && narrow.right <= narrow.width && narrow.overflow <= 0, narrow);
+    writeFileSync(`${dir}/13-settings-narrow.png`, (await v.webContents.capturePage()).toPNG());
+    win.setContentSize(fullW, fullH);
+    fitSettings();
+    await wait(500);
+    await sjs("window.alert = (m) => { window.__alert = m; }; document.querySelectorAll('.computer button')[1].click(); document.getElementById('pc-add').click()");
+    await pcFill([['작업실 PC', '192.168.0.10', 'dev', '22'], ['나쁜 주소', '-oProxyCommand=x', '', '']]);
+    await pcSave();
+    const pcRefused = await sjs('window.__alert ?? ""');
+    check('틀린 주소는 저장하지 않고 이유를 알린다', /주소/.test(pcRefused) && readPrefs().computers.length === 2 && attached(), pcRefused);
+    await pcFill([['작업실 PC', '192.168.0.10', 'dev', '22'], ['', '', '', '']]);
+    await pcSave();
+    const pcLeft = readPrefs().computers;
+    check('뺀 컴퓨터와 빈 줄은 저장되지 않는다', pcLeft.length === 1 && pcLeft[0].name === '작업실 PC', pcLeft);
     closeSettings();
     const limits = await js('window.terrarium.usage.limits()');
     const g = limits.find((r) => r.name === 'Antigravity');

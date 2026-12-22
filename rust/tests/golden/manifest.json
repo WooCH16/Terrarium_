@@ -1,0 +1,32 @@
+{
+  "policy-variants.jsonl": {
+    "kind": "policy",
+    "rows": 16565,
+    "sha256": "56233a344a786b868128919b1be86f5cc57b304c004a22ade6bbe7e6d1b44ff4"
+  },
+  "fn-leaf.jsonl": {
+    "kind": "fn",
+    "rows": 1802,
+    "sha256": "b41cf42b4a344fb324eae79eee7a1cd2d2fc7dcc8f7922ee25902b76e743d63e"
+  },
+  "fn-ask.jsonl": {
+    "kind": "fn",
+    "rows": 368,
+    "sha256": "3fbc67992169ddb70381f4c8cce51546e4cfff4b9fe64b4b3fb06bef05d96b20"
+  },
+  "fn-merge.jsonl": {
+    "kind": "fn",
+    "rows": 600,
+    "sha256": "b018b2aa07903bab6c6146852cf09dde4c341f06163a19826ba99241223a524d"
+  },
+  "fn-run.jsonl": {
+    "kind": "fn",
+    "rows": 2550,
+    "sha256": "297b32f323a95eb6923b718dd258768eea2c48de7288d34d6eaab03e20c1b4ee"
+  },
+  "fn-app.jsonl": {
+    "kind": "fn",
+    "rows": 2400,
+    "sha256": "d30fb1483d50fecba25c23a8522fca38dced07e08108b48c8969726813105422"
+  }
+}

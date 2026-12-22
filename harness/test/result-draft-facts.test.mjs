@@ -4,8 +4,9 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { main as draftMain } from '../operator/result-draft.mjs';
-import { reportProblems, issueCriteria } from '../operator/jev-review.mjs';
+import { reportProblems, issueCriteria } from '../../scripts/parity/oracle/operator/jev-review.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const draftMain = rustMain('result-draft');
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -43,7 +44,7 @@ async function draft(run, issue = 9) {
 }
 const line = (text, head) => text.split('\n').find((l) => l.startsWith(`- ${head}`));
 
-test('8-42: 완료한 워커의 기록으로 모델·실제 워커 모델·시도 횟수·변경 파일·main 해시를 채운다', async () => {
+test('8-42: 완료한 워커의 기록으로 모델·실제 워커 모델·시도 횟수·변경 파일·main 해시를 채운다', { skip: skipNoRustCmd }, async () => {
   const run = setup([
     { event: 'start', issue: 9, requestedModel: 'claude', model: 'claude', base: 'main', baseCommit: BASE, mainBefore: MAIN },
     { event: 'end', issue: 9, attempts: 1, model: 'claude', status: '완료', actualModel: 'anthropic/x', mainAfter: MAIN },
@@ -59,7 +60,7 @@ test('8-42: 완료한 워커의 기록으로 모델·실제 워커 모델·시�
   assert.deepEqual(reportProblems({ report: filled, hash: TIP, criteria: issueCriteria(BODY), fileExists: () => true }), []);
 });
 
-test('8-42: 대체가 기록돼 있으면 사유를 쓰고, 질문으로 두 번 부른 워커는 시도를 더한다', async () => {
+test('8-42: 대체가 기록돼 있으면 사유를 쓰고, 질문으로 두 번 부른 워커는 시도를 더한다', { skip: skipNoRustCmd }, async () => {
   const run = setup([
     { event: 'start', issue: 9, requestedModel: 'gemini', model: 'claude', replacedFrom: 'gemini', replacedReason: 'gemini CLI 없음', base: 'main', baseCommit: BASE, mainBefore: MAIN },
     { event: 'end', issue: 9, attempts: 1, model: 'claude', status: '결정필요' },
@@ -71,7 +72,7 @@ test('8-42: 대체가 기록돼 있으면 사유를 쓰고, 질문으로 두 번
   assert.equal(line(t, '시도 횟수:'), '- 시도 횟수: 3, 막힘 사유: 없음');
 });
 
-test('8-42: 증명할 수 없는 칸은 빈칸으로 둔다(막힌 워커, 사유 없는 대체, 옛 기록)', async () => {
+test('8-42: 증명할 수 없는 칸은 빈칸으로 둔다(막힌 워커, 사유 없는 대체, 옛 기록)', { skip: skipNoRustCmd }, async () => {
   const blocked = await draft(setup([
     { event: 'start', issue: 9, requestedModel: 'gemini', model: 'claude', base: 'main', baseCommit: BASE },
     { event: 'end', issue: 9, attempts: 3, model: 'claude', status: '막힘' },

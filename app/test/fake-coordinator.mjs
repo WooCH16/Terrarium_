@@ -8,8 +8,8 @@ import { pathToFileURL } from 'node:url';
 
 const run = process.cwd().replace(/\\/g, '/');
 const harnessDir = JSON.parse(readFileSync(`${run}/harness.json`, 'utf8')).harnessDir;
-const { writeDispatch } = await import(pathToFileURL(`${harnessDir}/operator/run-operator.mjs`).href);
-const { logWorker } = await import(pathToFileURL(`${harnessDir}/operator/run-worker.mjs`).href);
+const { writeDispatch } = await import(pathToFileURL(`${harnessDir}/../scripts/parity/oracle/operator/run-operator.mjs`).href);
+const { logWorker } = await import(pathToFileURL(`${harnessDir}/../scripts/parity/oracle/operator/run-worker.mjs`).href);
 
 const out = (s) => process.stdout.write(s.replace(/\n/g, '\r\n'));
 const guard = (row) => appendFileSync(`${run}/guard.log`, `${JSON.stringify({ time: new Date().toISOString(), agent_type: null, allow: true, reason: '허용', summary: '', ...row })}\n`);

@@ -4,24 +4,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { parseAdvisorReply, main } from '../operator/ask-advisor.mjs';
-import { decide } from '../policy.mjs';
-import { sessionSettings } from '../operator/launch.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
+import { sessionSettings } from '../../scripts/parity/oracle/operator/launch.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const main = rustMain('ask-advisor');
 
 const HARNESS = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
-
-test('parseAdvisorReply: 답 / 답할 수 없음 / 모양이 틀리면 답할 수 없음', () => {
-  assert.deepEqual(parseAdvisorReply('답: 빈 문자열은 거부한다 / 근거: 완료 기준 2'), { kind: '답', text: '빈 문자열은 거부한다 / 근거: 완료 기준 2' });
-  assert.deepEqual(parseAdvisorReply('\n답: A 방식\n'), { kind: '답', text: 'A 방식' });
-  assert.deepEqual(parseAdvisorReply('답할 수 없음: 이슈 범위 밖이다'), { kind: '답할 수 없음', text: '이슈 범위 밖이다' });
-  for (const bad of ['', '   ', '그냥 A로 하세요', '답:', '답:   ', '답할 수 없음:']) {
-    assert.equal(parseAdvisorReply(bad).kind, '답할 수 없음', JSON.stringify(bad));
-  }
-  // 앞에 군더더기가 있어도 첫 번째 `답:` 줄을 쓰지 않는다: 맨 앞 줄이 아니면 모양이 틀린 것이다.
-  assert.equal(parseAdvisorReply('생각해 보니\n답: A').kind, '답할 수 없음');
-  // 답과 답할 수 없음이 같이 있으면 믿지 않는다.
-  assert.equal(parseAdvisorReply('답: A\n답할 수 없음: B').kind, '답할 수 없음');
-});
 
 function makeRun({ kind = '질문', question = 'A와 B 중 무엇인가' } = {}) {
   const run = mkdtempSync(`${tmpdir().replace(/\\/g, '/')}/ask-advisor-`);
@@ -43,7 +31,7 @@ function deps(reply, calls = []) {
   };
 }
 
-test('main: 답이 오면 한 줄로 돌려주고 종료 코드 0, 기록을 남긴다', async () => {
+test('main: 답이 오면 한 줄로 돌려주고 종료 코드 0, 기록을 남긴다', { skip: skipNoRustCmd }, async () => {
   const run = makeRun();
   try {
     const d = deps('답: A로 한다 / 근거: 완료 기준 1');
@@ -61,7 +49,7 @@ test('main: 답이 오면 한 줄로 돌려주고 종료 코드 0, 기록을 남
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test('main: 답할 수 없음이면 이유를 돌려주고 종료 코드 1', async () => {
+test('main: 답할 수 없음이면 이유를 돌려주고 종료 코드 1', { skip: skipNoRustCmd }, async () => {
   const run = makeRun();
   try {
     const d = deps('답할 수 없음: 이슈 범위 밖이다');
@@ -70,7 +58,7 @@ test('main: 답할 수 없음이면 이유를 돌려주고 종료 코드 1', asy
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test('main: 세션 실패·시간 초과·이상한 출력은 답할 수 없음(실패를 답으로 보지 않는다)', async () => {
+test('main: 세션 실패·시간 초과·이상한 출력은 답할 수 없음(실패를 답으로 보지 않는다)', { skip: skipNoRustCmd }, async () => {
   for (const reply of [{ code: 1, timedOut: false, stdout: '답: A' }, { code: 0, timedOut: true, stdout: '답: A' },
     { code: -1, timedOut: false, spawnError: 'ENOENT', stdout: '' }, { code: 0, timedOut: false, stdout: '글쎄요' }]) {
     const run = makeRun();
@@ -82,7 +70,7 @@ test('main: 세션 실패·시간 초과·이상한 출력은 답할 수 없음(
   }
 });
 
-test('main: 허용 여부 질문은 어드바이저를 부르지 않는다', async () => {
+test('main: 허용 여부 질문은 어드바이저를 부르지 않는다', { skip: skipNoRustCmd }, async () => {
   const run = makeRun({ kind: '허용 여부' });
   try {
     const d = deps('답: 허용');
@@ -92,7 +80,7 @@ test('main: 허용 여부 질문은 어드바이저를 부르지 않는다', asy
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test('main: 같은 질문에 두 번째 호출은 어드바이저를 다시 부르지 않는다', async () => {
+test('main: 같은 질문에 두 번째 호출은 어드바이저를 다시 부르지 않는다', { skip: skipNoRustCmd }, async () => {
   const run = makeRun();
   try {
     const d = deps('답: A');
@@ -104,7 +92,7 @@ test('main: 같은 질문에 두 번째 호출은 어드바이저를 다시 부�
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test('main: 질문 파일이 없거나 모양이 틀리면 부르지 않고 답할 수 없음', async () => {
+test('main: 질문 파일이 없거나 모양이 틀리면 부르지 않고 답할 수 없음', { skip: skipNoRustCmd }, async () => {
   const run = makeRun();
   try {
     rmSync(`${run}/worktrees/h1/issue-7/.harness/asking.md`);
@@ -115,7 +103,7 @@ test('main: 질문 파일이 없거나 모양이 틀리면 부르지 않고 답�
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test('main: 인자 오류는 종료 코드 2', async () => {
+test('main: 인자 오류는 종료 코드 2', { skip: skipNoRustCmd }, async () => {
   const run = makeRun();
   try {
     for (const argv of [[], ['--handoff', 'h1'], ['--handoff', 'x', '--issue', '7'], ['--handoff', 'h1', '--issue', '0'],

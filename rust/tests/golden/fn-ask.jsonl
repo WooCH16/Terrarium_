@@ -1,0 +1,368 @@
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo echo\r--save-dev \"a b\"'x' --target latest & A=b B=\"c d\" npm.ps1 add -D & CI=1 python"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"name\"\n:\r\n{\"4294967295\" : \"\",\t\"b\":\"\",\t\"한글\":\t1e400},\t\"peerDependencies\"\r\n: {\r\n\"a\":\n\"\",\n\"2\"\t:1,\n\"constructor\"\n: \"x\" },\t\"devDependencies\": {\r\n\"2\": 0.5 },\t\"optionalDependencies\"\t:{\"constructor\"\n:\t\"\",\r\n\"1\":0.5 }}","{\"scripts\":{\n},\n\"__proto__\" :{ \"4294967295\":null},\n\"__proto__\" : { \"__proto__\":true,\"한글\":1e400}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo pip"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\"Dependencies\" :{\t},\"dependencies\"\n:{\t\"2\":1E+2 },\"name\":\n{}}","{\"scripts\":{\t\"\\u0061\"\t:1E+2,\"한글\":\"x\"}, \"peerDependencies\":{\"01\"\n: 0.5 }}"],"result":["01"]}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{}","{ \"__proto__\":{\t}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["npm\\ | CI=1 \"npm\"﻿req.txt\ttesting/a req.txt isntall | & ./yarn require\tſpecs/a"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json",null,"{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& py\rrm test req.txt || conda᠎lodash\f'x' || C:npm\u000bspec -m 'x'"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\r\n\"dependencies\"\t:\"x\", \"depend\\u0065ncies\"\n:{}}","\"abc\""],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo pip3install\fA.SPEC.TS"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo pip3\r-m\rrm b c　a.test.mjs"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{}","{\t\"__proto__\":{\"01\": -0,\n\"4294967295\":true,\n\"b\" :0.5\t}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo uv\u000bb c  -D contest.js\rx.ｔest.js\ftesting/a ; ; sudo gem req.txt\f-D᠎test\ftests/a.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"peerDependencies\"\r\n:\n{\"0\":1},\t\"dependencies\":{\t\"b\"﻿:\"x\",\"lodash\"\r\n:1E+2\t},\t\"name\": {\n},\t\"devDependencies\"\n:\n{\t\"10\" :\r\ntrue\t}\t}","{\"__proto__\" :1E+2,\"depend\\u0065ncies\" :\t{\r\n\"2\"\n:\r\nnull}}"],"result":["2"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo go　.\ttest_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\"depend\\u0065ncies\"\r\n:\n{}}","{\"Dependencies\"\n:\t{\n\"10\":\n1\r\n},\n\"Dependencies\": {\r\n}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& rmdir VAR=1 ſpecs/a"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\t\"name\" :\n{\t\r\n},\"devDependencies\":\t{\"01\":﻿null,\r\n\"1\":null,\r\n\"4294967295\"\t: 1E+2\r\n},\"name\":\t{\n\r\n},\"Dependencies\" :\t{\"lodash\":\r\n\"\",\r\n\"-1\" :\"x\",\r\n\"__proto__\"\n:\r\nnull, } }","{\"__proto__\"\n:{\n},\t\"__proto__\":[]}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["unlink && sudo npm && sudo npm᠎-m -t"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\r\n\"depend\\u0065ncies\":\n[1,2], \"name\"\r\n:{\"a\":\"\",\"a\":\r\ntrue,\"__proto__\" :\n1\r\n}, \"name\":\r\n{\"1\":\t\"x\",\"01\" :0.5\n}\t}","{\t\"dependencies\"\r\n:{\"2\":\n0.5,\"4294967295\":\n\"x\",\"a\": 1E+2},\r\n\"dependencies\"\r\n:\n{\r\n\"a\" :true,\"constructor\" :\tnull,\"constructor\"\t:1E+2 },\r\n\"Dependencies\": {\t },\r\n\"__proto__\":{\r\n\"한글\":1E+2,\"lodash\":\r\ntrue,\"한글\"\r\n:\r\n\"x\"}\t}"],"result":["a","constructor"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo python  latest\f- | & npm.ps1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\n}","{\"scripts\":{ \"4294967295\"\r\n:1},\"dependencies\"\n:{ },\"scripts\"\t:\n{ \"01\":-0,\"한글\":\t\"\",\"4294967295\" :0.5\n},\"optionalDependencies\":\r\n{\"01\":\r\n1e400\t}\n}"],"result":["01"]}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","","{\"dependencies\":\n{\"10\" :true,\r\n\"1\"\r\n:\"x\",\t},\"depend\\u0065ncies\" :{\r\n\"2\"\t:1, \"한글\"\n:1},\"peerDependencies\":true,\"depend\\u0065ncies\"\t: {\"한글\":null,\"a\":\r\nnull,\"__proto__\" :\n\"\"\r\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 NPM.cmd\r- TEST_X.PY᠎req.txt test tests/a.js; & Pip.exe -e᠎build"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json",null,"{\"name\":01,\"devDependencies\"\t:{\"2\": -0 },\"dependencies\":\r\n+1\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" C:npm ."],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\"devDependencies\": {},\"Dependencies\" :{\n\"lodash\"\n:\r\n1E+2}\t}","{\t\"optionalDependencies\"\t:{\n\"0\" : 1E+2 } }"],"result":["0"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["dotnet x.ｔest.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo cargo req.txt test​a.test.mjs | pip3-mget\t-m  contest.js | CI=1 npm\\ package\rVAR=1x.ｔest.js  --save-dev TEST_X.PY"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\t\"peerDependencies\"\r\n:{\"a\"\t:1,\"lodash\":\"\",\"constructor\"\n: \"x\",},\n\"Dependencies\"\n:\t1,\n\"__proto__\":\n{\"constructor\"\n:true,\"0\":-0\r\n},\n\"name\" :\n{\t\"2\"\t:true,\"lodash\":1E+2}}","{ \"peerDependencies\" : {\"1\" :0.5\t},\"__proto__\":{\"2\"\r\n:0.5, \"lodash\":\n1, \"__proto__\"\r\n:\r\n1e400 },\"name\"\t:\n{\r\n\"a\":1E+2,\n\"-1\":1E+2,\n\"1\":\n1\r\n}\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 cargo A.SPEC.TS﻿run​-e\tVAR=1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{}","{\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 ri contest.jsVAR=1spec​--save-dev require&&sudo sudo composerlatest\ra\r test"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\n}","{\n\"optionalDependencies\":\n{ \"4294967295\"\r\n:null},\"devDependencies\"\r\n:{ } }"],"result":["4294967295"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" ./yarn ſpecs/a build​--save-dev"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n\"__proto__\"\t: {\"10\" :1\r\n},\t\"name\"\r\n:\r\nundefined\n}","{\"devDependencies\":{ \"lodash\":-0,\"1\":1E+2,\"2\":\tnull},\"scripts\": {\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["poetry"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"peerDependencies\" : {\"10\" : \"x\",\"0\" :-0\n},\"devDependencies\"\n:{\r\n},\"Dependencies\":{\"__proto__\":\"\",\"한글\":1E+2 }}","{\"scripts\"\t:1.,\t\"scripts\":\n1e400,\t\"depend\\u0065ncies\" : {\"constructor\":\"\"}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["NPM.cmdcontest.js᠎.  install\t__TESTS__-e\r\nsudo ls\f__TESTS__\r\n& npm\\　pip᠎rm᠎test\rpackage"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n\"peerDependencies\" :\t{\n\"한글\" :\"\"},\n\"Dependencies\" :{\n\"10\"\r\n:\ntrue,\t\"-1\":\"x\"},\n\"Dependencies\":\r\n{\"-1\":\r\n-0 }}","{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{}","{\t\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["echo᠎lodash build  pip test﻿test_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\"peerDependencies\"﻿:\t{\"lodash\":\n0.5, \"a\" :\"x\", \"2\":\r\n1E+2 }}","{\"dependencies\": 'x',\"depend\\u0065ncies\":{\"10\":\t\"x\"}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& uv\t-m a.test.mjs​ſpecs/a\nsudo cargo"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"optionalDependencies\" :{\n}, \"devDependencies\"\t:{\r\n\"-1\"\t:\n\"\",\"4294967295\"\r\n:\t1E+2}, \"optionalDependencies\"\r\n:1E+2, \"name\":\r\n[1,2]}","{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"dependencies\":{\"deep\":\"1\"}}"],"result":["deep"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["Remove-Itemcontest.js __TESTS__ 'x'; & C:npm -m\ttest_x.py​ſpecs/a﻿testing/arm"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{\n\"optionalDependencies\":{\"a\":-0}, \"Dependencies\":{\"\\u0061\"\t:\r\nnull,\t\"한글\"\t:\r\n-0\n}, \"scripts\": {\"lodash\":\r\nnull,\t\"01\"\n:\"x\"\r\n}\r\n}","{\"name\"\r\n:{\"\\u0061\"\n:\n\"\",\"__proto__\":\"x\",\"한글\" :\t0.5\n},\r\n\"__proto__\":﻿{\"b\"\t:\t\"x\",\r\n\"b\":true},\r\n\"depend\\u0065ncies\":.5,\r\n\"__proto__\":{\"10\":\ntrue}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo yarn​--target\u000b--target"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 C:\\tools\\npm.cmd​b c  package __TESTS__\u000b__TESTS__\r\n1X=2 erase\tpip﻿-e  -"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\n\"devDependencies\"\n:{ \"__proto__\"\t: 0.5\t},\"Dependencies\"\n:{ },\"depend\\u0065ncies\"\n:{ \"constructor\":\t1\n}\t}","{\"depend\\u0065ncies\":{\r\n\"__proto__\":\tnull},\"Dependencies\"\r\n: NaN,\"optionalDependencies\"\n:null,\"__proto__\"\n:\r\n{\"\\u0061\"\r\n:﻿1,\"01\" :\r\n-0}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 conda -t  -m & sudo yarn \"\"﻿test​tests/a.js​add & npm﻿x.ｔest.js​test"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","[]","{\"depend\\u0065ncies\"\t:{}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo unlink​test req.txt\r\"a b\" | 1X=2 Remove-Item\fbuild pip​\\ ."],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\r\n\"__proto__\":{\"2\"\r\n:1e400,\r\n\"a\":\n1E+2 },\n\"dependencies\":'x',\n\"Dependencies\":\n{\r\n\r\n}\r\n}","/*c*/{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo erase contest.js add req.txt && 1X=2 ./yarn\tTEST_X.PY  -r  x_test.go . && sudo sudo del"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{","{\r\n\"scripts\"\n:{\"01\"\n:0.5,\t\"0\":\tnull\n}, \"peerDependencies\":{ \"-1\"\t: -0,\r\n\"__proto__\" :\"x\"\t}, \"__proto__\":\n{\"b\":\n1E+2}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 ls\fget﻿--target 'x'﻿--save-dev latest"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\",null,"{\n\"depend\\u0065ncies\": {\"4294967295\":\t\"x\",\r\n\"constructor\"\r\n:\t1 }}"],"result":["4294967295","constructor"]}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA",null,"{\"__proto__\" : {\"__proto__\":\r\nnull,\"10\"﻿:\ttrue,\"__proto__\":0.5\r\n},\"Dependencies\"\t:{\"__proto__\"\r\n:\"x\",},\"name\": {\"한글\" :1E+2,\"__proto__\" :true,\"lodash\":0.5﻿} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 bun\faddadd\trm; CI=1 \"C:\\Program Files\\nodejs\\npm.cmd\" --save-dev -D\f'x'\rtests/a.js -r"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\"Dependencies\":{\"a\"\t:\t1},\"dependencies\":{\n },\"name\"\n:\n{},\"name\"\n:{\"2\"\r\n:\r\n1e400,\n\"\\u0061\" :\"\"}}","{\n\"depend\\u0065ncies\":1e400,﻿\"__proto__\":\t{\"10\" :\"\" },﻿\"__proto__\":{\t\"10\"\t: 1E+2}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" npm.sh  get\u000blatest & 1X=2 cargo﻿\"a b\"​'x'"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json",null,"{\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["composersrc\\__tests__\\x.ts"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON",null,"{\n\"scripts\":{ \"__proto__\"\r\n:1E+2 }, \"__proto__\":\n{ \"lodash\":\"\",\"a\" : 1E+2,\"constructor\":\r\n1}, \"peerDependencies\"\n:\t{ \"\\u0061\"\r\n:\t0.5,\t\"0\"\r\n:\r\nnull}\t}"],"result":["0","a"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 del﻿\"\"  spec᠎x.ｔest.js　test | CI=1 unlink  -r 'x' | sudo Pip.exe - lodash add"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 py i﻿get require\necho\fa.test.mjs　rm\u000bbuild᠎-r\ttests/a.js\nsudo sudo go"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"name\" :{\t }}","{\n\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& npm\\ || A=b B=\"c d\" del tests/a.js\fa.test.mjs​a.test.mjs\t- || sudo go-D​rm"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON",null,"{ \"__proto__\"\t:null\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 py\rrequire \"\"\rtests/a.js\t\\　req.txt && sudo sudo rma\r\tx_test.go src\\__tests__\\x.ts\u000b--save-dev && CI=1 npm\\"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"dependencies\":\n{ \"constructor\"\t:﻿\"\",\"__proto__\":-0,\"a\":1E+2\r\n},\"scripts\" :{\t\"1\":\r\ntrue,\"constructor\":\"\"\n}}","{\r\n\"scripts\"\t:\t{\n\"a\":1e400,\"01\":\n0.5}, \"name\"\n:{\"한글\":1E+2,\"한글\":1\n}, \"devDependencies\"\r\n: {\r\n\"-1\"\n:\n1, }}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 npm/"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{}","{\"peerDependencies\"\r\n: \"\\\"q\",\"__proto__\"\r\n:{\t\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["ls \"a b\"  \"\"&&& ri\tadd&&CI=1 C:\\tools\\npm.cmd test_x.py b c\treq.txt -"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\r\n\"__proto__\":\"\\\"q\",\"__proto__\" :[1,2],\"dependencies\"\n:\n{ \"0\"\n: 1E+2,\r\n\"\\u0061\"\t: \"x\",\r\n\"a\":0.5\n},\"depend\\u0065ncies\" :\t{\t\"__proto__\" :﻿1\n},}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.",null,"{\n }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& npm/ lodash\u000btest_x.py﻿__TESTS__​require && Pip.exe package﻿x.ｔest.js A.SPEC.TS᠎test"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"name\"\n:\n{\r\n}}","{ \"scripts\":\t{\"10\"\n:1E+2,\"10\"\r\n:1E+2﻿},\"scripts\":\r\n{\"lodash\"\t:\r\n1E+2} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo npm.exe.exe"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{ }","{\n\"Dependencies\" : {},\"name\"\t:{\r\n},\"dependencies\":\t{ \"0\"\r\n:0.5,\"lodash\":\t\"x\" }}"],"result":["0","lodash"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["npm"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"Dependencies\"\n:undefined}","{\n\"Dependencies\":{ \"b\"\t: 1,\t\"10\" :1,\t\"0\"\r\n:\r\nnull}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 py\tget\u000bsrc\\__tests__\\x.ts​test 'x'"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["npm.sh x.ｔest.js\tb c\u000blatest; ./yarn A.SPEC.TS"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\t}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 npm\\​VAR=1​\"\"\r- | & toString--target​testrm"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json",null,"{\n\"depend\\u0065ncies\":{\"a\":1\r\n}}"],"result":["a"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo npm.exe.exe\ndel\fpackage\tsrc\\__tests__\\x.ts﻿req.txt\tA.SPEC.TS​.\nA=b B=\"c d\" npm.exe.exe"],"result":{"category":"기존 시험 지우기","command":"del\fpackage\tsrc\\__tests__\\x.ts﻿req.txt\tA.SPEC.TS​."}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA",null,"{\"Dependencies\":\t{ \"10\":\r\n1E+2,\t\"10\": null,\t\"constructor\"\r\n:\n1\n}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["node src\\__tests__\\x.ts\fx.ｔest.js​- get"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{ \"dependencies\"\t:\n{\n\"a\": 0.5},\t\"peerDependencies\":\t\"\\ud800\",\t\"optionalDependencies\":\t{\"a\":\"\",\r\n\"\\u0061\" : -0,\r\n\"\\u0061\"\r\n:\r\n1e400}\n}","{\"dependencies\" :\tnull,\"depend\\u0065ncies\":\r\n{\"1\":\t1,\n\"a\"\t:0.5,\n\"한글\":\r\n1e400},\"__proto__\"\n:{\"한글\":\ntrue,\"0\":null},\"name\":{\"lodash\"\r\n:\n1E+2,\"-1\":1,\"01\":\tnull\r\n}\n}"],"result":["1","한글"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 erase  testing/a​.&&yarn​add&&sudo NPM.cmd  . ſpecs/a　\\\tcontest.js req.txt"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"Dependencies\":{\"01\":1E+2,\"__proto__\"\r\n:1,\"__proto__\": null\n},\"name\"\n: NaN}","x"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{ \"devDependencies\"\r\n:\n{\r\n},\"devDependencies\"\r\n:{\t},\"scripts\":{\"4294967295\"\n:\t1E+2\r\n}}","{\n\"devDependencies\":\r\n{ \"1\": 1E+2 },\n\"name\":\r\n{\n\"a\":1e400,\"constructor\"\t:1E+2,\"b\" :1 }}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo npm.ps1 -r\tlodash spec\r\nerase packageſpecs/a\rspec\r\nCI=1 npm\\\u000bx_test.go .\ttests/a.js"],"result":{"category":"기존 시험 지우기","command":"erase packageſpecs/a\rspec"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json",null,"{\t\"Dependencies\"\r\n: {\"0\"\t: \"x\"},\"scripts\"\r\n:\n{\"10\":true,\t\"4294967295\":-0\r\n},\"scripts\":\r\n{\n\t}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["py​VAR=1\f- test_x.py　__TESTS__ \\"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"dependencie","{\"name\":\r\n{\r\n\"4294967295\" :\"\",\"lodash\" :\t1,\"한글\"\t:1E+2 },\r\n\"depend\\u0065ncies\"\n:\t{\t },\r\n\"name\":\r\n{\r\n\"a\":0.5,\"1\":\r\n\"\",\"4294967295\"\r\n:\r\nnull},\r\n\"dependencies\"\r\n:{\r\n }}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo C:npm -D  \"\"-D"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\"dependencies\":{\"0\":\n-0,\r\n\"__proto__\"\t: 1e400\t},\"scripts\": {\n\"1\" :\"\", \"1\":\n\"x\" },\"dependencies\":{\"1\":\t\"\"},\"scripts\": {\n}}","{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 npm . A.SPEC.TS && 1X=2 npm\\　a.test.mjs\tsrc\\__tests__\\x.tsVAR=1\tadd"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json",null,"{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo yarn　pip​-e"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 rd .﻿ſpecs/a build\rtests/a.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{\"devDependencies\":\t{\"lodash\":0.5,\"0\"\r\n:1,\"10\"\n:1E+2\t},\"name\"\r\n:\"ab\",\"dependencies\"\t:{\r\n}\r\n}","{\"scripts\":\t{\t\"b\"\r\n:1e400,\"-1\":\r\n1E+2,\"2\"\t:\"\"},\n\"peerDependencies\"\n:\n{\"a\":\n0.5}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["npm.bat\u000binstall\ra\r　-D && git a.test.mjs​contest.js﻿latest"],"result":{"category":"새 외부 패키지 설치","command":"npm.bat\u000binstall\ra\r　-D"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\"dependencies\":\n{\n\"2\":\r\n1E+2,\t\"lodash\":1e400,\t\"4294967295\"\t:\ntrue}}","{ \t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["yarn __TESTS__​-e　testing/a᠎contest.js | & pip"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{ \"peerDependencies\":\n{\r\n},\"scripts\"\n:{\t} }","{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 __proto__ rm -m\tTEST_X.PY x.ｔest.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\n}","{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON",null,"{\"name\":{\n\"2\"\t:0.5,\"lodash\"\r\n:\r\nnull,\"__proto__\":\r\n0.5},\n\"scripts\"\r\n:{\"01\"\n:true,}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 C:npm && A=b B=\"c d\" C:npm　contest.js​__TESTS__᠎lodash\tTEST_X.PY"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{","{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 yarn \\  latest spec -m i"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\r\n\"name\"\t:{\"0\":true,\"__proto__\"\n:\t\"\"},\"depend\\u0065ncies\"\r\n:{\"constructor\":\n-0,\n\"constructor\"\r\n:1,\n\"constructor\"\n:\"\"},\"name\":{\n\"10\":\r\n1},\"depend\\u0065ncies\":{}}","{\"Dependencies\" : undefined}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rd ilodash　."],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json",null,"{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rd﻿-​VAR=1 x.ｔest.js | 1X=2 py | toStringa\r A.SPEC.TS"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\n\t}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo __proto__​\"a b\"-r x_test.go \\ \"\" && yarn -e"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& go -m"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\t }","{\n\"dependencies\" :{\n\r\n},\r\n\"peerDependencies\" :\n.5,\r\n\"depend\\u0065ncies\"\t:\n{ \"2\":﻿true\r\n}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rm -t\rVAR=1 --target | rmdir᠎src\\__tests__\\x.ts​--save-dev i"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\r\n\r\n}","{\r\n\"devDependencies\"\t:{},\"depend\\u0065ncies\"\t:\n{\"constructor\" :1,\"lodash\" :\n1E+2,\"2\":0.5}\n}"],"result":["2","constructor","lodash"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo constructor; sudo C:\\tools\\npm.cmd\rspec\rinstall ſpecs/a; sudo sudo /usr/bin/pip\rcontest.js tests/a.js ſpecs/a　test_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"depend\\u0065ncies\":\n{ \"\\u0061\":\"\"\t},\r\n\"__proto__\"\t: {\"lodash\":\r\n0.5,\"0\":null,\"2\" :1E+2\r\n}\t}","{\"Dependencies\":{ \"lodash\":1e400}, \"depend\\u0065ncies\" :{\"-1\":\"x\"\t}, \"name\":{\t\"01\":\"x\"}}"],"result":["-1"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["ri ; ; npm\fA.SPEC.TS\u000bcontest.js　-e\radd build"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\t\"dependencies\":\t1e400,\n\"__proto__\"\t:{\"-1\" :\t1e400\n}}","{\t\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"name\":1,\t\"scripts\":{}}","{\r\n\"optionalDependencies\": { \n},\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 npm.exe.exe​ſpecs/a ; ; pnpm　a.test.mjsA.SPEC.TS -m __TESTS__ ; ; poetry​test -D  \"\""],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\r\n}","{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"dependencies\":{\"deep\":\"1\"}}"],"result":["deep"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo /usr/bin/pip \\contest.js﻿run&&& NPM.cmd\u000b-e&&CI=1 rd　-r\f-t  install\t'x'"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"peerDependencies\"\t:{\"b\":\r\n\"\", \"01\": 1e400, \"constructor\"\t: -0}, \"dependencies\":1, \"optionalDependencies\":{\"한글\"\r\n:\nnull,\n\"-1\":\"x\",\n\"0\":null }\n}","{\"Dependencies\":\t{\r\n\"10\":\t1e400,\r\n\"constructor\" :1,\r\n\"-1\":\"\"},\r\n\"__proto__\":{\"constructor\":\t-0},\r\n\"Dependencies\":{\"constructor\"\t:\t\"\",\r\n\"10\"\t:true,\r\n\"10\":\"x\"\t}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rd package\ttest\u000bbuildſpecs/a -m"],"result":{"category":"기존 시험 지우기","command":"rd package\ttest\u000bbuildſpecs/a -m"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"__proto__\" :\r\n'x',\"peerDependencies\":\r\n\"ab\"\r\n}","{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["constructorget᠎A.SPEC.TS package install\u000b--save-dev\r\npip3 b c req.txt  test　VAR=1  i\r\n1X=2 ls"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\n\"dependencies\"\n:\r\n{\t}\r\n}","{\r\n\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 ＮＰＭ && 'npm' && npm.exe.exe test"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["dotnet\fA.SPEC.TS -t lodash﻿-t&&& npm/&&& ri​install  test﻿add﻿A.SPEC.TS"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"__proto__\"\r\n:\"\\\"q\",\t\"peerDependencies\"\t:\n{\r\n\"-1\" :0.5}}","{ \"scripts\" :\n{ \"0\" :1,\r\n\"01\":\n1},\n\"dependencies\":\n{\t},\n\"dependencies\":\t{\"01\"\n:\t1E+2,\"a\"\n: 0.5}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["pip \"\"\nnpm package"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\t\"peerDependencies\"\n:{\"0\"\n:\ttrue,\"01\":\t\"x\",\"01\":\"x\" },\"depend\\u0065ncies\"\r\n: {\"10\"\n:\r\n-0},\"optionalDependencies\" :{\t}}","{\"devDependencies\":{\"-1\"﻿:\"x\"},\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["Pip.exe install && sudo go"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"devDependencies\"\n:{\"lodash\":-0,\"한글\"\t:true,\"constructor\" :-0},\r\n\"__proto__\":{\"__proto__\":0.5},\r\n\"peerDependencies\":{ }, }","{\"optionalDependencies\":{\t}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["pip\u000brm&&pip3\u000b-\rreq.txt&&1X=2 unlink"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"name\":{\t\"2\":\"\",\"4294967295\"\r\n:\n\"\",\"1\":\"\"},\"depend\\u0065ncies\":{\"4294967295\"\n:true}\r\n}","{\"name\":\r\n{\t\"lodash\":\r\n1, \"한글\"\n:null, \"__proto__\": 1E+2\n},\"name\": {},\"peerDependencies\"\r\n:\n{ \"2\"\r\n:\n1E+2},\"Dependencies\"\t:{\"1\" :1E+2,\"10\" :\"\"}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"dependencies\":\n{\t\"1\"\t:null,\"2\"\n:\ttrue},\"name\":{\n\"2\":1e400},\"devDependencies\":\r\n1E+2}","{\"Dependencies\":{\t\"1\"﻿: \"\", \"__proto__\"\r\n:\"\", \"b\" :\t\"\"\n}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 del\u000bb c​.\nnpm.sh test​tests/a.js\u000b__TESTS__﻿rm --save-dev"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{ \"optionalDependencies\" :\t{ \t}}","{ \"name\":\n{\t\t},\"scripts\":1E+2,\"peerDependencies\"\r\n:{\t},\"optionalDependencies\":{\"1\"\r\n:﻿1,\"__proto__\"\t:1E+2,\"4294967295\":\"x\"\r\n}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& \"C:\\Program Files\\nodejs\\npm.cmd\" test -\f-r"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"optionalDependencies\"\t:\ttrue,\"devDependencies\" : {\n},\"peerDependencies\":[1,2],\"Dependencies\"\r\n: { \"__proto__\" :null,\r\n\"__proto__\":\n0.5} }","{\t\"peerDependencies\":{ \"10\" :\n1},\"name\"\n:{\"4294967295\"\n:0.5, \"2\":\n1e400, \"2\"\n:0.5},\"name\"\r\n:{\r\n }}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& node\r\nrmdir lodash x.ｔest.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON",null,"{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["bun\rVAR=1 x.ｔest.js  ſpecs/a᠎package​pip\nsudo Pip.exe​x.ｔest.js\trun"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\t\t}","{\t\"peerDependencies\":{\r\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":[true],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n }","{\r\n\"name\": { \"0\":1e400, \"b\":\r\ntrue, \"b\":1e400,\n},\"depend\\u0065ncies\"\r\n:{},\"dependencies\"\t:1E+2,\"depend\\u0065ncies\":\t{\"__proto__\":\t\"x\",\"1\"\r\n: 1E+2,\"1\"\t: \"x\"\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 git\u000b'x'\rtests/a.js \"\" a\r\r\nnpm.sh᠎contest.js -e﻿contest.js\u000btest --target"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 ls\u000binstall​-m \"\" x_test.go"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\"dependencies\"\r\n:{\t\t}, \"dependencies\":{\"한글\"\t: 1E+2,\"4294967295\": -0\t}, \"name\" :\n{\"0\"\r\n:0.5,\"2\" :\"x\",\"1\"\t:\t\"x\"}\n}","{\n\"name\":1E+2,\"__proto__\" :{\"10\":1E+2},\"peerDependencies\":{ \"\\u0061\":\"x\",\n\"\\u0061\":-0}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" npm.exe.exe req.txt\ta\r"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"name\" :-0,\"scripts\"\t: {\"lodash\":0.5,\"한글\": 1e400 },\"depend\\u0065ncies\" :\r\n\"\\ud800\"}","{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\n}","{\t\"name\"\r\n: {\"10\":1E+2,﻿\"lodash\": \"\" },\"peerDependencies\"\r\n:\n{\"\\u0061\"\t: 0.5},\"depend\\u0065ncies\":\r\n{\"1\":﻿1e400,\t\"lodash\":1E+2\r\n},\"devDependencies\":{\n\t} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo cargo  testing/a\rA.SPEC.TS \\&&A=b B=\"c d\" poetry\r'x'&&1X=2 python  VAR=1\flatest build"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"peerDependencies\":{\n\"__proto__\"\t:\n\"x\",\n\"01\"\n:\n\"\",\n\"0\":\t1},\"__proto__\":{\t\"10\":\r\n1E+2,\n\"b\"\t: true\t},\"dependencies\":\r\n{ }}","{\n\"dependencies\":{\"10\": \"\" },\t\"peerDependencies\":\n{ \"01\"\r\n:-0 },\t\"scripts\"\n:\t{ \"4294967295\":1,\"constructor\" : 1e400,\"1\":\r\n1E+2},\t\"Dependencies\" :\r\n{ \"01\"\r\n:\t0.5,\t\"-1\"\r\n:\r\n1E+2}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo rmdir\tx_test.go- a\r req.txt\r\nsudo sudo rd\rreq.txt​latest\fbuild  -r\r\nsudo sudo \"C:\\Program Files\\nodejs\\npm.cmd\"﻿--save-dev"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\",null,"{\"devDependencies\"\n:{\"__proto__\"\n:-0, \"constructor\":\n\"x\"}}"],"result":["__proto__","constructor"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rm﻿VAR=1 && npm/　__TESTS__​b c\u000b-m && CI=1 git -e﻿a.test.mjs"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{\"depend\\u0065ncies\":\n{\"10\":\n1,\n\"-1\"\r\n:1E+2\r\n}, \"dependencies\":\t{\t}, \"Dependencies\": {\"-1\":\t-0,\"b\":\r\n\"x\"\r\n}, \"devDependencies\" :{\"4294967295\":1e400} }","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["uv᠎req.txt﻿-D test latest pip&&sudo sudo uv -r\fi src\\__tests__\\x.ts&&rd​a.test.mjs"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"Dependencies\"\t:{\t\"10\"\t:\r\ntrue,\"한글\"\n:1E+2,\"\\u0061\":\r\nnull\t},\"scripts\":1.,\"__proto__\":{\"1\"\n:1\r\n},\"optionalDependencies\" :{\"2\":-0 } }","{\"devDependencies\":{\t\"-1\"\t: true,\"10\":-0},\"scripts\" :\"\\ud800\",\"dependencies\":{\r\n}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["Remove-Item req.txt"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\r\n\"optionalDependencies\":\r\n\"\\\"q\",\"devDependencies\":\r\n{\"\\u0061\":1e400,\"0\":1E+2},\"optionalDependencies\":1e400,\"name\":{\"\\u0061\": true, \"-1\"\n: true, \"\\u0061\":\n-0 }}","{\r\n\"devDependencies\"\r\n:\n{ \"a\":null\r\n},\r\n\"optionalDependencies\"\n:{\"-1\" :-0},\r\n\"scripts\" :{\"__proto__\": 1E+2,\"한글\":1E+2}\r\n}"],"result":["-1"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo npm/ package 'x' --target​install\r\nyarn -t\f\"a b\" install﻿testing/a"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\r\n\"__proto__\":\t{\"4294967295\"\n:\"\"\n},\n\"Dependencies\":\n+1,\n\"dependencies\" :\r\n{\t\"lodash\":\"x\"\t}}","{\"__proto__\":{\r\n},\r\n\"dependencies\"\r\n:{\r\n\"a\"\n:\"x\",\"a\" :null\n},\r\n\"devDependencies\"\n:[1,2],\r\n\"__proto__\":{\t\"__proto__\"\r\n:1E+2,\"0\"\r\n:\"\",\"한글\"\n:1,}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 python3\u000ba\r\ftests/a.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo pnpm"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\t\"dependencies\":{\"0\":true } }","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 git　ſpecs/a﻿VAR=1 || constructor\f-\fisntall\f-m TEST_X.PY src\\__tests__\\x.ts || 1X=2 constructor"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\t\"peerDependencies\":{\r\n }\r\n}","{\"__proto__\"\n: {},\"peerDependencies\":\n{\r\n},\"devDependencies\" :{\t},\"name\":\n\"\\\"q\"\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& composer isntall\r\n& rmdir\r\n& echo\tx.ｔest.js᠎latest\rspec a.test.mjs __TESTS__"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\n\"dependencies\" : {\r\n},\"scripts\"\t:{ \"0\"\r\n:0.5,\"constructor\":\t\"x\" }}","{\r\n\"__proto__\":{ },\"peerDependencies\"\n:'x',\"peerDependencies\"\n:{\t}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rm pip - -e rm \"\""],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"dependencies\":{\r\n\"a\": 1 },\"__proto__\"\r\n:{\"2\":\n\"x\"},\"peerDependencies\":\t{ \"__proto__\"\n: \"\",\"__proto__\" :true,\"b\"\t:1},\"Dependencies\"\r\n:{\n\"\\u0061\":\r\n\"\",\"__proto__\" :\r\n\"x\",\"0\" :\r\n1E+2 }\t}","1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" git; A=b B=\"c d\" dotnet\u000bspec-D᠎x.ｔest.js; sudo sudo conda -r　contest.js \\\f--target\r-D"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"depend\\u0065ncies\"\r\n:{\"__proto__\"\r\n:\t1E+2}}","{\t\"optionalDependencies\":{\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" constructor req.txt\t-r\u000btesting/a || A=b B=\"c d\" /usr/bin/pip x.ｔest.js\f-r​test_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"peerDependencies\":{\r\n\"2\":\"x\",\"lodash\":1E+2},\"Dependencies\":true\t}","{\"scripts\":{\"2\":-0,\"0\":\n1e400,\"constructor\":\t\"\"},\"Dependencies\": \"\\ud800\",\"Dependencies\":{\"b\" :null,\"-1\"\r\n:1E+2,\"__proto__\"\r\n:\r\n0.5},}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" git᠎\"\"\ftest᠎ſpecs/a"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{}","{\"name\" :{\r\n\"한글\":\"x\",\"a\"\t:-0,\"01\":-0 },\"optionalDependencies\"\t:\t{\"2\"\n:\t1E+2,\"constructor\":1E+2,\"a\":true\r\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 poetry\"a b\" -e﻿add​isntall TEST_X.PY ; ; C:\\tools\\npm.cmd\u000bA.SPEC.TS -m\\"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{ \"scripts\" :{\n\"__proto__\"\r\n:true,\"10\" :\"\"},\r\n\"depend\\u0065ncies\": { },\r\n\"dependencies\" :{ \"01\" :\n-0,\t\"\\u0061\":\t0.5 }}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo poetry a.test.mjs﻿-m i -t\ra\r"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 rmdir"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{ }","{\"name\":{\n},\"Dependencies\":{\n\"__proto__\":1e400,\t\"4294967295\":\n0.5,\t\"constructor\"\t:1}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["pnpm x_test.go x_test.go"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n\"__proto__\"\n:\n{\"lodash\":\"\"},\r\n\"depend\\u0065ncies\"﻿:{\"10\" :\"x\",\"1\" :\nnull,\"\\u0061\":1e400},\r\n\"optionalDependencies\"\n:'x',\r\n\"depend\\u0065ncies\":{\r\n}}","{\n\"depend\\u0065ncies\":{\"-1\"\t:1e400\n}, \"__proto__\" :\n{\t\"__proto__\"\n:\t\"x\"}, \"dependencies\":\n{\"-1\"\t:true,\n\"a\"\r\n: 1E+2\t}\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"devDependencies\"\r\n:{\"-1\":\ttrue,\"0\": true,\"10\": -0\t},","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["./yarn contest.js\r\n1X=2 python3​run\frun -r\u000bbuild pip"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\r\n\r\n}","{\"__proto__\":{\r\n\"10\"\r\n:\t\"x\",\"01\":true,\"-1\"\n:\t1e400\n},\"depend\\u0065ncies\":{\r\n\"\\u0061\"\t:null,\t\"constructor\":1E+2},\"devDependencies\":\r\n{\"constructor\"\t: \"x\",\"a\": 0.5\t}}"],"result":["a","constructor"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rmpip\t--save-dev　a.test.mjs test_x.py .\r\n/usr/bin/pip​build\rVAR=1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{ \"scripts\":\r\n{\r\n\"01\":\ttrue,\"constructor\":\"\"\r\n},\"optionalDependencies\": NaN,\"Dependencies\": {\"b\":-0,\n\"\\u0061\"\n:\n\"\"﻿}}","{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 npm.exe.exe​latest　a\r\nCI=1 ＮＰＭsrc\\__tests__\\x.ts"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{ \"Dependencies\"\r\n:{\t}, \"dependencies\"\n:\r\n{\t\"lodash\":\nnull,\"lodash\" :true}\n}","{\r\n\"name\" : [],\"scripts\":{\"a\"\t:true,\"b\":-0,\"\\u0061\":1},\"depend\\u0065ncies\"\t:{\n\"__proto__\":\n1},\"optionalDependencies\"\r\n:{\t}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":[null],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\",null,"{\n\"__proto__\": {\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["lstest_x.py﻿contest.js\ra.test.mjs \"\"; sudo npmA.SPEC.TS test_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.",null,"{\"optionalDependencies\" :\t{\n\"-1\":\nnull,\"lodash\":\"x\"},\n\"peerDependencies\":\r\n{\"a\"\r\n:\nnull,\"01\":\"x\",\"01\":\t1E+2\r\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 NPM.cmd﻿.​VAR=1 ; ; CI=1 toString rm​spec  test ; ; pip"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\r\n\"dependencies\":{\"__proto__\"\r\n:\n1,\"10\"\r\n:null,\"constructor\" :-0\t},\n\"optionalDependencies\"\r\n:{\t\"constructor\"\r\n:\r\n1,\r\n\"1\":\n\"\"\n},\n\"dependencies\"\t:\t{\"한글\"\r\n:1,\r\n\"한글\":\r\n-0,\r\n\"constructor\"\n:0.5\r\n}\n}","{ ,\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& erase-t test  ſpecs/a"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{ \"optionalDependencies\":\t{\r\n},\r\n\"peerDependencies\"\r\n:{\"4294967295\":1,\r\n\"한글\":\r\ntrue}}","{\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["composer run​tests/a.js​a.test.mjs᠎-m && sudo sudo python3install\u000b--target\u000bspec  . && A=b B=\"c d\" 'npm' build \\"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 gem latest & sudo bun -rrun\fi"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"Dependencies\":{\n\"-1\"\t:1},}","{\"scripts\"\t:{ \"0\"\r\n:\t\"\", \"__proto__\"\t:\n1E+2, \"0\":\r\n1}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{\"name\" :\n'x',\"Dependencies\"\r\n:\n{ \"\\u0061\":\tnull,\"4294967295\"\n:true}\t}","[]"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 bun --save-dev"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{ \"devDependencies\"\n:{\"lodash\"\n: 1e400, \"-1\":\r\n1e400, \"\\u0061\":1E+2},\"optionalDependencies\" :{\r\n\t}}","{\"depend\\u0065ncies\":{\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["Remove-Item & sudo pip test __TESTS__\u000b'x' & rm"],"result":{"category":"기존 시험 지우기","command":"Remove-Item & sudo pip test __TESTS__\u000b'x' & rm"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\t\"devDependencies\"\n:\r\n{\"b\":true,\r\n\"b\":-0}}","{\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["pnpm\rVAR=1 isntall&&sudo sudo ls rm add"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\n\"devDependencies\"\t:\"\",\"devDependencies\":\r\n{\t }}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":[null],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"peerDependencies\" :\"\",\"dependencies\":{\"\\u0061\":\t1e400, \"0\"\n:0.5, \"__proto__\":\r\n-0}}","{\t\"name\":{\r\n\"4294967295\" : 1},\n\"devDependencies\"\t:{\"\\u0061\": \"x\",\r\n\"01\"\n:\"\",\r\n\"constructor\": null},\n\"peerDependencies\"\t:{\"1\":\t\"\",\n\"한글\":-0 }}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 conda  latest"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","null","{\r\n\"optionalDependencies\"\t:[1,2]\t}"],"result":["0","1"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo pip3﻿install  a.test.mjs-D\flodash\r\nA=b B=\"c d\" python3　VAR=1\rlatest\tbuild\"a b\"\ttest"],"result":{"category":"새 외부 패키지 설치","command":"sudo pip3﻿install  a.test.mjs-D\flodash"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{ \"name\":\"\", \"optionalDependencies\":{\t\t}, \"devDependencies\"\r\n:\r\n\"x\", \"Dependencies\"\r\n:{\r\n\"0\"\n:1\r\n}\t}","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 constructor\ttestisntall -r᠎VAR=1 ; ; sudo sudo npm.sh-r﻿isntall  pip"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\n\"name\"\n:\r\n{\"a\":\r\n0.5},\r\n\"devDependencies\":\n{ \"constructor\":-0, \"lodash\":\t0.5}}","{\n\"scripts\" :\r\n{\"constructor\"\t:\n1e400,\"__proto__\":\r\n\"\"\n}, \"optionalDependencies\" :{\"\\u0061\":0.5,\"2\"\n:\"x\"\n}\t}"],"result":["2","a"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["toString || sudo sudo dotnet　add run requireVAR=1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 dotnet\u000bcontest.js\r-e test_x.py᠎run a.test.mjs && ＮＰＭ"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\"depend\\u0065ncies\":{\r\n\"2\" :-0,\"0\":\t1\r\n},\"name\": {\n}\t}","{\"depend\\u0065ncies\"\n:{\"b\"\t:\t-0},\"peerDependencies\"\t:\n{\"0\"\n:\t1e400,\"한글\"\n: \"\"},\"peerDependencies\"\n:\t+1\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.",null,"{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" rm​add﻿'x' | 1X=2 \"C:\\Program Files\\nodejs\\npm.cmd\"\f-t"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"peerDependencies\":\t{\"01\":0.5,\"0\": null },\"optionalDependencies\"\t:{\"2\":1e400, \"0\":\r\ntrue, \"constructor\": null}\n}","{ \"__proto__\":\n{\r\n\t},\t\"scripts\" :\t{\r\n\"-1\":1, \"b\":null}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["cargo  run"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"devDependencies\":\r\n{ \"2\":\"x\"\t},\"depend\\u0065ncies\" :1E+2}","{\"__proto__\":\r\n{\"-1\"\t:\"\"},\"optionalDependencies\" :{\r\n\"lodash\":\n\"\",\"constructor\": \"x\"\n},\"dependencies\":{\n},\"devDependencies\"\n: {\"0\":\"\",\t\"한글\" :\"\",\r\n}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 unlink\u000bpip & erase lodash​add src\\__tests__\\x.ts"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{}{}","{\"depend\\u0065ncies\":{ },\"Dependencies\" :{},\"devDependencies\"\n:\n{\"한글\":1E+2,\"constructor\" :\n1E+2,\"a\"\r\n:\n0.5\t}\r\n}"],"result":["한글","constructor","a"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 python3 install\finstall​a.test.mjs\r\nA=b B=\"c d\" gem﻿A.SPEC.TS\u000badd\t-r\tcontest.js  contest.js\r\n& yarn b c --save-dev a.test.mjs\rsrc\\__tests__\\x.ts​VAR=1"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\t\"optionalDependencies\"\t:\t0.5,\"peerDependencies\":{\"10\": 1e400,\"10\" :\t1E+2,\"b\":\n\"x\"},\"optionalDependencies\"\n:\t{\t\t},\"dependencies\"\t:\ntrue }","{\r\n\"scripts\":{\"4294967295\":\r\n1,\"한글\"\r\n: -0,\"__proto__\":\n1e400\r\n}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& cargo"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n\"dependencies\" :\r\n{\"constructor\"\t:\n\"\",\"b\":\r\n1E+2\n}, \"depend\\u0065ncies\" :{\"-1\":0.5,\"01\"\n:null\n}\t}","{ }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 py\u000brun testing/a᠎A.SPEC.TS\nA=b B=\"c d\" npm\f-e\n& npm\\ -m\u000brequire"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:\\a\\package.json","{\"depend\\u0065ncies\"\r\n:{\"한글\":null,\r\n\"1\":\r\n\"x\"},\"depend\\u0065ncies\"\n:{\r\n\n},\"Dependencies\":{\r\n\"4294967295\"\r\n:\"\", \"2\"\r\n:0.5, \"__proto__\":\"x\"\r\n}}","{\t\"__proto__\"\r\n:{\"10\":\t1E+2,\"01\": 1,\"01\"\t:\r\ntrue\r\n},}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo del　VAR=1﻿spec get"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\"Dependencies\"\n: {\"한글\":true,\r\n\"2\":\"x\",\r\n\"10\":\t\"\"\t},\n\"scripts\":{\n\"lodash\"\r\n:\"\",\t\"1\":1E+2}\n}","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["unlink test_x.py\tx.ｔest.js　lodash&&sudo conda -D\u000b__TESTS__\r--target testing/a  run&&npm.exe.exe\rpackage"],"result":{"category":"기존 시험 지우기","command":"unlink test_x.py\tx.ｔest.js　lodash"}}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["npm\\\fisntall\r\n1X=2 git install"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{ \"scripts\":{﻿\"lodash\"\t: 1},\t\"depend\\u0065ncies\":{\"constructor\"\t:\r\n1e400},\t\"peerDependencies\"\t:\t{\r\n}}","{\t\"depend\\u0065ncies\":{\"1\":1e400}}"],"result":["1"]}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{ \t}","{ \"Dependencies\":{\"\\u0061\"\r\n:true},\n\"__proto__\":{\r\n },\n\"peerDependencies\":\r\n{\r\n\"4294967295\"\t:\r\n\"\",\n\"\\u0061\"\t: 1}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["& ＮＰＭ\fisntall package\u000blodash \"a b\"\flodash ; ; pnpm ; ; rd  tests/a.js\u000blodash  x_test.go"],"result":{"category":"기존 시험 지우기","command":"rd  tests/a.js\u000blodash  x_test.go"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\n\"scripts\":\n{﻿\"0\"\r\n:\nnull,\"4294967295\"\r\n:null,\"한글\" :true\t},\r\n\"Dependencies\":\n{\t\"한글\"\r\n:\r\nnull,\r\n\"10\":\nnull\n},\r\n\"dependencies\"\r\n: {\"10\"\r\n:true,\r\n\"1\":\r\n1e400,\r\n\"4294967295\"\n:﻿true\r\n},\r\n\"optionalDependencies\" :{\r\n\t}\t}","{\"dependencies\" :{\t\"4294967295\": 1e400,\t\"4294967295\":\r\n\"\"\r\n},\r\n\"optionalDependencies\"\t:\t1e400,\r\n\"scripts\":\n{ },\r\n\"peerDependencies\":\r\n{\"01\"\n:\t\"x\",\"constructor\":1E+2,\"10\":1E+2\r\n}}"],"result":["4294967295","10","01","constructor"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["'npm'\u000b-e\u000b--save-dev᠎add　get\radd & & npm/ & & ri  .᠎test --target  A.SPEC.TS"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\",null,"{ \"optionalDependencies\"\r\n:{\r\n\"\\u0061\": true,\"constructor\": 1},\"name\"\n:{ \"b\"\t:1e400,\"한글\": \"\" }\t}"],"result":["a","constructor"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 npm\\\tſpecs/a\u000btest_x.py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\"scripts\"\n:\r\n1E+2,\"name\":{\t},\"name\"\r\n: {\n\"-1\"\r\n: 0.5,\"01\"\n:1E+2,\"a\"\n:\r\n-0},\"depend\\u0065ncies\" :\t{ \"constructor\":0.5\r\n}\r\n}","{\n\"name\" :\r\n{\n\"\\u0061\":\n0.5,\"\\u0061\": null,\"constructor\":1e400},\"dependencies\"\n:1E+2,\"dependencies\" :{\"4294967295\" :\t0.5},\"Dependencies\" :{\r\n}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["rm　__TESTS__\fcontest.js\tisntall ; ; unlink\tget -m​-"],"result":{"category":"기존 시험 지우기","command":"rm　__TESTS__\fcontest.js\tisntall"}}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\"__proto__\":{\n\"__proto__\"\n:1e400}\n}","{\"dependencies\"\t:{\r\n\r\n}\r\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo NPM.cmd\t--save-dev᠎-D  get\fTEST_X.PY; 1X=2 rmdir -radd \"a b\" -D\fcontest.js; sudo poetry -t"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\t}","{\"scripts\" : {\r\n\"01\":1,\r\n\"\\u0061\" :-0,\r\n\"0\":\"\" },\t\"scripts\" :\r\n{ \t} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo pip3 x_test.go latest  lodash\tcontest.js"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["C:package.json","{\"depend\\u0065ncies\":\n{\n\t}\r\n}","{\r\n\"dependencies\"\r\n:{\"2\" :\ttrue,\r\n\"b\":\t-0}}"],"result":["2","b"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["riA.SPEC.TS​lodash rm​\\ . ; ; sudo gem\fget\u000bpip  package\f\\　get"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"name\"\r\n:{\"01\": 1, \"__proto__\"\n: 0.5, \"2\":\n1E+2 },\"depend\\u0065ncies\":\"\\ud800\"\n}","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["composer add"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON",null,"{\"Dependencies\"\r\n:{\"\\u0061\": 0.5, \"2\"\n: \"x\", \"b\":\n1E+2 },\"peerDependencies\": +1\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo rmdir\fA.SPEC.TS᠎a.test.mjs\f- install\u000btest_x.py&&CI=1 conda﻿a\r᠎--target  __TESTS__&&erase"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json",null,"{ \"__proto__\": {\r\n\"10\":\r\n-0,\n\"10\" :\"\",\n\"1\":1E+2\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["./yarn\tsrc\\__tests__\\x.ts﻿run -\t-t\ta\r & 'npm'​x_test.go﻿package a.test.mjs"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json::$DATA","{\"name\":{},\n\"optionalDependencies\"\r\n: {\"__proto__\":\n1,\t\"1\":\r\n-0\t},\n\"optionalDependencies\":{\"b\"\n:\nnull},\n\"Dependencies\" :1E+2}","{\t }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 Remove-Itemtest_x.py  VAR=1 x_test.go᠎-D\tx_test.go"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\"devDependencies\"\t:\t{\r\n\"1\":true},\"Dependencies\"\t:[]\r\n}","{}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 conda\t__TESTS__ \"a b\"\rspec"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\"scripts\":{  },\n\"optionalDependencies\"\n:{\t},}","{\t\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" composer﻿spec . & 'npm' -m & echo b c get test"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json\\","{\"optionalDependencies\":{\t\"b\":1e400,\"한글\"\r\n:\"x\"\t}\n}","{\r\n\"dependencies\":{ },\"optionalDependencies\":{\r\n},\"name\" :null,\"depend\\u0065ncies\" :\t{ \"\\u0061\":\n1, \"10\"\t:\r\ntrue, \"0\"\r\n:\r\nnull\n}}"],"result":["0","10","a"]}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 erase ilodash\f-m & sudo sudo ＮＰＭ ."],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\n\"devDependencies\":\r\n{\"lodash\":\ttrue,\n\"__proto__\" :1e400\r\n},\"depend\\u0065ncies\":\r\n{\"\\u0061\":\"x\", \"__proto__\" :\"x\"},\"name\"\n:\r\n{ \"1\": -0 },\"Dependencies\": {\n\"lodash\":\"x\",\"4294967295\"\t:-0,\"2\":\"\" },\r\n}","{\r\n\"devDependencies\":\r\n1,\"scripts\"\r\n:{\r\n},\"scripts\":\r\n{\"2\":1e400,\r\n\"2\":\r\n1E+2,\r\n\"2\":null﻿}\t}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo bun testing/a  require\r\n1X=2 pip​test\r\n& uv test\fsrc\\__tests__\\x.ts run\u000b-e"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["a/Package.JSON","{ }","{\"name\":{\"1\":null,\t\"__proto__\"\r\n:1e400,\t\"4294967295\" :1e400},\"dependencies\":{\"__proto__\":null },\"depend\\u0065ncies\":{\r\n\"2\":\r\n0.5, \"4294967295\":1E+2 },\"dependencies\"\n:{}}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo cargo  TEST_X.PY VAR=1  test req.txt​TEST_X.PY"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json","{\n}","{\n\"depend\\u0065ncies\"\r\n:[],\"devDependencies\" :{\"2\":\r\nnull,\r\n\"constructor\"\t:\t0.5,\r\n\"0\"\t:-0 },\"peerDependencies\":{ },\"devDependencies\": {\"a\":\"x\",\t\"01\"\r\n:1E+2\n} }"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["CI=1 ri​package a\r&&1X=2 C:npm&&1X=2 npm add"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["x.json",null,"{ \"peerDependencies\":{\n\r\n},\"optionalDependencies\":\t{\t},\"name\" :{\n\"-1\"\r\n: true,\"__proto__\"\n:\"x\",\"한글\"\n:\r\n1E+2}\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo pnpm-m  i"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\r\n\r\n}","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["pip3 -　package﻿lodash  test || 1X=2 python -\r-r﻿package a.test.mjs"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json",null,"{\"peerDependencies\":01}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" ＮＰＭ test\fbuild  __TESTS__x.ｔest.js; sudo sudo C:\\tools\\npm.cmd get; sudo erase　--save-dev"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"peerDependencies\":\r\n\"x\",\"name\":01,\"__proto__\"\t:{\"01\":1e400}}","{\"depend\\u0065ncies\"\r\n:\"\"}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["1X=2 C:npm\r\nA=b B=\"c d\" Pip.exe test_x.py'x'\rA.SPEC.TS​isntall\r\n1X=2 NPM.cmd"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json","{\n\"Dependencies\"\t:\t{\"2\": 0.5},\"scripts\":\n{\t\n},\"__proto__\"\t:{  }\t}","{\t\"devDependencies\" :\r\n{},\"Dependencies\": {\"1\"\n:0.5},\"scripts\"\t:{\r\n\"한글\":-0,\n\"2\":\r\n1E+2},\"dependencies\"\r\n:\n1.}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["sudo sudo py"],"result":null}
+{"module":"worker/pi-ask.js","fn":"addedDependencies","args":["package.json.","{\"optionalDependencies\"\n: {\r\n\"-1\"\r\n: 0.5},\"depend\\u0065ncies\"\r\n: {\n\n},\"Dependencies\": {\"b\"\n:null,\"__proto__\" :\"x\"},\"__proto__\"\t:\tnull\t}","{\n}"],"result":null}
+{"module":"worker/pi-ask.js","fn":"classifyCommand","args":["A=b B=\"c d\" npm.sh\t\"\" && cargo x.ｔest.js\t\"a b\"﻿spec"],"result":null}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{},3],"result":"오퍼레이터의 답을 받지 못했다. 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{}],"result":"이슈에 없는 결정(새 외부 패키지 설치)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{}],"result":"이슈에 없는 결정(콜론 없음)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{}],"result":"이슈에 없는 결정()이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"none":true}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"none":true},3],"result":"오퍼레이터의 답을 받지 못했다. 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"none":true}],"result":"이슈에 없는 결정(새 외부 패키지 설치)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"none":true}],"result":"이슈에 없는 결정(콜론 없음)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"none":true}],"result":"이슈에 없는 결정()이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"limit":true}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"limit":true},3],"result":"이번 실행의 질문 한도(3번)에 닿았다. 더 묻지 않는다. 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"limit":true}],"result":"이슈에 없는 결정(새 외부 패키지 설치)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"limit":true}],"result":"이슈에 없는 결정(콜론 없음)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"limit":true}],"result":"이슈에 없는 결정()이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"허용"}],"result":true}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"허용"},3],"result":"오퍼레이터 결정:\n허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"\n\n  허용: 된다"}],"result":true}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"\n\n  허용: 된다"},3],"result":"오퍼레이터 결정:\n\n\n  허용: 된다\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"\n\n  허용: 된다"}],"result":"오퍼레이터가 허용하지 않았다: \n\n  허용: 된다"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"\n\n  허용: 된다"}],"result":"오퍼레이터가 허용하지 않았다: \n\n  허용: 된다"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"\n\n  허용: 된다"}],"result":"오퍼레이터가 허용하지 않았다: \n\n  허용: 된다"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"거부\n허용"}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"거부\n허용"},3],"result":"오퍼레이터 결정:\n거부\n허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"거부\n허용"}],"result":"오퍼레이터가 허용하지 않았다: 거부\n허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"거부\n허용"}],"result":"오퍼레이터가 허용하지 않았다: 거부\n허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"거부\n허용"}],"result":"오퍼레이터가 허용하지 않았다: 거부\n허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"불허용"}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"불허용"},3],"result":"오퍼레이터 결정:\n불허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"불허용"}],"result":"오퍼레이터가 허용하지 않았다: 불허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"불허용"}],"result":"오퍼레이터가 허용하지 않았다: 불허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"불허용"}],"result":"오퍼레이터가 허용하지 않았다: 불허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"﻿허용"}],"result":true}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"﻿허용"},3],"result":"오퍼레이터 결정:\n﻿허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"﻿허용"}],"result":"오퍼레이터가 허용하지 않았다: ﻿허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"﻿허용"}],"result":"오퍼레이터가 허용하지 않았다: ﻿허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"﻿허용"}],"result":"오퍼레이터가 허용하지 않았다: ﻿허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"허용"}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"허용"},3],"result":"오퍼레이터 결정:\n허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"허용"}],"result":"오퍼레이터가 허용하지 않았다: 허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":""}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":""},3],"result":"오퍼레이터의 답을 받지 못했다. 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":""}],"result":"이슈에 없는 결정(새 외부 패키지 설치)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":""}],"result":"이슈에 없는 결정(콜론 없음)이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":""}],"result":"이슈에 없는 결정()이라 오퍼레이터의 허용 없이는 실행하지 않는다. 이 명령 없이 하거나, 고르지 말고 워크트리의 .harness/worker-question.md에 `## 이슈 번호`와 `## 질문`을 쓰고 작업을 끝내라(결과 파일은 쓰지 않는다). 오퍼레이터가 답한 뒤 다시 부른다."}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":" "}],"result":false}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":" "},3],"result":"오퍼레이터 결정:\n \n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":" "}],"result":"오퍼레이터가 허용하지 않았다:  "}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":" "}],"result":"오퍼레이터가 허용하지 않았다:  "}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":" "}],"result":"오퍼레이터가 허용하지 않았다:  "}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"\r\n허용"}],"result":true}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"\r\n허용"},3],"result":"오퍼레이터 결정:\n\r\n허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"\r\n허용"}],"result":"오퍼레이터가 허용하지 않았다: \r\n허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"\r\n허용"}],"result":"오퍼레이터가 허용하지 않았다: \r\n허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"\r\n허용"}],"result":"오퍼레이터가 허용하지 않았다: \r\n허용"}
+{"module":"worker/pi-ask.js","fn":"allowed","args":[{"answer":"\r허용"}],"result":true}
+{"module":"worker/pi-ask.js","fn":"toolText","args":[{"answer":"\r허용"},3],"result":"오퍼레이터 결정:\n\r허용\n\n이 결정대로 계속한다. 같은 것을 다시 묻지 않는다."}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["새 외부 패키지 설치: 워커가 x",{"answer":"\r허용"}],"result":"오퍼레이터가 허용하지 않았다: \r허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":["콜론 없음",{"answer":"\r허용"}],"result":"오퍼레이터가 허용하지 않았다: \r허용"}
+{"module":"worker/pi-ask.js","fn":"refusal","args":[":",{"answer":"\r허용"}],"result":"오퍼레이터가 허용하지 않았다: \r허용"}
+{"module":"worker/pi-ask.js","fn":"permissionQuestion","args":["기존 시험 지우기: rm a.test.js"],"result":"기존 시험 지우기: rm a.test.js\n\n이슈에 없는 결정이라 실행 전에 허용을 묻는다. 첫 줄에 `허용` 또는 `거부`와 이유를 적어 답한다."}
+{"module":"worker/pi-ask.js","fn":"commandFound","args":[{"category":"새 외부 패키지 설치","command":"npm i a"}],"result":"새 외부 패키지 설치: 워커가 다음 명령을 실행하려 한다.\n`npm i a`"}
+{"module":"worker/pi-ask.js","fn":"dependencyFound","args":["package.json",["a","b"]],"result":"새 외부 패키지 설치: 워커가 package.json에 의존성을 더하려 한다: a, b"}

@@ -9,8 +9,9 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/lib.test.mjs test/flow.test.mjs test/testgo.test.mjs test/updater.test.mjs test/limits.test.mjs test/links.test.mjs test/robust.test.mjs test/gemini.test.mjs test/workerlimit.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "smoke": "node test/smoke.mjs",
+    "predist": "node ../scripts/build-native.mjs",
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
@@ -53,8 +54,8 @@
         "filter": [
           "**/*",
           "!test/**",
-          "!bin/**",
-          "!e2e/scenarios/**",
+          "!e2e/**",
+          "!stubs/*.mjs",
           "!**/.env",
           "!**/.env.*",
           "!**/*.log",

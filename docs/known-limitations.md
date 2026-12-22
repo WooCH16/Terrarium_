@@ -15,11 +15,11 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 2. OS 샌드박스가 없다(Pi 워커)
 
-- **무엇:** gemini와 muse 워커는 Pi로 돌고(ADR 0009), Pi에는 샌드박스가 없다. 워커는 사용자와 같은 권한으로 컴퓨터의 어느 파일이든 읽고 쓸 수 있다.
+- **무엇:** gemini(기본)·muse·opencode 워커는 Pi로 돌고(ADR 0009), Pi에는 OS 샌드박스가 없다. 도구 호출은 claude 워커와 같은 가드가 막지만(ADR 0016: 정해진 명령만, 읽기·쓰기는 작업 폴더 안만), 시험 명령이 돌리는 코드는 사용자와 같은 권한으로 컴퓨터의 어느 파일이든 읽고 쓸 수 있다.
 - **claude 워커(ADR 0015):** Claude Code의 하네스 훅이 걸려 쓰기는 자기 워크트리 안, 명령은 `node --test`, `npm test`, `npm run test`, `python -m unittest`, `python -m pytest`(옵션 일부), git 일부만 된다. OS 샌드박스는 아니다(시험 명령이 돌리는 코드는 훅이 보지 않는다). 대신 Node·파이썬이 아닌 프로젝트의 시험은 돌리지 못하고(`python3`, `py`, `pytest` 이름도 안 된다), `pip`가 막혀 파이썬 의존성은 이 컴퓨터의 `python`에 미리 있어야 하며, `ask_operator`와 실행 전 허용 묻기가 없고, 사용자의 플러그인·훅이 함께 불린다(문제 기록 32). 어드바이저 도구는 워커에서만 끄고 오퍼레이터에서는 끄지 않았다.
 - **합치기 시험은 `node --test`뿐이다(문제 기록 34):** 파이썬 시험만 있는 대상에서는 시험 0개로 통과한다. 파이썬 대상의 시험 결과는 워커가 적은 것밖에 없다.
 - **완화:**
-  - 작업 폴더가 이슈 워크트리다(쓰기 제한은 아니다).
+  - 작업 폴더가 이슈 워크트리이고, 도구로 하는 읽기·쓰기는 그 안만 된다(ADR 0016).
   - 워커는 부모의 환경 변수를 통째로 받지 않고, 허용 목록과 그 러너의 `secretEnv`만 받는다. 그래서 Jev 키는 워커에 없다.
   - 사후 검사가 다음을 본다: 새 커밋, 금지 경로(`.claude`, `.git`, `CLAUDE.md` 등) 변경, 결과 파일 모양, `main` 해시 불변. 워커 실행 전후로 작업 폴더 밖의 보호 대상(실행 폴더 설정·비밀값·역할 문서, 하네스 폴더, 대상 프로젝트 본 폴더)도 비교한다. 바뀌면 그 하달은 실패로 끝나고 다시 시도하지 않는다.
   - 합치기 시험, Jev 리뷰어, 코디네이터 대조를 거친다.
@@ -36,12 +36,12 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 ## 4. Windows에서만 시험했다
 
-- 프로세스 정리(`taskkill`), 합치기 시험 뒤의 PowerShell 정리, 일부 경로 처리는 Windows 우선으로 만들었다. 데스크톱 앱 설치 파일도 Windows용(NSIS)뿐이다. CI는 ubuntu에서 단위 시험만 돈다.
+- 프로세스 정리(`taskkill`), 합치기 시험 뒤의 PowerShell 정리, 일부 경로 처리는 Windows 우선으로 만들었다. 데스크톱 앱 설치 파일도 Windows용(NSIS)뿐이다. CI는 ubuntu에서 하네스 단위 시험을, windows에서 Rust 빌드와 Node 판 대조를 돈다(결정 8-76). 앱 화면 시험과 설치·업그레이드 연습은 CI에서 돌지 않는다.
 - macOS·Linux에서는 시험하지 않았다.
 
 ## 5. 모델 ID가 낡을 수 있다
 
-- `harness/operator/operator.config.json`의 모델 ID(`claude-sonnet-5-5`, `claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3-contributor`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)이 Pi 모델의 계정 준비와 Claude Code 버전을 확인하지만, 모델이 실제로 응답하는지는 첫 호출에서야 안다.
+- `harness/operator/operator.config.json`의 모델 ID(`claude-sonnet-5-5`, `claude-haiku-5-5`, `google/gemini-4-hydrogen:medium`, `meta/muse-spark-1.3`, `opencode-go/deepseek-v4.1-flash`, `jev-1.14.0`)는 2026-11 기준이다. 제공사가 모델을 바꾸거나 끝내면 고쳐야 한다. 사전 점검(`preflight.mjs`)은 Pi 모델에 짧은 요청을 보내 접근 권한까지 보지만, claude 워커는 Claude Code 버전만 보므로 모델이 실제로 응답하는지는 첫 호출에서야 안다.
 - 제공사가 혼잡하면(예: Google 503) Pi는 출력 없이 계속 다시 시도한다. `run-worker`는 15분 동안 출력이 없으면 끊고 대체 모델로 넘긴다.
 
 ## 6. 데스크톱 앱
@@ -131,3 +131,19 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 
 - **`agy`를 켠 gemini 워커:** `agy` 1.5.25부터 훅이 죽거나 시간을 넘기면 도구가 통과한다. 명령은 훅이 승인해야 실행되게 닫았지만(0.3.14 이하에는 이 수정이 없다), 작업 폴더 안 파일 쓰기, 웹 검색, 하위 에이전트는 막지 못한다. 근거: [T9](checks/T9-agy-hook-failure.md).
 - **Claude Code로 도는 역할(코디네이터, 오퍼레이터, claude 워커):** 훅이 고장 나면 막는 설정(`onFailure: "block"`)을 넣었다(0.3.14 이하에는 없다). 이미 만든 실행 폴더의 코디네이터 설정은 규칙 갱신(`setup.mjs --refresh`)을 해야 바뀐다. Claude Code 2.1.295 미만은 이 설정을 몰라 사전 점검이 막는다. 근거: 문제 기록 30.
+
+## 13. 하네스 실행 파일이 없으면 하네스가 닫힌다 (결정 8-77)
+
+- **무엇:** 하네스 명령(`node <하네스>/…mjs`)은 `harness/bin/terrarium-harness.exe`(Rust)가 돌린다. 실행 파일이 없거나 시작하지 못하면 예전처럼 Node 구현으로 돌지 않고, 명령은 종료 코드 127로 끝나며 안전장치 훅(`guard.mjs`)은 모든 도구 호출을 거부한다.
+- **어디서 생기나:** 설치판(Rust 판)은 설치 폴더에 실행 파일이 들어 있어 영향이 없다. 개발 폴더를 막 받았거나 `node scripts/build-native.mjs --remove`로 지운 뒤에는 `node scripts/build-native.mjs`로 만들어야 한다(cargo 필요). Electron 판의 `npm run dist`는 `predist`가 같은 일을 하지만 돌려 보지 않았다.
+- **완화:** 거부 사유와 안내가 stderr에 나온다. 실행 파일이 사라지는 것은 안전장치가 `harness/bin`·`native.mjs` 쓰기를 막아 두었다(대조 125개 모두 거부). 업그레이드 연습이 설치된 `guard.mjs`가 설치된 실행 파일로 판정하는지 확인한다.
+- **남는 위험:** 실행 파일이 깨지면 하네스 전체가 멈춘다(안전한 쪽으로의 실패). Node 구현은 시험과 대조의 기준으로만 남았고 실행되지 않는다. 근거: [node-removal-inventory.md](checks/node-removal-inventory.md), 문제 기록 59.
+
+## 14. 원격 오퍼레이터 (docs/plan-remote-operator.md)
+
+- 그 PC의 관리자는 하달이 도는 동안 메모리에서 토큰(Claude, GitHub, 워커 모델 키)을 볼 수 있다. GitHub 토큰은 이 PC의 `gh` 로그인과 같은 권한이다.
+- 그 PC에 git, Node, gh, Claude Code, Pi가 있어야 한다. 앱이 대신 설치하지 않는다.
+- 대상 프로젝트 `main`의 사본과 하네스 파일이 그 PC에 남는다. 설정의 [원격 사본 지우기]는 고른 실행 폴더의 사본만 지우고 하네스 파일(`.terrarium-remote`)은 남긴다.
+- 조사(`run-research`)와 하달 이어받기(`--handoff`)는 원격에서 돌지 않는다. Git LFS와 하위 모듈은 옮기지 않는다.
+- 하달은 최대 8시간까지만 기다린다. muse 키는 하달을 시작할 때 9시간 넘게 남은 것만 보낸다.
+- 실행 파일에 서명이 없어, 스마트 앱 컨트롤이 켜진 PC는 막을 수 있다. 같은 PC에서 네 빌드 가운데 둘은 막히고 둘은 허용됐다(2026-12-22). 앱을 업데이트하면 되던 PC가 막힐 수 있다.

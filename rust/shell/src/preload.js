@@ -31,6 +31,18 @@
     setGemini: (run, cli) => invoke('gemini:set', { run, cli }),
     verifyGemini: (run) => invoke('gemini:verify', { run }),
     pickProject: () => invoke('project:pick'),
+    agents: () => invoke('agents:list'),
+    // 오퍼레이터 컴퓨터 목록(이름과 주소)
+    computers: () => invoke('computers:get'),
+    saveComputers: (computers) => invoke('computers:set', { computers }),
+    // 오퍼레이터를 돌릴 곳(docs/plan-remote-operator.md). 토큰은 넣기만 하고 읽지 못한다
+    remote: {
+      get: () => invoke('remote:get'),
+      set: (name) => invoke('remote:set', { name }),
+      token: (value) => invoke('remote:token', { value }),
+      check: (name) => invoke('remote:check', { name }),
+      clean: (name, run) => invoke('remote:clean', { name, run }),
+    },
     install: (input) => invoke('install', input),
     listRuns: () => invoke('runs:list'),
     selectRun: (run) => invoke('runs:select', { run }),

@@ -700,3 +700,7 @@ impl FlowTracker {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "flow_tests.rs"]
+mod app_tests;

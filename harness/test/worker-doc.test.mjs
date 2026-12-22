@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inputText, WORKER_DOC } from '../operator/run-worker.mjs';
-import { RESULT_FIELDS } from '../operator/protocol.mjs';
+import { inputText, WORKER_DOC } from '../../scripts/parity/oracle/operator/run-worker.mjs';
+import { RESULT_FIELDS } from '../../scripts/parity/oracle/operator/protocol.mjs';
 
 const doc = readFileSync(WORKER_DOC, 'utf8');
 

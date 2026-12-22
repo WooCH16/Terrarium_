@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
 import { envPassRows } from './env-pass-rows.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [dir, out] = process.argv.slice(2);
@@ -16,7 +17,7 @@ const clean = (line) => swaps.reduce((s, [re, to]) => s.replace(re, (m) => (m ==
 
 const seen = new Set();
 for (const [module, names] of Object.entries({ 'operator/protocol.mjs': null, 'operator/report.mjs': null, 'operator/issue-body.mjs': null })) {
-  const mod = await import(pathToFileURL(join(root, 'harness', module)).href);
+  const mod = await import(pathToFileURL(harnessModule(root, module)).href);
   for (const name of Object.keys(mod).sort()) {
     if (typeof mod[name] === 'function' || mod[name] instanceof RegExp || names) continue;
     seen.add(JSON.stringify({ module, fn: `const:${name}`, args: [], result: encode(mod[name]) }));

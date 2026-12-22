@@ -12,7 +12,7 @@ metadata:
 ## 시작 전에 확인 (한 번에 묻는다)
 
 - 버전 번호. 정식(`X.Y.Z`)인지 미리보기(`X.Y.Z-beta.N`)인지.
-- Electron 판인지 Rust 판인지("Rust 판" 절).
+- `app/main.js`가 아직 있으면: Rust 판(기본)인지 Electron 판인지("Electron 판" 절).
 - 릴리스에는 `main` 병합이 들어간다는 것. 사용자의 말에 없으면 승인을 받는다.
 
 요청에 이미 있는 것은 묻지 않는다.
@@ -26,16 +26,17 @@ metadata:
    - `CHANGELOG.md`: `[Unreleased]` 아래 내용을 `[<버전>] - <오늘> (Windows)`로 묶고 릴리스 노트 링크를 단다
    - `docs/releases/v<버전>.md`(영어, 맨 위에 `[한국어](v<버전>.ko.md)`)와 `v<버전>.ko.md`(한국어, 맨 위에 `[English](v<버전>.md)`). 직전 노트의 절 순서(고침, 바뀜, 설치, 알려진 한계)를 따른다. 실제로 돌려 보지 않은 것은 알려진 한계에 적는다.
    - README 두 벌의 설치·업데이트 설명이 바뀐 동작과 맞는지 본다
+   - `Cargo.lock`이 바뀌었으면 `node scripts/rust-licenses.mjs`를 돌려 함께 커밋한다
 3. **PR → `main`:** beta를 push하고 `main` 대상 PR을 연다. 전체 CI가 통과하면 병합한다(`gh pr merge <N> --merge`). 병합 커밋 해시를 적어 둔다.
-4. **빌드:** `git fetch` 뒤 작업 폴더가 병합 커밋과 같은지 `git diff --quiet origin/main`으로 확인한다. `app/`에서 `npm run dist`. 의존성이 바뀌었으면 먼저 `npm ci`.
-5. **앱 확인:** `app/`에서 `npm test`, `npm run smoke`. 스모크는 가끔 흔들린다. 실패하면 한 번 더 돌리고, 같은 항목이 또 실패하면 멈춘다.
+4. **빌드:** `git fetch` 뒤 작업 폴더가 병합 커밋과 같은지 `git diff --quiet origin/main`으로 확인한다. 의존성이 바뀌었으면 먼저 `app/`에서 `npm ci`(electron-builder와 화면 라이브러리). 저장소 루트에서 `node scripts/build-release.mjs`(cargo가 PATH에 없으면 `%LOCALAPPDATA%\terrarium-rust`를 쓴다). 결과는 `rust/shell/dist/release`.
+5. **앱 확인:** `app/`에서 `npm test`. 저장소 루트에서 `node rust/shell/test/run.mjs`, `node rust/shell/test/upgrade.mjs <없는 폴더>`(둘 다 창이 뜨고 cargo가 PATH에 있어야 한다. 하네스의 Rust 시험은 3단계의 CI가 돌린다). 창 시험은 가끔 흔들린다. 전체 출력을 파일에 남기고, 실패하면 한 번 더 돌린다. 같은 항목이 또 실패하면 멈춘다.
 6. **파일 준비:**
 
    ```bash
    node <이 스킬 폴더>/stage-assets.mjs --out <임시 폴더>
    ```
 
-   `latest.yml`의 버전·파일 이름·SHA-512를 설치 파일과 대조하고, 대시 이름으로 세 파일을 모으고, 릴리스 설명(영어 + "한국어로 보기" 접기)을 `notes.md`로 만든다. 0이 아닌 종료 코드면 올리지 않는다. `app/dist`에는 옛 버전 파일이 남으므로 손으로 고르지 않는다.
+   `latest.yml`의 버전·파일 이름·SHA-512를 설치 파일과 대조하고, 대시 이름으로 세 파일을 모으고, 릴리스 설명(영어 + "한국어로 보기" 접기)을 `notes.md`로 만든다. 0이 아닌 종료 코드면 올리지 않는다. 빌드 폴더에는 옛 버전 파일이 남을 수 있으므로 손으로 고르지 않는다.
 7. **올리기:**
 
    ```bash
@@ -46,14 +47,13 @@ metadata:
 8. **올린 뒤 확인:** `gh release view v<버전> --json tagName,isPrerelease,assets`로 자산 이름 세 개를 본다. `gh release download v<버전> --pattern latest.yml`을 빈 임시 폴더에 받아 6단계의 것과 같은지 본다.
 9. **보고:** 링크, 자산 3개, 돌린 시험, 확인하지 않은 것(설치판 자동 업데이트는 사용자의 설치본에서만 확인된다).
 
-## Rust 판
+## Electron 판
 
-Rust 판을 내기로 했을 때만 아래가 바뀐다. 나머지 순서는 같다.
+`app/main.js`가 있는 동안에만, 그리고 Electron 판을 내기로 했을 때만 아래가 바뀐다. 나머지 순서는 같다.
 
-- **2단계:** `Cargo.lock`이 바뀌었으면 `node scripts/rust-licenses.mjs`를 돌려 커밋한다.
-- **4단계:** `npm run dist` 대신 저장소 루트에서 `node scripts/build-release.mjs`(cargo가 필요하다). 결과는 `rust/shell/dist/release`.
-- **5단계:** 더해서 `node rust/shell/test/run.mjs`와 `node rust/shell/test/upgrade.mjs <없는 폴더>`. 둘 다 창이 뜬다.
-- **6단계:** `--dist rust/shell/dist/release`를 붙인다.
+- **4단계:** `app/`에서 `npm run dist`. 결과는 `app/dist`.
+- **5단계:** `app/`에서 `npm test`, `npm run smoke`.
+- **6단계:** `--dist app/dist`를 붙인다.
 
 ## 멈추는 조건
 

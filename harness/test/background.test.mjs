@@ -5,14 +5,15 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { main as waitMain } from '../operator/wait-operator.mjs';
-import { decide } from '../policy.mjs';
-import { startAndWait, writeBg, askHandlers } from '../operator/background.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
+import { startAndWait, writeBg, askHandlers } from '../../scripts/parity/oracle/operator/background.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const waitMain = rustMain('wait-operator');
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
 after(() => { for (const d of made) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 무시 */ } } });
-const bg = pathToFileURL(fileURLToPath(new URL('../operator/background.mjs', import.meta.url))).href;
+const bg = pathToFileURL(fileURLToPath(new URL('../../scripts/parity/oracle/operator/background.mjs', import.meta.url))).href;
 
 // 가짜 스크립트: FAKE_SLEEP_MS 동안 자고 줄 하나와 종료 코드 1을 낸다(run-operator의 진입점과 같은 모양).
 const FAKE = `
@@ -45,7 +46,7 @@ test('run-7: 기다리는 시간 안에 끝나면 원래 출력 줄과 종료 �
   assert.equal(r.stdout.trim(), '#7 | 막힘 | https://x/7 args=--issues 7');
 });
 
-test('run-7: 안 끝나면 대기 번호와 종료 코드 8, wait-operator로 이어서 기다려 결과를 받는다', async () => {
+test('run-7: 안 끝나면 대기 번호와 종료 코드 8, wait-operator로 이어서 기다려 결과를 받는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const r = s.exec({ FAKE_SLEEP_MS: '2500', HARNESS_BG_WAIT_MS: '100' });
   assert.equal(r.status, 8, r.stderr);
@@ -75,7 +76,7 @@ test('run-18 h7: 코디네이터가 띄운 실행만 last-wait.json에 대기 �
   assert.deepEqual(last.args, ['--issues', '7']);
 });
 
-test('--detach yes(워커 동시 실행): 기다리지 않고 바로 대기 번호(8)를 내고, 자식에게는 --detach를 넘기지 않으며, wait-operator로 결과를 받는다', async () => {
+test('--detach yes(워커 동시 실행): 기다리지 않고 바로 대기 번호(8)를 내고, 자식에게는 --detach를 넘기지 않으며, wait-operator로 결과를 받는다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const started = Date.now();
   const spawnArgs = (extra) => spawnSync(process.execPath, [`${s.run}/fake-entry.mjs`, '--issues', '7', ...extra], { cwd: s.run, encoding: 'utf8', env: { ...process.env, HARNESS_RUN_DIR: s.run, HARNESS_FOREGROUND: '', FAKE_SLEEP_MS: '2500', HARNESS_BG_WAIT_MS: '20000', FAKE_DETACHABLE: '1' } });
@@ -102,7 +103,7 @@ test('CI 흔들림: 발사 프로세스가 자식 pid를 먼저 써도 부모가
   assert.equal(code, 8, out.join('\n'));
 });
 
-test('run-7: wait-operator는 모르는 번호·잘못된 인자를 2로 거부한다', async () => {
+test('run-7: wait-operator는 모르는 번호·잘못된 인자를 2로 거부한다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const out = [];
   assert.equal(await waitMain(['--wait', 'abcdefabcdef'], { HARNESS_RUN_DIR: s.run }, { write: (l) => out.push(l) }), 2);
@@ -118,7 +119,7 @@ test('run-7: 코디네이터는 wait-operator.mjs --wait <12자리>만 실행할
 });
 
 // ---------- 살아 있는 질문(결정 8-39): 워커가 오퍼레이터의 답을 기다리면 기다리는 쪽이 바로 알린다(종료 코드 5) ----------
-test('질문 중: 대기 기록에 답을 기다리는 질문이 있으면 wait-operator가 바로 5와 질문·답 파일·이어서 기다리기를 낸다', async () => {
+test('질문 중: 대기 기록에 답을 기다리는 질문이 있으면 wait-operator가 바로 5와 질문·답 파일·이어서 기다리기를 낸다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const token = '0123456789ab';
   const asking = { id: '1-1', kind: '질문', issue: 7, question: 'worktrees/h1/issue-7/.harness/asking.md', answer: `${s.run}/issues/.drafts/answer-7-h1-q1-1.md` };
@@ -135,7 +136,7 @@ test('질문 중: 대기 기록에 답을 기다리는 질문이 있으면 wait-
   assert.ok(out[0].includes(`wait-operator.mjs --wait ${token}`), out[0]);
 });
 
-test('질문 중: 답 파일을 이미 썼으면 다시 5를 내지 않고 계속 기다린다', async () => {
+test('질문 중: 답 파일을 이미 썼으면 다시 5를 내지 않고 계속 기다린다', { skip: skipNoRustCmd }, async () => {
   const s = setup();
   const token = '0123456789ac';
   mkdirSync(`${s.run}/issues/.drafts`, { recursive: true });

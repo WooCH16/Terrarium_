@@ -1,0 +1,441 @@
+{
+  "names": [
+    "account.get:function",
+    "addRun:function",
+    "agents:function",
+    "app.info:function",
+    "appVersion:function",
+    "closeSettings:function",
+    "computers:function",
+    "folders.list:function",
+    "folders.pick:function",
+    "folders.select:function",
+    "gemini:function",
+    "getSettings:function",
+    "install:function",
+    "keyStatus:function",
+    "listRuns:function",
+    "onSettingsTab:function",
+    "openLogin:function",
+    "openUrl:function",
+    "orchestrator.onEvent:function",
+    "pickProject:function",
+    "preflight:function",
+    "remote.check:function",
+    "remote.clean:function",
+    "remote.get:function",
+    "remote.set:function",
+    "remote.token:function",
+    "rules.apply:function",
+    "rules.onChanged:function",
+    "rules.status:function",
+    "saveComputers:function",
+    "saveSettings:function",
+    "selectRun:function",
+    "setGemini:function",
+    "setKey:function",
+    "setWorkerLimit:function",
+    "status:function",
+    "terminal.base:string",
+    "terminal.input:function",
+    "terminal.onData:function",
+    "terminal.onExit:function",
+    "terminal.onRetry:function",
+    "terminal.openLink:function",
+    "terminal.openSettings:function",
+    "terminal.resize:function",
+    "terminal.start:function",
+    "terminal.testgo:function",
+    "update.install:function",
+    "update.onStatus:function",
+    "update.status:function",
+    "usage.get:function",
+    "usage.limits:function",
+    "verifyGemini:function",
+    "workerLimit:function"
+  ],
+  "values": {
+    "terminal.base": "app://base/@xterm"
+  },
+  "sends": {
+    "account.get": [
+      {
+        "kind": "invoke",
+        "channel": "account:get"
+      }
+    ],
+    "addRun": [
+      {
+        "kind": "invoke",
+        "channel": "runs:add"
+      }
+    ],
+    "agents": [
+      {
+        "kind": "invoke",
+        "channel": "agents:list"
+      }
+    ],
+    "app.info": [
+      {
+        "kind": "invoke",
+        "channel": "app:info"
+      }
+    ],
+    "appVersion": [
+      {
+        "kind": "invoke",
+        "channel": "app:version"
+      }
+    ],
+    "closeSettings": [
+      {
+        "kind": "invoke",
+        "channel": "settings:close"
+      }
+    ],
+    "computers": [
+      {
+        "kind": "invoke",
+        "channel": "computers:get"
+      }
+    ],
+    "folders.list": [
+      {
+        "kind": "invoke",
+        "channel": "folders:list"
+      }
+    ],
+    "folders.pick": [
+      {
+        "kind": "invoke",
+        "channel": "folders:pick"
+      }
+    ],
+    "folders.select": [
+      {
+        "kind": "invoke",
+        "channel": "folders:select",
+        "arg": {
+          "path": {
+            "sample": "folders.select"
+          }
+        }
+      }
+    ],
+    "gemini": [
+      {
+        "kind": "invoke",
+        "channel": "gemini:get",
+        "arg": {
+          "run": {
+            "sample": "gemini"
+          }
+        }
+      }
+    ],
+    "getSettings": [
+      {
+        "kind": "invoke",
+        "channel": "settings:get"
+      }
+    ],
+    "install": [
+      {
+        "kind": "invoke",
+        "channel": "install",
+        "arg": {
+          "sample": "install"
+        }
+      }
+    ],
+    "keyStatus": [
+      {
+        "kind": "invoke",
+        "channel": "keys:status"
+      }
+    ],
+    "listRuns": [
+      {
+        "kind": "invoke",
+        "channel": "runs:list"
+      }
+    ],
+    "openLogin": [
+      {
+        "kind": "invoke",
+        "channel": "login:open",
+        "arg": {
+          "which": {
+            "sample": "openLogin"
+          }
+        }
+      }
+    ],
+    "openUrl": [
+      {
+        "kind": "invoke",
+        "channel": "open:url",
+        "arg": {
+          "url": {
+            "sample": "openUrl"
+          }
+        }
+      }
+    ],
+    "pickProject": [
+      {
+        "kind": "invoke",
+        "channel": "project:pick"
+      }
+    ],
+    "preflight": [
+      {
+        "kind": "invoke",
+        "channel": "preflight",
+        "arg": {
+          "repo": {
+            "sample": "preflight"
+          }
+        }
+      }
+    ],
+    "remote.check": [
+      {
+        "kind": "invoke",
+        "channel": "remote:check",
+        "arg": {
+          "name": {
+            "sample": "remote.check"
+          }
+        }
+      }
+    ],
+    "remote.clean": [
+      {
+        "kind": "invoke",
+        "channel": "remote:clean",
+        "arg": {
+          "name": {
+            "sample": "remote.clean"
+          },
+          "run": "second"
+        }
+      }
+    ],
+    "remote.get": [
+      {
+        "kind": "invoke",
+        "channel": "remote:get"
+      }
+    ],
+    "remote.set": [
+      {
+        "kind": "invoke",
+        "channel": "remote:set",
+        "arg": {
+          "name": {
+            "sample": "remote.set"
+          }
+        }
+      }
+    ],
+    "remote.token": [
+      {
+        "kind": "invoke",
+        "channel": "remote:token",
+        "arg": {
+          "value": {
+            "sample": "remote.token"
+          }
+        }
+      }
+    ],
+    "rules.apply": [
+      {
+        "kind": "invoke",
+        "channel": "rules:apply"
+      }
+    ],
+    "rules.status": [
+      {
+        "kind": "invoke",
+        "channel": "rules:status"
+      }
+    ],
+    "saveComputers": [
+      {
+        "kind": "invoke",
+        "channel": "computers:set",
+        "arg": {
+          "computers": {
+            "sample": "saveComputers"
+          }
+        }
+      }
+    ],
+    "saveSettings": [
+      {
+        "kind": "invoke",
+        "channel": "settings:save",
+        "arg": {
+          "sample": "saveSettings"
+        }
+      }
+    ],
+    "selectRun": [
+      {
+        "kind": "invoke",
+        "channel": "runs:select",
+        "arg": {
+          "run": {
+            "sample": "selectRun"
+          }
+        }
+      }
+    ],
+    "setGemini": [
+      {
+        "kind": "invoke",
+        "channel": "gemini:set",
+        "arg": {
+          "run": "C:/run",
+          "cli": "agy"
+        }
+      }
+    ],
+    "setKey": [
+      {
+        "kind": "invoke",
+        "channel": "keys:set",
+        "arg": {
+          "name": "C:/run",
+          "value": "agy"
+        }
+      }
+    ],
+    "setWorkerLimit": [
+      {
+        "kind": "invoke",
+        "channel": "workers:limit:set",
+        "arg": {
+          "run": "C:/run",
+          "value": "agy"
+        }
+      }
+    ],
+    "status": [
+      {
+        "kind": "invoke",
+        "channel": "status",
+        "arg": {
+          "run": {
+            "sample": "status"
+          }
+        }
+      }
+    ],
+    "terminal.input": [
+      {
+        "kind": "send",
+        "channel": "term:input",
+        "arg": {
+          "sample": "terminal.input"
+        }
+      }
+    ],
+    "terminal.openLink": [
+      {
+        "kind": "invoke",
+        "channel": "term:open-link",
+        "arg": {
+          "url": {
+            "sample": "terminal.openLink"
+          }
+        }
+      }
+    ],
+    "terminal.openSettings": [
+      {
+        "kind": "invoke",
+        "channel": "settings:open",
+        "arg": {
+          "tab": {
+            "sample": "terminal.openSettings"
+          }
+        }
+      }
+    ],
+    "terminal.resize": [
+      {
+        "kind": "send",
+        "channel": "term:resize",
+        "arg": {
+          "cols": 80,
+          "rows": 24
+        }
+      }
+    ],
+    "terminal.start": [
+      {
+        "kind": "invoke",
+        "channel": "term:start",
+        "arg": {
+          "sample": "terminal.start"
+        }
+      }
+    ],
+    "terminal.testgo": [
+      {
+        "kind": "send",
+        "channel": "testgo:start"
+      }
+    ],
+    "update.install": [
+      {
+        "kind": "invoke",
+        "channel": "update:install"
+      }
+    ],
+    "update.status": [
+      {
+        "kind": "invoke",
+        "channel": "update:status"
+      }
+    ],
+    "usage.get": [
+      {
+        "kind": "invoke",
+        "channel": "usage:get"
+      }
+    ],
+    "usage.limits": [
+      {
+        "kind": "invoke",
+        "channel": "limits:get"
+      }
+    ],
+    "verifyGemini": [
+      {
+        "kind": "invoke",
+        "channel": "gemini:verify",
+        "arg": {
+          "run": {
+            "sample": "verifyGemini"
+          }
+        }
+      }
+    ],
+    "workerLimit": [
+      {
+        "kind": "invoke",
+        "channel": "workers:limit",
+        "arg": {
+          "run": {
+            "sample": "workerLimit"
+          }
+        }
+      }
+    ]
+  }
+}

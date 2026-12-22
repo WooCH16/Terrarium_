@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { workflowFiles } from '../github-workflows.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const setup = `${dirname(here)}/setup.mjs`;
@@ -38,7 +38,7 @@ function world() {
 }
 const prCreates = (s) => s.calls.filter((c) => c[0] === 'pr' && c[1] === 'create');
 
-test('S15: 동의(--add-workflows) → 브랜치 하나와 PR 하나, main은 그대로. harness.json에 대상 저장소', T, () => {
+test('S15: 동의(--add-workflows) → 브랜치 하나와 PR 하나, main은 그대로. harness.json에 대상 저장소', { ...T, skip: skipNoNative }, () => {
   const w = world();
   const run = `${w.root}/run`;
   const r = w.runSetup('--run', run, '--no-clone', '--target-repo', 'owner/app', '--target-remote', w.remote, '--add-workflows');
@@ -63,7 +63,7 @@ test('S15: 동의(--add-workflows) → 브랜치 하나와 PR 하나, main은 �
   assert.equal(prCreates(w.state()).length, 1);
 });
 
-test('S15: 거절(--no-workflows)이나 묻지 못하는 실행(터미널 아님) → 대상 저장소에 아무것도 쓰지 않고 로컬 흐름 안내', T, () => {
+test('S15: 거절(--no-workflows)이나 묻지 못하는 실행(터미널 아님) → 대상 저장소에 아무것도 쓰지 않고 로컬 흐름 안내', { ...T, skip: skipNoNative }, () => {
   for (const flag of [['--no-workflows'], []]) {
     const w = world();
     const before = w.refs();
@@ -75,7 +75,7 @@ test('S15: 거절(--no-workflows)이나 묻지 못하는 실행(터미널 아님
   }
 });
 
-test('S15: 대상 저장소가 없으면 넣지 않고, --refresh는 대상 저장소 칸을 이어받는다(나중에 --add-workflows로 넣기)', T, () => {
+test('S15: 대상 저장소가 없으면 넣지 않고, --refresh는 대상 저장소 칸을 이어받는다(나중에 --add-workflows로 넣기)', { ...T, skip: skipNoNative }, () => {
   const w = world();
   const run = `${w.root}/run`;
   const r = w.runSetup('--run', run, '--no-clone', '--add-workflows');
@@ -98,7 +98,7 @@ test('S15: 대상 저장소가 없으면 넣지 않고, --refresh는 대상 저�
   assert.equal(git(w.remote, 'rev-parse', 'refs/heads/main'), w.mainSha);
 });
 
-test('S15: 인자 검사(대상 저장소 모양, 시험 명령, 자기 CI 파일 이름)는 아무것도 쓰기 전에 멈춘다', T, () => {
+test('S15: 인자 검사(대상 저장소 모양, 시험 명령, 자기 CI 파일 이름)는 아무것도 쓰기 전에 멈춘다', { ...T, skip: skipNoNative }, () => {
   const w = world();
   for (const args of [['--target-repo', 'bad'], ['--target-repo', 'owner/app', '--test-command', "npm test'; rm -rf /"], ['--target-repo', 'owner/app', '--ci-workflow', '../x.yml'],
     ['--target-remote', w.remote], ['--target-repo', 'owner/app', '--add-workflows', '--no-workflows']]) {
@@ -108,13 +108,19 @@ test('S15: 인자 검사(대상 저장소 모양, 시험 명령, 자기 CI 파�
   assert.equal(prCreates(w.state()).length, 0);
 });
 
-test('S15: 자기 CI를 쓰면 기본 CI 파일을 넣지 않고 uses:를 바꾼다. 시험 명령은 틀에 들어간다', () => {
-  const own = workflowFiles({ designatedRepo: 'owner/harness-issues', ciWorkflow: 'ci.yml' });
-  assert.deepEqual([...own.keys()].sort(), ['harness-handoff-pr.yml', 'harness-issue-pr.yml', 'harness-train.yml']);
-  assert.match(own.get('harness-issue-pr.yml'), /uses: \.\/\.github\/workflows\/ci\.yml/);
-  assert.doesNotMatch(own.get('harness-handoff-pr.yml'), /harness-ci\.yml/);
-  const cmd = workflowFiles({ designatedRepo: 'o/r', testCommand: 'node --test' });
-  assert.match(cmd.get('harness-ci.yml'), /vars\.HARNESS_TEST_COMMAND \|\| 'node --test'/);
-  assert.match(cmd.get('harness-train.yml'), /vars\.HARNESS_TEST_COMMAND \|\| 'node --test'/);
-  for (const t of cmd.values()) assert.doesNotMatch(t, /\{\{[A-Z]+\}\}/);
+test('S15: 자기 CI를 쓰면 기본 CI 파일을 넣지 않고 uses:를 바꾼다. 시험 명령은 틀에 들어간다(Node 구현 workflowFiles 대신 setup이 만든 브랜치를 본다)', { ...T, skip: skipNoNative }, () => {
+  const files = (w) => git(w.remote, 'ls-tree', '--name-only', 'harness/add-workflows:.github/workflows').split('\n').sort();
+  const show = (w, name) => git(w.remote, 'show', `harness/add-workflows:.github/workflows/${name}`);
+  const own = world();
+  const r1 = own.runSetup('--run', `${own.root}/run`, '--no-clone', '--target-repo', 'owner/app', '--target-remote', own.remote, '--add-workflows', '--ci-workflow', 'ci.yml');
+  assert.equal(r1.status, 0, r1.stderr);
+  assert.deepEqual(files(own), ['harness-handoff-pr.yml', 'harness-issue-pr.yml', 'harness-train.yml']);
+  assert.match(show(own, 'harness-issue-pr.yml'), /uses: \.\/\.github\/workflows\/ci\.yml/);
+  assert.doesNotMatch(show(own, 'harness-handoff-pr.yml'), /harness-ci\.yml/);
+  const cmd = world();
+  const r2 = cmd.runSetup('--run', `${cmd.root}/run`, '--no-clone', '--target-repo', 'owner/app', '--target-remote', cmd.remote, '--add-workflows', '--test-command', 'node --test');
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.match(show(cmd, 'harness-ci.yml'), /vars\.HARNESS_TEST_COMMAND \|\| 'node --test'/);
+  assert.match(show(cmd, 'harness-train.yml'), /vars\.HARNESS_TEST_COMMAND \|\| 'node --test'/);
+  for (const name of files(cmd)) assert.doesNotMatch(show(cmd, name), /\{\{[A-Z]+\}\}/);
 });

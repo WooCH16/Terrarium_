@@ -125,7 +125,7 @@ pub fn call(f: &str, a: Args) -> Option<Value> {
         "difficultyOf" => json!(runners::difficulty_of(&text(0))),
         "resolveModel" => {
             let available: HashSet<String> = arg(2).and_then(Value::as_array).map(|l| l.iter().map(|x| js_str(Some(x))).collect()).unwrap_or_default();
-            match runners::resolve_model(arg(0), arg(1).unwrap_or(&null), &|m| available.contains(m), truthy(arg(3))) {
+            match runners::resolve_model(arg(0), arg(1).unwrap_or(&null), &|m| available.contains(m), truthy(arg(3)), &|_| None) {
                 Ok(v) => json!({ "value": v }),
                 Err(e) => json!({ "error": e.message(), "blocked": matches!(e, runners::RunnerError::Blocked(_)) }),
             }

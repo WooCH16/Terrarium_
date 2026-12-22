@@ -97,7 +97,7 @@
 
 ### 사실 칸
 - 모델: <지정 모델> → <실제 모델> (대체가 없었으면 같은 값. 대체가 있었으면 사유: run-worker 출력의 replacedReason)
-- 실제 워커 모델: <run-worker 출력의 model 값: claude, gemini, muse 중 하나>(한 줄만)
+- 실제 워커 모델: <run-worker 출력의 model 값: claude, gemini, muse, opencode 중 하나>(한 줄만)
 - 시도 횟수: <워커 시도 횟수>, 막힘 사유: <없으면 "없음">
 - 사후 검사 자료: <변경 파일 목록, 하달 시작과 지금의 main 해시, 오퍼레이터 편집 여부>
 

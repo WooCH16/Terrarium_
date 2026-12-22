@@ -238,3 +238,26 @@ pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Stri
         }
     })
 }
+
+// 옛 Node 시험(advisor-escalation.test: parseAdvisorReply)을 옮긴 것이다(결정 8-79).
+#[cfg(test)]
+mod tests {
+    use super::parse_advisor_reply;
+
+    #[test]
+    fn reply_kinds_follow_the_first_line() {
+        assert_eq!(parse_advisor_reply("답: 빈 문자열은 거부한다 / 근거: 완료 기준 2"), ("답", "빈 문자열은 거부한다 / 근거: 완료 기준 2".to_string()));
+        assert_eq!(parse_advisor_reply("\n답: A 방식\n"), ("답", "A 방식".to_string()));
+        assert_eq!(parse_advisor_reply("답할 수 없음: 이슈 범위 밖이다"), ("답할 수 없음", "이슈 범위 밖이다".to_string()));
+    }
+
+    #[test]
+    fn malformed_output_is_unanswerable() {
+        for bad in ["", "   ", "그냥 A로 하세요", "답:", "답:   ", "답할 수 없음:"] {
+            assert_eq!(parse_advisor_reply(bad).0, "답할 수 없음", "{bad:?}");
+        }
+        // 맨 앞 줄이 아니면 모양이 틀린 것이다. 답과 답할 수 없음이 같이 있어도 믿지 않는다.
+        assert_eq!(parse_advisor_reply("생각해 보니\n답: A").0, "답할 수 없음");
+        assert_eq!(parse_advisor_reply("답: A\n답할 수 없음: B").0, "답할 수 없음");
+    }
+}

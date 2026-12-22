@@ -20,6 +20,7 @@ pub mod model_exec;
 pub mod observer;
 pub mod protocol;
 pub mod proven;
+pub mod remote;
 pub mod report;
 pub mod runners;
 pub mod sys;

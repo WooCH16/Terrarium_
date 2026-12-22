@@ -7,14 +7,14 @@ import { execFileSync } from 'node:child_process';
 import { join, posix } from 'node:path';
 
 const FULL = [
-  /^harness\/operator\/(protocol|report)\.mjs$/, /^harness\/policy\.mjs$/, /^harness\/.*\.json$/, /^harness\/fixtures\//, /^harness\/github\//,
-  /^harness\/test\/(?!.*\.test\.mjs$)/, /^scripts\//, /^\.github\//, /(^|\/)package(-lock)?\.json$/,
+  /^scripts\/parity\/oracle\/operator\/(protocol|report)\.mjs$/, /^scripts\/parity\/oracle\/policy\.mjs$/, /^harness\/.*\.json$/, /^harness\/fixtures\//, /^harness\/github\//,
+  /^harness\/test\/(?!.*\.test\.mjs$)/, /^scripts\/(?!parity\/oracle\/)/, /^\.github\//, /(^|\/)package(-lock)?\.json$/,
 ];
 // 실행 중에 문서를 읽는 모듈 → 그 문서의 폴더
 const MODULE_READS = {
-  'harness/operator/jev-review.mjs': ['harness/reviewer/'],
-  'harness/operator/run-worker.mjs': ['harness/worker/'],
-  'harness/operator/launch.mjs': ['harness/operator/'],
+  'scripts/parity/oracle/operator/jev-review.mjs': ['harness/reviewer/'],
+  'scripts/parity/oracle/operator/run-worker.mjs': ['harness/worker/'],
+  'scripts/parity/oracle/operator/launch.mjs': ['harness/operator/'],
   'harness/setup.mjs': ['harness/coordinator/', 'harness/advisor/', 'harness/stubs/'],
 };
 // 문서를 직접 읽는 시험 파일(이름에서 .test.mjs를 뺀 것). 역할 문서 하나를 여러 시험이 읽으므로 어느 것이 바뀌어도 전부 돌린다.

@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { nativeTest as test } from './helpers/native-exe.mjs';
 import { withMixedRunners } from './helpers/mixed-runners.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, mkdirSync, readdirSync, statSync } from 'node:fs';

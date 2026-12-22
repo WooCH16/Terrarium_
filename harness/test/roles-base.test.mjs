@@ -8,15 +8,17 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { withMixedRunners } from './helpers/mixed-runners.mjs';
-import { main as runOperator } from '../operator/run-operator.mjs';
-import { main as runWorker } from '../operator/run-worker.mjs';
-import { main as runResearch } from '../operator/run-research.mjs';
-import { main as reflectMain } from '../operator/run-reflect.mjs';
-import { main as stopMain } from '../operator/stop-operator.mjs';
-import { sessionSettings } from '../operator/launch.mjs';
-import { parseTeam, parseKind, parseDependsOn } from '../operator/issue-body.mjs';
-import { baseOrderProblem } from '../operator/merge-adapter.mjs';
-import { decide } from '../policy.mjs';
+import { main as runOperator } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { main as runWorker } from '../../scripts/parity/oracle/operator/run-worker.mjs';
+import { main as stopMain } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
+import { sessionSettings } from '../../scripts/parity/oracle/operator/launch.mjs';
+import { parseTeam, parseKind, parseDependsOn } from '../../scripts/parity/oracle/operator/issue-body.mjs';
+import { baseOrderProblem } from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const runResearch = rustMain('run-research');
+const reflectMain = rustMain('run-reflect');
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -205,7 +207,7 @@ test('하달 기록(8-29): 모두 빠진 하달도 dispatch.json이 남고 live�
   assert.equal(readJson(`${f.run}/handoffs/h2/dispatch.json`).team, null);
 });
 
-test('하달 기록(8-29): 조사 하달도 dispatch.json(mode research, 팀)을 남긴다', T, async () => {
+test('하달 기록(8-29): 조사 하달도 dispatch.json(mode research, 팀)을 남긴다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = setup();
   const repo = fakeRepo({ 4: { body: body({ team: 'sec', kind: '조사' }) } });
   const out = [];
@@ -243,7 +245,7 @@ test('워커 기록(8-29): 호출마다 start·end 한 줄씩. 재시도 3번이
 });
 
 // ---------- 시작 지점 --base (F11, 결정 8-31) ----------
-test('--base(8-31): 반영 전 하달 h1 위에서 시작한 하달의 새 워크트리에 앞 이슈의 파일이 보이고, 반영은 h1부터만 된다', T, async () => {
+test('--base(8-31): 반영 전 하달 h1 위에서 시작한 하달의 새 워크트리에 앞 이슈의 파일이 보이고, 반영은 h1부터만 된다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = setup();
   const s45 = priorHandoff(f, 'h1', 45, 'quickstart.md');
   writeFileSync(`${f.run}/handoffs/h1/dispatch.json`, JSON.stringify({ team: 'plan', mode: 'work', base: null }));
@@ -388,7 +390,7 @@ test('훅(8-31): 코디네이터는 run-operator --base h<N>을 쓸 수 있고 �
   assert.equal(c('node C:/h/operator/run-operator.mjs --issues 46 --base h1 --base h2'), false);
 });
 
-test('훅(8-31): 세션 설정은 시작 지점이 있을 때만 --base-handoff를 붙이고, guard는 그 값을 operator-work에만 받는다', () => {
+test('훅(8-31): 세션 설정은 시작 지점이 있을 때만 --base-handoff를 붙이고, guard는 그 값을 operator-work에만 받는다', { skip: skipNoNative }, () => {
   assert.doesNotMatch(sessionSettings({ mode: 'work', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h' }).hooks.PreToolUse[0].hooks[0].command, /base-handoff/);
   assert.match(sessionSettings({ mode: 'work', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h', baseHandoff: 'h1' }).hooks.PreToolUse[0].hooks[0].command, / --base-handoff h1$/);
   assert.throws(() => sessionSettings({ mode: 'research', handoff: 'h2', run: 'C:/r', harnessDir: 'C:/h', issue: 4, baseHandoff: 'h1' }));

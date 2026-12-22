@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadOperatorConfig, ConfigError, AGY_GEMINI_RUNNER } from '../operator/config.mjs';
+import { loadOperatorConfig, ConfigError, AGY_GEMINI_RUNNER } from '../../scripts/parity/oracle/operator/config.mjs';
 
 const defaultFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'operator', 'operator.config.json');
 const base = () => JSON.parse(readFileSync(defaultFile, 'utf8'));
@@ -17,7 +17,7 @@ function write(obj) {
 
 test('기본 파일을 읽는다', () => {
   const c = loadOperatorConfig(defaultFile);
-  assert.deepEqual(c.allowedModels, ['claude', 'gemini', 'muse']);
+  assert.deepEqual(c.allowedModels, ['claude', 'gemini', 'muse', 'opencode']);
   assert.equal(c.workerRetries, 2);
   assert.equal(c.rejectLimit, 5); // 결정 8-44: 스스로 고치는 재작업은 5번까지
   assert.equal(c.noReportRetries, 2); // 소유자 결정 2-4·8-4: 결과 없음은 2회 다시 시킨다
@@ -111,8 +111,13 @@ test('runners의 선택 키(cli, via, modelId, temporary)를 검사한다', () =
   // 결정 8-59: claude는 Claude Code로 직접 띄운다. gemini·muse는 이슈 #26의 Pi 그대로. 임시 표시(F5·F6)는 없앴다.
   assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => [c.runners[m].cli, c.runners[m].via, c.runners[m].temporary ?? null]), [['claude', 'direct', null], ['pi', 'pi', null], ['pi', 'pi', null]]);
   assert.deepEqual(c.runners.claude.command, ['claude', '-p', '--model', 'claude-sonnet-5-5', '--output-format', 'stream-json', '--verbose']);
-  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => c.runners[m].modelId), ['claude-sonnet-5-5', 'google/gemini-4-hydrogen:medium', 'meta/muse-spark-1.3-contributor']);
+  assert.deepEqual(['claude', 'gemini', 'muse'].map((m) => c.runners[m].modelId), ['claude-sonnet-5-5', 'google/gemini-4-hydrogen:medium', 'meta/muse-spark-1.3']);
   assert.deepEqual(c.runners.gemini.secretEnv, ['GEMINI_API_KEY']);
+  // opencode는 Pi로 OpenCode Go를 부른다. 지정한 이슈에서만 쓰도록 Jev 라우팅의 보기에는 넣지 않는다.
+  assert.deepEqual([c.runners.opencode.cli, c.runners.opencode.via, c.runners.opencode.secretEnv], ['pi', 'pi', ['OPENCODE_API_KEY']]);
+  assert.ok(c.runners.opencode.modelId.startsWith('opencode-go/'));
+  assert.equal(c.runners.opencode.command.at(-1), c.runners.opencode.modelId);
+  assert.equal('opencode' in c.jev.routing.workerModels, false);
   // 소유자 결정 8-16: claude는 난이도별로 haiku(쉬움)·sonnet(어려움). 난이도를 모르면 기본 modelId(sonnet).
   assert.deepEqual(c.runners.claude.tiers, { 쉬움: 'claude-haiku-5-5', 어려움: 'claude-sonnet-5-5' });
   assert.deepEqual(Object.keys(c.jev.routing.difficulty), ['쉬움', '어려움']);
@@ -173,7 +178,8 @@ test('#44: jev 블록 — 기본값은 고정 버전 ID와 0.7/0.3, 라우팅 �
   assert.equal(c.jev.model, 'jev-1.14.0');
   assert.equal(c.jev.yes, 0.7);
   assert.equal(c.jev.no, 0.3);
-  assert.deepEqual(Object.keys(c.jev.routing.workerModels), c.allowedModels);
+  // opencode는 일부러 뺀다: Jev가 고르지 않고, 이슈에 이름을 적은 때만 쓴다.
+  assert.deepEqual(Object.keys(c.jev.routing.workerModels), c.allowedModels.filter((m) => m !== 'opencode'));
   assert.deepEqual(Object.keys(c.jev.routing.types), ['작업', '조사']);
   assert.ok(!c.allowedModels.includes('jev'), 'Jev는 워커가 아니다');
 });

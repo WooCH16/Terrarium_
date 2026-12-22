@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { runPreflight, formatReport, MIN_PROVIDERS } from '../preflight.mjs';
+import { runPreflight, formatReport, MIN_PROVIDERS } from '../../scripts/parity/oracle/preflight.mjs';
 import { parseUsage } from '../operator/agy-check.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CFG = {
@@ -121,7 +122,7 @@ test('#21: claude CLI는 코디네이터 검사와 모델 검사에서 한 번�
   assert.equal(d.calls.filter((c) => c === 'claude --version').length, 1);
 });
 
-test('#21: 명령줄 사용법 오류는 종료 코드 2', () => {
+test('#21: 명령줄 사용법 오류는 종료 코드 2', { skip: skipNoNative }, () => {
   for (const args of [['--bogus'], ['--repo'], ['--repo', 'not a repo'], ['--run'], ['--run', 'no-such-folder']]) {
     const r = spawnSync(process.execPath, [join(harnessDir, 'preflight.mjs'), ...args], { encoding: 'utf8' });
     assert.equal(r.status, 2, args.join(' '));
@@ -145,6 +146,33 @@ test('#26: Pi로 띄우는 모델은 pi auth check --model로 계정 준비까�
   assert.deepEqual(res.models.map((m) => [m.model, m.ok]), [['claude', false], ['muse', true]]);
   assert.match(res.models[0].detail, /not_ready.*pi auth login/);
   assert.equal(res.providers, 1);
+});
+
+// 문제 기록 66·67: 로그인이 있어도 그 모델을 쓸 권한이 없을 수 있다. 모델을 한 번 불러 봐야 안다.
+test('Pi 모델은 짧은 요청을 한 번 보내 보고, 접근 권한이 없다는 답이면 쓸 수 없다고 한다', () => {
+  const cfg = { allowedModels: ['muse'], runners: { muse: { cli: 'pi', command: ['pi'], modelId: 'meta/muse-x' } } };
+  const ask = 'pi -p --model meta/muse-x --no-session --no-tools --no-extensions --no-skills --no-mcp --no-context-files --no-prompt-templates --no-themes --no-approve Reply with OK.';
+  const muse = (r, more = {}) => { const d = deps({ out: { [ask]: r, ...more } }); return { m: runPreflight({}, { ...d, cfg }).models[0], calls: d.calls }; };
+  const good = muse({ status: 0, stdout: 'OK\n', stderr: '' });
+  assert.equal(good.m.ok, true);
+  assert.match(good.m.detail, /계정 준비됨\(meta\/muse-x\), 모델 응답 확인$/);
+  assert.equal(good.calls.filter((c) => c === ask).length, 1, '한 번만 부른다');
+  for (const stderr of ['meta API error (404): {"code":"model_not_found","message":"x"}', 'API error (403): forbidden', 'API error (401): bad key sk-secret', '{"error":{"code":404,"status":"NOT_FOUND"}}', '{"error":{"code":400,"status":"INVALID_ARGUMENT","reason":"API_KEY_INVALID"}}']) {
+    const { m } = muse({ status: 1, stdout: '', stderr });
+    assert.equal(m.ok, false, stderr);
+    assert.match(m.detail, /모델 접근 권한 없음\(meta\/muse-x\)/);
+    assert.ok(!m.detail.includes('sk-secret'), '제공사 오류 글은 옮기지 않는다');
+  }
+  // 분명한 거절이 아니면 막지 않는다. 네트워크가 잠깐 나빠서 시작이 잠기면 안 된다.
+  for (const r of [{ status: -1, stdout: '', stderr: '', error: 'spawnSync pi ETIMEDOUT' }, { status: 1, stdout: '', stderr: 'API error (429): rate limited' }, { status: 1, stdout: '', stderr: 'API error (503): overloaded, request 404123' }, { status: 1, stdout: '', stderr: 'getaddrinfo ENOTFOUND api.example' }]) {
+    const { m } = muse(r);
+    assert.equal(m.ok, true, r.stderr || r.error);
+    assert.match(m.detail, /모델 응답은 확인 못 함\(meta\/muse-x\)/);
+  }
+  // 계정이 준비되지 않았으면 부르지 않는다
+  const out = muse({ status: 0, stdout: '', stderr: '' }, { 'pi auth check --model meta/muse-x': { status: 1, stdout: 'not_ready\n', stderr: '' } });
+  assert.equal(out.m.ok, false);
+  assert.ok(!out.calls.includes(ask));
 });
 
 test('#26: secretEnv가 있는 모델은 비밀값이 없으면 쓸 수 없고, 있으면 확인 명령에만 넘기며 결과에 값이 없다', () => {

@@ -3,10 +3,11 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { main as draftMain, draftText } from '../operator/result-draft.mjs';
-import { reviewedReports } from '../operator/run-operator.mjs';
-import { reportProblems, issueCriteria } from '../operator/jev-review.mjs';
-import { decide } from '../policy.mjs';
+import { reviewedReports } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { reportProblems, issueCriteria } from '../../scripts/parity/oracle/operator/jev-review.mjs';
+import { decide } from '../../scripts/parity/oracle/policy.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const draftMain = rustMain('result-draft');
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -21,7 +22,7 @@ const BODY = [
   '## 의존하는 이슈', '없음', '',
 ].join('\n');
 
-test('R8-2: 보고서 초안은 이슈의 기준을 글자 그대로 옮기고, 칸만 채우면 리뷰어 코드 검사를 통과한다', async () => {
+test('R8-2: 보고서 초안은 이슈의 기준을 글자 그대로 옮기고, 칸만 채우면 리뷰어 코드 검사를 통과한다', { skip: skipNoRustCmd }, async () => {
   const run = fwd(mkdtempSync(`${fwd(tmpdir())}/draft-`));
   made.push(run);
   mkdirSync(`${run}/issues`, { recursive: true });
@@ -36,7 +37,6 @@ test('R8-2: 보고서 초안은 이슈의 기준을 글자 그대로 옮기고, 
   assert.deepEqual(problems, []);
   assert.equal(await draftMain(['--handoff', 'h3'], { HARNESS_RUN_DIR: run }, { write: () => {} }), 2);
   assert.equal(await draftMain(['--handoff', 'h3', '--issue', '13'], { HARNESS_RUN_DIR: run }, { write: () => {}, fetchBody: async () => '## 목표\nx' }), 2);
-  assert.match(draftText({ issue: 1, criteria: ['a'], commit: null }), /^커밋 해시: 없음$/m);
 });
 
 test('R8-3: 재작업 횟수는 리뷰어 판정을 받은 보고서로 센다(판정 없는 실패 보고서는 세지 않는다)', () => {
@@ -57,15 +57,15 @@ test('R8-4: 오퍼레이터는 같은 하달의 통합 브랜치를 기준으로
 });
 
 test('fable 조언 2: 재작업 한도를 넘은 이슈는 거부목록(규칙 9번·시나리오 9), 합치기 시험 환경은 허용 목록', async () => {
-  const src = readFileSync(new URL('../operator/run-operator.mjs', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../scripts/parity/oracle/operator/run-operator.mjs', import.meta.url), 'utf8');
   assert.match(src, /reviewed > operatorConfig\.rejectLimit\) \{ await gh\.setState\(n, LABEL\.거부목록\)/);
-  const { workerEnv } = await import('../operator/run-worker.mjs');
-  const merge = readFileSync(new URL('../operator/merge-adapter.mjs', import.meta.url), 'utf8');
+  const { workerEnv } = await import('../../scripts/parity/oracle/operator/run-worker.mjs');
+  const merge = readFileSync(new URL('../../scripts/parity/oracle/operator/merge-adapter.mjs', import.meta.url), 'utf8');
   assert.match(merge, /const env = workerEnv\(base\);/);
   assert.equal(workerEnv({ TYPESAFE_API_KEY: 'x', PATH: 'p' }).TYPESAFE_API_KEY, undefined);
 });
 
-test('fable 조언 2: 보고서 초안은 워커가 커밋을 못 냈으면(브랜치 끝이 main이나 다른 이슈 브랜치와 같음) 해시를 없음으로', async () => {
+test('fable 조언 2: 보고서 초안은 워커가 커밋을 못 냈으면(브랜치 끝이 main이나 다른 이슈 브랜치와 같음) 해시를 없음으로', { skip: skipNoRustCmd }, async () => {
   const run = fwd(mkdtempSync(`${fwd(tmpdir())}/draft2-`));
   made.push(run);
   writeFileSync(`${run}/harness.json`, JSON.stringify({ designatedRepo: 'o/r', issuesClone: `${run}/issues`, targetProject: `${run}/memo` }));

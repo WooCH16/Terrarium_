@@ -19,7 +19,7 @@
 ## 방식 (어시스턴트가 정한 것, 결정 8-69)
 - **명령 모양은 바꾸지 않는다.** 안전장치의 허용 목록이 `node <하네스>/operator/<이름>.mjs` 모양이라, 그 파일은 남기고 안에서 같은 인자로 Rust 실행 파일을 부른다. 지침·옛 실행 폴더가 그대로 동작한다. exe를 직접 부르게 바꾸는 것(허용 목록 수정, Node 제거)은 마지막의 별도 단계이며 소유자가 정한다.
 - 실행 파일은 `harness/bin/`(안전장치가 쓰기를 막는 하네스 폴더 안)에 둔다. 환경 변수로 아무 실행 파일이나 고르게 하지 않는다(시험 전용 제외).
-- 실행 파일이 없으면 Node 판이 그대로 돈다.
+- 실행 파일이 없으면 Node 판이 그대로 돌았다. **결정 8-77부터는 닫는다**(명령은 종료 코드 127, 안전장치 훅은 거부). 아래 "Node 구현 정리".
 - 함수 단위 시험은 손으로 다시 쓰지 않고, 시험이 부르는 함수의 입력·결과를 기록해 Rust에 재생한다(1차의 코퍼스 방식 확장). Node 모듈은 대응하는 Rust 시험이 생긴 뒤에만 지운다.
 
 ## 순서
@@ -29,14 +29,14 @@
 | 1 | 앱 기준 자료(화면 캡처, `window.terrarium` 계약 기록), 껍데기 시험(MinGW → `wry`/`tao` → WebView2 → ConPTY → 터미널). 시간 상한 4시간, 실패하면 기록하고 2로 | 화면이 Rust 창에 뜬다 | **통과**(아래) |
 | 2 | 잎 모듈: `protocol`·`issue-body`·`report`·`config`·`handoff`·`decision`·`worker-slots`·`github-flow`·`env-file`·`worker-env` | 함수 재생 대조 | **옮김**(2026-12-16): 10개와 프로세스 실행 도우미. 함수 코퍼스 1,181건과 무작위 대조(잎 모듈·설정·흐름·가짜 gh·로컬 저장소·자리 표)가 모두 같음. 대조 없음: 자원 측정(`createSampler`), 메모리 실측에 따르는 자동 한도(`currentLimit`), `poll`, 자리를 기다리는 반복(Rust 단위 시험만). `node scripts/parity/run-all.mjs`로 한 번에 돌린다. 아직 명령에 연결하지 않음 |
 | 3 | `launch`·`model-exec`(서로 참조)·`background`·`runners`·`jev` | 함수 재생 + 가짜 세션 | **옮김**(2026-12-16): 순수한 부분은 무작위 76,500건, 네트워크·git·자식 프로세스는 직접 대조 139건이 같음. 대조 없음: 분리 실행의 띄우기·기다리기(`startAndWait`·`waitFor`·`cliEntry`)는 4단계의 명령 시험에서 확인. 빌드에 MinGW `dlltool`이 PATH에 있어야 함 |
-| 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **옮김**(2026-12-16): 명령 9개를 옮기고 진입 파일에 연결. `harness/bin/terrarium-harness.exe`가 있으면 Rust로, 없으면 Node로 돈다(`harness/native.mjs`, 만들기 `node scripts/build-native.mjs`, 지우기 `--remove`). 실행 파일은 저장소와 설치 파일에 넣지 않는다(`.gitignore`, `extraResources`의 `!bin/**`). 대조: 기존 시험 487개가 Rust `main`으로 통과, 워커 16가지 상황의 결과물(`worker-diff.mjs`), 진입 파일 22건과 분리 실행·대기의 교차 읽기(`entry-diff.mjs`). 대조 없음: 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우(Rust·Node 섞임) |
+| 4 | 명령: `run-worker`·`run-operator`·`run-research`·`run-reviewer`·`stop-operator`·`wait-operator`·`route-issue`·`result-draft`·`ask-advisor` | 명령 시험(같은 시험을 진입 파일로) | **옮김**(2026-12-16): 명령 9개를 옮기고 진입 파일에 연결. `harness/bin/terrarium-harness.exe`가 있으면 Rust로, 없으면 Node로 돌았다(결정 8-77부터 없으면 닫힌다)(`harness/native.mjs`, 만들기 `node scripts/build-native.mjs`, 지우기 `--remove`). 실행 파일은 저장소와 설치 파일에 넣지 않는다(`.gitignore`, `extraResources`의 `!bin/**`). 대조: 기존 시험 487개가 Rust `main`으로 통과, 워커 16가지 상황의 결과물(`worker-diff.mjs`), 진입 파일 22건과 분리 실행·대기의 교차 읽기(`entry-diff.mjs`). 대조 없음: 진짜 agy의 버전 확인, 여러 워커가 자리를 두고 겨루는 경우(Rust·Node 섞임) |
 | 5 | `merge-adapter`(`run-operator`와 서로 참조)·`push-branch`·`run-train` | 명령 시험 | **옮김**(2026-12-17): `merge-adapter`(enqueue·land·reflect)·`push-branch`·`run-train`을 옮기고 진입 파일에 연결. 합치기 시험은 어댑터 자체(`createLocalSequential`)도 Rust로 바꿔 끼워 돌린다(`enqueue` 52번·`land` 94번). 판단 함수 4개는 무작위 13,000건, 진짜 git·진짜 `node --test`·가짜 gh로 enqueue→reflect가 같음(`merge-diff.mjs`). 대조 없음: 진짜 원격 저장소와 Actions, Node와 Rust가 같은 순간에 잠금을 겨루는 경우(잠금 파일 모양은 같음) |
 | 6 | `setup`·`preflight`·`github-workflows`·`guard` 연결·`agy-guard`·`agy-mcp`·`agy-verify`(`classifyCommand`는 `pi-ask.js`와 두 벌이 되므로 별도 대조 코퍼스) | 설치 → 사전 점검 → 하달 | **옮김**(2026-12-17): `setup`(워크플로 넣기 포함)·`preflight`·`agy-guard`·`agy-mcp`·`agy-verify`·압축 알림. 훅과 설정에 적는 명령(`node "<하네스>/guard.mjs"` …)은 그대로다. **안전장치 연결(2026-12-18, 결정 8-74):** 처음에는 빠져 있었다(훅이 실제 하달에서도 Node로 돌았다). 이제 `guard.mjs`가 `harness/bin`의 하네스 실행 파일에 `guard` 명령으로 판정을 넘긴다(`harness/native.mjs`의 `runNativeGuard`). 실행 파일이 없거나 시작조차 못 하면(실행 파일이 아님·DLL 없음) 지금처럼 Node가 판정하고, 시작했는데 종료 코드가 0·2가 아니거나 신호로 죽거나 50초를 넘기면 거부한다. 새 환경 변수는 없다(`HARNESS_GUARD_BIN`은 앱이 쓰지 않는 시험·측정용으로만 남음). 호출당 시간은 Node 판 약 73ms, 연결 경로 약 78ms, 실행 파일을 직접 부르면 약 39ms이다(결정 8-74의 측정). 대조: 설치 56번의 만든 폴더 전체와 서로의 폴더 `--refresh --check`(`setup-diff.mjs`), 사전 점검 4,000건과 이 PC의 진짜 도구, 명령 판별 4만 건, `agy` 훅·묻기 581건(`agy-diff.mjs`), 가짜 `agy` 확인 18가지(`agy-verify-diff.mjs`). 대조 없음: 진짜 `agy`, 진짜 GitHub 저장소 만들기, 터미널에서의 워크플로 질문 |
 | 7 | 앱 본체(`main.js`·`lib`)를 Rust 껍데기로 | 위 앱 조건 | **옮김, 일부 미완료**(2026-12-17): `rust/src/app/`(판단)와 `rust/shell/`(창·웹뷰·터미널). `app/tower`·`app/renderer` 변경 0. 아래 "7단계 결과". 미완료: 설치 프로그램, 자동 업데이트 |
 | 8 | 실제 하달 확인 | 하달 1~3번 | |
 
 ## 7단계에서 대조하지 않은 것
-- 앱 시험 72개는 Node 모듈(`app/lib`)만 돌린다. Rust 쪽 `app/`의 판단(터미널 입력, 링크, 미리보기, 한도 창, 관제탑 흐름, 실행 폴더 읽기)은 무작위 대조(`fuzz-app.mjs`)가 보지만, 실행 파일 호출·설치·규칙 갱신·Gemini·키 저장의 입력 검사는 함수 대조가 없다(스모크와 키 호환 시험이 일부만 지난다).
+- 앱 시험 72개는 Node 모듈(`app/lib`)만 돌린다. Rust 쪽 `app/`의 판단(터미널 입력, 링크, 미리보기, 한도 창, 관제탑 흐름, 실행 폴더 읽기)은 무작위 대조(`fuzz-app.mjs`)가 보지만, 실행 파일 호출·설치·규칙 갱신·Gemini·키 저장의 입력 검사는 함수 대조가 없다(스모크와 키 호환 시험이 일부만 지난다). (2026-12-21: 앱 로직의 기대값을 `rust/tests/golden/fn-app.jsonl`에 얼리고 이름 있는 시험을 Rust로 옮겼다. 위의 설치·규칙 갱신·Gemini·키 저장도 이제 Rust 시험이 본다. [대응표](checks/app-test-port.md))
 - 폴더 고르기 창, 로그인 창, 설치의 동의 대화상자는 스모크에서 건너뛴다.
 - 설치 처리(`install`, `originRepo`)는 "릴리스 준비"에서 함수 대조를 더했다. 그 위의 동의 대화상자 흐름은 코드를 원본과 나란히 읽었을 뿐 돌려 보지 않았다.
 - **실제 입력:** 시험은 개발자 도구 규약으로 넣어 운영체제 초점을 거치지 않는다. 진짜 키보드(한글 조합 포함), 제목 줄 끌기, 위 가장자리 크기 조절, 최대화·창 붙이기는 사람이 배포 폴더의 앱으로 확인해야 한다.
@@ -81,7 +81,7 @@
 - **WebView2가 없을 때:** 감지 키를 없는 값으로 바꾼 설치 파일이 안내를 띄우고 종료 코드 2로 끝나며 아무것도 깔지 않았다.
 - **고지:** `rust/THIRD_PARTY_LICENSES.txt`(`node scripts/rust-licenses.mjs`). `Cargo.lock`이 바뀌면 `harness/test/rust-licenses.test.mjs`가 잡는다.
 - **설치 처리 대조:** `install`·`originRepo` 4,000건을 더해 45,073건 같음(결과와 부른 명령줄).
-- **확인하지 않은 것:** 실제 데이터가 있는 0.3.15에서 올라가는 것(연습은 빈 Electron 판), Windows 10, 코드 서명(전과 같이 없음), CI는 Rust를 빌드하지 않음, 한글 입력·창 끌기·크기 조절. 자동 업데이트에는 되돌리기가 없으므로 첫 Rust 판을 미리보기로 낼지는 소유자가 정한다.
+- **확인하지 않은 것:** 실제 데이터가 있는 0.3.15에서 올라가는 것(연습은 빈 Electron 판), Windows 10, 코드 서명(전과 같이 없음), 한글 입력·창 끌기·크기 조절. 자동 업데이트에는 되돌리기가 없으므로 첫 Rust 판을 미리보기로 낼지는 소유자가 정한다.
 
 ## 실제 하달 결과 (2026-12-18)
 시험용 빌드(임시 설정 폴더)와 Rust 하네스 실행 파일로, 시험용 비공개 저장소에 하달 1번(승인 한도 3번).
@@ -94,6 +94,22 @@
 안전장치를 Rust에 연결한 뒤(결정 8-74)의 확인(2026-12-18):
 - **한 일:** 훅 입력을 직접 넣는 `harness/operator/e2e/smoke.mjs --dry`(모델·네트워크 호출 없음)를 실행 파일이 있을 때와 없을 때 돌렸다. 사고 시도 12건의 판정이 같다(사유 문장에 든 임시 폴더 이름만 다르다). 도는 동안 프로세스를 표본으로 잡아 `terrarium-harness.exe`가 `guard.mjs`(node)의 자식으로 뜨는 것을 확인했다.
 - **하지 못한 것(보류):** 실제 Claude Code 세션이 훅을 부르는 길의 확인. 이 목표는 자리를 비운 채 돌았고, 풀 하달은 사용자가 넣은 Jev 키가 있어야 하는데 키 파일 읽기가 자동 모드에서 거부됐다. 새 폴더에서 Claude Code를 직접 띄워 보는 길도 폴더 신뢰 대화상자(사용자만 수락)에 막혔고, 설정 파일로 우회하지 않았다. 하달 3번 중 1번만 썼고 이 확인에는 쓰지 않았다. 사용자가 새 시험 앱에서 하달을 한 번 돌려 `guard.log`와 프로세스를 보면 닫힌다.
+
+## CI (2026-12-18, 결정 8-76·8-77)
+CI에 `rust` 작업을 더했다(`.github/workflows/ci.yml`). 전에는 CI가 Rust를 빌드하지 않았다.
+- **무엇을 돌리나:** windows 러너, 툴체인 `1.100.1-x86_64-pc-windows-gnu`(로컬 빌드와 같은 버전·GNU 타깃), 다섯 갈래를 병렬로. `core`(cargo 빌드·`cargo test`(골든 재생 포함)·코퍼스·무작위·직접 대조), `commands`(명령 시험·워커 대조·guard 파일시스템), `shell`(껍데기 빌드·단위 시험·라이선스 재생성 뒤 diff 없음), `harness-fast`·`harness-slow`(실행 파일을 만든 뒤 하네스 Node 시험 전체. 8-77부터). 대조 스크립트는 `node scripts/parity/run-all.mjs --group <갈래>`다.
+- **걸린 시간(러너 속도에 따라 다름):** 가장 긴 갈래가 약 9~13분. 한 줄로 돌리면 19~25분이다.
+- **넣지 않은 것:** 화면이 필요한 `rust/shell/test/run.mjs`(흔들림)와 설치·업그레이드 연습(`upgrade.mjs`)은 로컬에서만 돈다.
+- **러너와 로컬의 차이:** 러너의 MinGW는 gcc 15.2.0이고 로컬 배포 빌드는 WinLibs 16.2.0이다. 같은 소스·같은 툴체인 버전이지만 컴파일러가 달라 CI 산출물과 배포 산출물이 같다고는 못 한다(문제 기록 58).
+- **확인:** 푸시한 커밋에서 네 갈래와 `check`·`harness-unit`이 통과했고, 일부러 실패하는 Rust 시험을 넣은 임시 브랜치에서는 `rust (core)`가 실패했다.
+
+## Node 구현 정리 (2026-12-18, 결정 8-77)
+소유자가 "CI에 Rust 빌드를 넣고, 통과하면 Node 구현을 제거한다"를 맡겼다. 파일별 분류·이유·다시 여는 조건은 [node-removal-inventory.md](checks/node-removal-inventory.md)다.
+- **실행 경로는 전부 닫았다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일만 부른다. 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않는다: 명령은 종료 코드 127, 안전장치 훅(`guard.mjs`)은 거부(2). `guard.mjs`·`setup.mjs`의 Node 본체와 다른 진입 파일의 Node 실행 본문·폴백을 지웠다.
+- **Node 모듈은 `harness/` 밖 `scripts/parity/oracle/`로 옮기고 남는 소비자가 없던 6개와, 시험을 실행 파일 기반으로 옮긴 8개는 지웠다(결정 8-78, 8-79).** 판정·프로토콜·설정·흐름·명령 본문 모듈 26개가 남아 있고 어떤 진입 파일도 실행하지 않으며 설치 파일에도 들어가지 않는다. 남은 이유: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 앱 시험·대조 스크립트·e2e가 불러 쓴다. Electron 앱이 설치 폴더에서 직접 쓰는 5개 파일(`model-exec`·`worker-slots`·`agy-check`·`worker-env`·`kill-tree`)은 `harness/operator/`에 Node 구현 그대로 남는다. `harness/e2e/`·`harness/stubs/*.mjs`는 설치 파일에서 뺐다. 남은 것을 지우려면 그 모듈의 함수 시험을 Rust 시험으로 옮길 수 있어야 한다(옮길 수 없는 것: `stop-operator`·`push-branch`·`run-train`).
+- **골든:** 판정 변형 16,565건 전부와 함수 무작위 표본 5,320건을 `rust/tests/golden`에 얼려 `cargo test`가 Node 없이 재생한다(`node scripts/parity/freeze-golden.mjs`). 입력이 임시 파일에 기대는 무작위 대조(설정·흐름·파일·프로세스·사전 점검)는 얼리지 못해 Node 기준으로 계속 돈다.
+- **퇴역한 대조 여섯:** 진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인. Node 쪽 진입 파일이 닫혀 비교 대상이 없다. 마지막 통과: `f9fe986`(실행 50302248969), `8ce7303`(실행 50310711437). 대신 윈도우 `harness-fast`·`harness-slow`가 실행 파일을 쓴 시험 전체를 돌린다.
+- **시험:** 진입 파일을 띄우는 시험 95개는 ubuntu에서 건너뛰고(`skipNoNative`) 윈도우 갈래에서 돈다(전체 개수는 그대로).
 
 ## 원본과 일부러 다르게 한 것
 

@@ -5,10 +5,11 @@ import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
+import { harnessModule } from './module-path.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const load = (m) => import(pathToFileURL(join(root, 'harness', m)).href);
+const load = (m) => import(pathToFileURL(harnessModule(root, m)).href);
 const runners = await load('operator/runners.mjs');
 const exec = await load('operator/model-exec.mjs');
 const jev = await load('operator/jev.mjs');

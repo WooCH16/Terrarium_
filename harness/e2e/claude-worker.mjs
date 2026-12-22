@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { pathToFileURL } from 'node:url';
 
 const [harness, base] = process.argv.slice(2).map((p) => p.replace(/\\/g, '/'));
-const { main } = await import(pathToFileURL(`${harness}/operator/run-worker.mjs`).href);
+const { main } = await import(pathToFileURL(`${harness}/../scripts/parity/oracle/operator/run-worker.mjs`).href);
 
 const run = `${base}/run`;
 const target = `${base}/target`;

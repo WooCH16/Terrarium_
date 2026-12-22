@@ -247,7 +247,7 @@ impl Observer {
 /// 요청한 모델 값과 출력에서 읽은 실제 모델 이름이 맞는지.
 pub fn model_matches(kind: &str, actual: Option<&str>) -> bool {
     let family = match kind {
-        "claude" | "gemini" | "muse" => kind,
+        "claude" | "gemini" | "muse" | "opencode" => kind,
         _ => return false,
     };
     actual.is_some_and(|a| !a.is_empty() && a.to_lowercase().contains(family))

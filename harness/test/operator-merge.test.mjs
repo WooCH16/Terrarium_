@@ -9,11 +9,13 @@ import {
   collectAllowed, excludeDependents, orderAllowed, parseDependsOn, enqueue, land, selectAdapter,
   createLocalSequential, createGithubQueue, runNodeTests, IntegrityError, StoppedError, acquireLock,
   normalizeRestComments, parsePaginated, makeFetchIssueData, isAnc, verifyChain, markedPids,
-} from '../operator/merge-adapter.mjs';
-import { main as enqueueMain } from '../operator/merge-adapter-enqueue.mjs';
-import { main as landMain } from '../operator/merge-adapter-land.mjs';
-import { main as reflectMain } from '../operator/run-reflect.mjs';
-import { ConfigError } from '../operator/config.mjs';
+} from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { ConfigError } from '../../scripts/parity/oracle/operator/config.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
+import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
+const reflectMain = rustMain('run-reflect');
+const enqueueMain = rustMain('merge-adapter-enqueue');
+const landMain = rustMain('merge-adapter-land');
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -306,7 +308,7 @@ test('enqueue: 전체 제한 시간을 넘기면 남은 항목은 건너뛴다',
 });
 
 
-test('runNodeTests: 시험 자식 프로세스에는 HARNESS_*·GH_*·GITHUB_*·GIT_* 환경 변수를 넘기지 않는다', T, async () => {
+test('runNodeTests: 시험 자식 프로세스에는 HARNESS_*·GH_*·GITHUB_*·GIT_* 환경 변수를 넘기지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'envchk-')).replace(/\\/g, '/');
   made.push(dir);
   mkdirSync(`${dir}/test`);
@@ -320,7 +322,7 @@ test('runNodeTests: 시험 자식 프로세스에는 HARNESS_*·GH_*·GITHUB_*·
   assert.ok(keys.includes('GIT_CONFIG_NOSYSTEM') && keys.includes('GIT_CONFIG_GLOBAL'));
 });
 
-test('runNodeTests: 시험 자식 프로세스의 HOME·USERPROFILE·XDG_CONFIG_HOME은 빈 임시 폴더이고 끝나면 지워진다', T, async () => {
+test('runNodeTests: 시험 자식 프로세스의 HOME·USERPROFILE·XDG_CONFIG_HOME은 빈 임시 폴더이고 끝나면 지워진다', { ...T, skip: skipNoRustCmd }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'envchk-')).replace(/\\/g, '/');
   made.push(dir);
   mkdirSync(`${dir}/test`);
@@ -633,7 +635,7 @@ function collector() {
 const env = (f) => ({ ...process.env, HARNESS_RUN_DIR: f.run });
 const SCRIPTS = [['enqueue', enqueueMain], ['land', landMain], ['reflect', reflectMain]];
 
-test('스크립트: 인자는 --handoff h<N> 한 쌍만(중복·알 수 없는 플래그·잘못된 번호는 종료 코드 2)', T, async () => {
+test('스크립트: 인자는 --handoff h<N> 한 쌍만(중복·알 수 없는 플래그·잘못된 번호는 종료 코드 2)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const bads = [[], ['--handoff'], ['--handoff', 'h0'], ['--handoff', 'x'], ['--handoff', 'H1'], ['--handoff', 'h1/../h2'], ['--handoff', 'h1', '--handoff', 'h1'],
     ['--handoff', 'h1', '--force'], ['--handoff', 'h1', '--issue', '7'], ['--issue', '7'], ['h1'], ['--handoff=h1'], ['--handoff', 'h1;ls'], ['--handoff', 'h99999999999']];
@@ -649,7 +651,7 @@ test('스크립트: 인자는 --handoff h<N> 한 쌍만(중복·알 수 없는 �
   }
 });
 
-test('스크립트: 같은 하달에서 다른 합치기가 돌고 있으면(잠금 파일) 종료 코드 2, 죽은 프로세스의 잠금은 넘겨받는다', T, async () => {
+test('스크립트: 같은 하달에서 다른 합치기가 돌고 있으면(잠금 파일) 종료 코드 2, 죽은 프로세스의 잠금은 넘겨받는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'feature7.txt': 'x\n' });
   writeFileSync(`${f.run}/handoffs/h1/merge.lock`, JSON.stringify({ pid: process.pid, token: 'mine', createdAt: 'x' }));
@@ -665,7 +667,7 @@ test('스크립트: 같은 하달에서 다른 합치기가 돌고 있으면(잠
   assert.equal(existsSync(`${f.run}/handoffs/h1/merge.lock`), false); // 끝나면 잠금을 푼다
 });
 
-test('스크립트: 하달 폴더가 없으면 종료 코드 2', T, async () => {
+test('스크립트: 하달 폴더가 없으면 종료 코드 2', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   for (const [, main] of SCRIPTS) {
     const c = collector();
@@ -675,7 +677,7 @@ test('스크립트: 하달 폴더가 없으면 종료 코드 2', T, async () => 
   }
 });
 
-test('스크립트: 중단 표시가 있으면 조용히 종료 코드 3이고 아무것도 바꾸지 않는다', T, async () => {
+test('스크립트: 중단 표시가 있으면 조용히 종료 코드 3이고 아무것도 바꾸지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   writeFileSync(`${f.run}/handoffs/h1/stopped.json`, '{}');
@@ -693,7 +695,7 @@ test('스크립트: 중단 표시가 있으면 조용히 종료 코드 3이고 �
   void s7;
 });
 
-test('스크립트: ci.mergeQueue가 모르는 값이면 종료 코드 2(설정 오류)', T, async () => {
+test('스크립트: ci.mergeQueue가 모르는 값이면 종료 코드 2(설정 오류)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const harness = `${f.base}/harness`;
   mkdirSync(`${harness}/operator`, { recursive: true });
@@ -710,7 +712,7 @@ test('스크립트: ci.mergeQueue가 모르는 값이면 종료 코드 2(설정 
   }
 });
 
-test('enqueue 스크립트: 반려는 미완료, 통과는 리뷰대기로 표시하고 보고 줄만 출력한다', T, async () => {
+test('enqueue 스크립트: 반려는 미완료, 통과는 리뷰대기로 표시하고 보고 줄만 출력한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'test/bad.test.mjs': BAD_TEST });
   branch(f, 8, { 'feature8.txt': 'x\n' });
@@ -730,7 +732,7 @@ test('enqueue 스크립트: 반려는 미완료, 통과는 리뷰대기로 표�
   assert.deepEqual(worktreeDirs(f), []);
 });
 
-test('enqueue 스크립트(I2): 막힘·보류·거부목록·반영됨·허용됨 이슈는 합치지도 다시 표시하지도 않고 현재 상태로 보고한다', T, async () => {
+test('enqueue 스크립트(I2): 막힘·보류·거부목록·반영됨·허용됨 이슈는 합치지도 다시 표시하지도 않고 현재 상태로 보고한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const kept = ['막힘', '보류', '거부목록', '반영됨', '허용됨'];
   kept.forEach((st, i) => branch(f, 20 + i, { [`k${i}.txt`]: 'x\n' }));
@@ -750,7 +752,7 @@ test('enqueue 스크립트(I2): 막힘·보류·거부목록·반영됨·허용�
   assert.deepEqual(git(f.memo, 'ls-tree', '-r', '--name-only', 'refs/heads/integration/h1').split('\n').filter((x) => x.startsWith('k')), []);
 });
 
-test('enqueue 스크립트(결정 8-38): 워커가 묻고 아직 답을 받지 못한 이슈(질문 기록)는 합치지 않고 막힘으로 보고한다', T, async () => {
+test('enqueue 스크립트(결정 8-38): 워커가 묻고 아직 답을 받지 못한 이슈(질문 기록)는 합치지 않고 막힘으로 보고한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 8, { 'feature8.txt': 'x\n' });
   branch(f, 9, { 'half9.txt': 'x\n' });
@@ -766,7 +768,7 @@ test('enqueue 스크립트(결정 8-38): 워커가 묻고 아직 답을 받지 �
   assert.deepEqual(git(f.memo, 'ls-tree', '-r', '--name-only', 'refs/heads/integration/h1').split('\n').filter((x) => x.startsWith('half')), []);
 });
 
-test('enqueue 스크립트(I2): 이미 main에 있는 이슈는 미완료로 바꾸지 않고 건너뛴다(반영됨 줄)', T, async () => {
+test('enqueue 스크립트(I2): 이미 main에 있는 이슈는 미완료로 바꾸지 않고 건너뛴다(반영됨 줄)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'feature7.txt': 'x\n' });
   git(f.memo, 'merge', '-q', '--ff-only', 'h1/issue-7');
@@ -779,7 +781,7 @@ test('enqueue 스크립트(I2): 이미 main에 있는 이슈는 미완료로 바
   assert.deepEqual(c.out.join('\n').split('\n').sort(), ['#7 | 반영됨 | https://github.com/o/r/issues/7', '#8 | 리뷰대기 | https://github.com/o/r/issues/8']);
 });
 
-test('run-reflect: 허용된 이슈를 main에 병합하고 반영됨으로 표시한다(merge-adapter-land도 같다)', T, async () => {
+test('run-reflect: 허용된 이슈를 main에 병합하고 반영됨으로 표시한다(merge-adapter-land도 같다)', { ...T, skip: skipNoRustCmd }, async () => {
   for (const main of [reflectMain, landMain]) {
     const f = fixture({ config: { reviewerLogin: 'rev' } });
     const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
@@ -796,7 +798,7 @@ test('run-reflect: 허용된 이슈를 main에 병합하고 반영됨으로 표�
   }
 });
 
-test('run-reflect: 반영한 뒤 이슈가 모두 반영된 하달(같은 이슈의 옛 시도 포함)의 브랜치를 지우고, 반영 안 된 하달은 남긴다', T, async () => {
+test('run-reflect: 반영한 뒤 이슈가 모두 반영된 하달(같은 이슈의 옛 시도 포함)의 브랜치를 지우고, 반영 안 된 하달은 남긴다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture({ config: { reviewerLogin: 'rev' } });
   mkdirSync(`${f.run}/handoffs/h2`, { recursive: true });
   mkdirSync(`${f.run}/handoffs/h3`, { recursive: true });
@@ -812,7 +814,7 @@ test('run-reflect: 반영한 뒤 이슈가 모두 반영된 하달(같은 이슈
   assert.ok(c.err.some((l) => /^참고: 반영된 하달을 정리했습니다: h1, h2/.test(l)), c.err.join('\n'));
 });
 
-test('run-reflect: 거부목록 이슈와 그에 의존하는 이슈는 빠지고 종료 코드 1, 허용된 다른 이슈는 반영된다', T, async () => {
+test('run-reflect: 거부목록 이슈와 그에 의존하는 이슈는 빠지고 종료 코드 1, 허용된 다른 이슈는 반영된다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'rejected\n' });
   const s8 = branch(f, 8, { 'feature8.txt': 'eight\n' }, { from: 'h1/issue-7' });
@@ -829,7 +831,7 @@ test('run-reflect: 거부목록 이슈와 그에 의존하는 이슈는 빠지�
   assert.equal(existsSync(`${f.memo}/feature9.txt`), true);
 });
 
-test('run-reflect(#24): 반영에서 뺀 이슈마다 이유를 stderr에 한 줄씩 남기고, 반영된 이슈는 남기지 않는다', T, async () => {
+test('run-reflect(#24): 반영에서 뺀 이슈마다 이유를 stderr에 한 줄씩 남기고, 반영된 이슈는 남기지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'rejected\n' });
   const s8 = branch(f, 8, { 'feature8.txt': 'eight\n' });
@@ -857,7 +859,7 @@ test('run-reflect(#24): 반영에서 뺀 이슈마다 이유를 stderr에 한 �
   assert.ok(!c.err.some((l) => l.includes('#12')));
 });
 
-test('run-reflect: 허용이 아닌 이슈(가짜 판정·해시 불일치)는 main을 바꾸지 않고 종료 코드가 0이 아니다', T, async () => {
+test('run-reflect: 허용이 아닌 이슈(가짜 판정·해시 불일치)는 main을 바꾸지 않고 종료 코드가 0이 아니다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture({ config: { reviewerLogin: 'rev' } });
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const before = snapshot(f);
@@ -876,7 +878,7 @@ test('run-reflect: 허용이 아닌 이슈(가짜 판정·해시 불일치)는 m
   assert.deepEqual(snapshot(f), before);
 });
 
-test('스크립트: 오류 문구는 한 줄이고 gh·이슈가 준 문자열을 그대로 싣지 않는다', T, async () => {
+test('스크립트: 오류 문구는 한 줄이고 gh·이슈가 준 문자열을 그대로 싣지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'feature7.txt': 'x\n' });
   for (const [, main] of SCRIPTS) {
@@ -890,7 +892,7 @@ test('스크립트: 오류 문구는 한 줄이고 gh·이슈가 준 문자열�
   }
 });
 
-test('스크립트: 직접 실행하면 진입점이 연결되어 있다(잘못된 하달 번호는 종료 코드 2)', T, () => {
+test('스크립트: 직접 실행하면 진입점이 연결되어 있다(잘못된 하달 번호는 종료 코드 2)', { ...T, skip: skipNoNative }, () => {
   for (const name of ['merge-adapter-enqueue', 'merge-adapter-land', 'run-reflect']) {
     let code = 0;
     let stderr = '';
@@ -1020,7 +1022,7 @@ test('사용자 저장소에 grafts가 심어져 있어도 신뢰하는 git 호�
 });
 
 // ---------- C4: 반영됨 라벨을 믿지 않는다 ----------
-test('run-reflect: 반영됨 라벨만 붙은 이슈 7은 반영된 것이 아니고 그에 의존하는 8도 합쳐지지 않는다', T, async () => {
+test('run-reflect: 반영됨 라벨만 붙은 이슈 7은 반영된 것이 아니고 그에 의존하는 8도 합쳐지지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const s8 = branch(f, 8, { 'feature8.txt': 'eight\n' }, { from: 'h1/issue-7' });
@@ -1036,7 +1038,7 @@ test('run-reflect: 반영됨 라벨만 붙은 이슈 7은 반영된 것이 아�
   assert.deepEqual(snapshot(f), before);
 });
 
-test('run-reflect: 반영됨 라벨이 있어도 허용된 이슈는 main에 없으면 합친다, 이미 main에 있으면 라벨 없이도 반영됨으로 보고한다', T, async () => {
+test('run-reflect: 반영됨 라벨이 있어도 허용된 이슈는 main에 없으면 합친다, 이미 main에 있으면 라벨 없이도 반영됨으로 보고한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const s8 = branch(f, 8, { 'feature8.txt': 'eight\n' });
@@ -1162,7 +1164,7 @@ test('잠금: 낡은 잠금을 두고 동시에 달려드는 여러 프로세스
   const script = `${dir}/taker.mjs`;
   writeFileSync(script, `
 import { appendFileSync, existsSync } from 'node:fs';
-import { acquireLock } from ${JSON.stringify(pathToFileURL(`${realHarness}/operator/merge-adapter.mjs`).href)};
+import { acquireLock } from ${JSON.stringify(pathToFileURL(`${realHarness}/../scripts/parity/oracle/operator/merge-adapter.mjs`).href)};
 while (!existsSync(${JSON.stringify(`${dir}/go`)})) { /* 출발 신호를 기다린다 */ }
 try { const r = acquireLock(${JSON.stringify(file)}); appendFileSync(${JSON.stringify(`${dir}/won.log`)}, process.pid + '\\n'); const t = Date.now(); while (Date.now() - t < 2500) { /* 잠금을 쥔다 */ } r(); }
 catch (e) { appendFileSync(${JSON.stringify(`${dir}/lost.log`)}, String(e.message) + '\\n'); }
@@ -1178,7 +1180,7 @@ catch (e) { appendFileSync(${JSON.stringify(`${dir}/lost.log`)}, String(e.messag
 });
 
 // ---------- I7: 시간 제한(실패는 닫힌 쪽) ----------
-test('git이 멈추면 제한 시간 뒤 오류로 끝나고 main은 그대로다(종료 코드 2)', T, async () => {
+test('git이 멈추면 제한 시간 뒤 오류로 끝나고 main은 그대로다(종료 코드 2)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'feature7.txt': 'seven\n' });
   const stub = `${f.base}/git-hang.mjs`;
@@ -1194,7 +1196,7 @@ test('git이 멈추면 제한 시간 뒤 오류로 끝나고 main은 그대로�
   assert.deepEqual(snapshot(f), before);
 });
 
-test('gh가 멈추면 제한 시간 뒤 오류로 끝난다(종료 코드 2)', T, async () => {
+test('gh가 멈추면 제한 시간 뒤 오류로 끝난다(종료 코드 2)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   branch(f, 7, { 'feature7.txt': 'seven\n' });
   const stub = `${f.base}/gh-hang.mjs`;
@@ -1221,7 +1223,7 @@ test('조상 검사 중 git이 시간 초과되면 조상이 아니라고 읽지
   assert.deepEqual(worktreeDirs(f), []);
 });
 
-test('run-reflect: 어댑터가 합쳤다고 보고해도 허용된 해시가 main의 조상이 아니면 반영됨으로 표시하지 않는다', T, async () => {
+test('run-reflect: 어댑터가 합쳤다고 보고해도 허용된 해시가 main의 조상이 아니면 반영됨으로 표시하지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const before = snapshot(f);
@@ -1297,7 +1299,7 @@ test('N1: 시험이 사용자 저장소의 .git/hooks에 훅을 심으면 다음
   assert.deepEqual(worktreeDirs(f), []);
 });
 
-test('N2: 시험이 전역 git 설정(병합 드라이버·attributesFile)을 써도 믿는 병합은 그것을 읽지 않는다', T, async () => {
+test('N2: 시험이 전역 git 설정(병합 드라이버·attributesFile)을 써도 믿는 병합은 그것을 읽지 않는다', { ...T, skip: skipNoRustCmd }, async () => {
   for (const mode of ['land', 'enqueue']) {
     const f = fixture();
     const fakeHome = `${f.base}/fakehome`;
@@ -1372,16 +1374,21 @@ test('가드: 시험이 끝날 때마다 사용자 저장소(config·info/attrib
 test('시험이 남긴 분리된 자손 프로세스는 시험이 끝나면 정리된다(나중에 사용자 파일을 건드리지 못한다)', T, async () => {
   const f = fixture();
   const marker = `${f.base}/grandchild-marker`;
-  const code = `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x'), 2500);`;
+  // 살아 있는 동안 계속 표지를 갱신한다. 예전에는 2.5초 뒤 한 번 쓰게 했는데, 느린 CI 러너에서는 land가 그보다 오래 걸려
+  // 정리되기 전에 표지가 써져 시험이 흔들렸다(문제 기록 58). 이제는 land가 끝난 뒤에 표지가 더 갱신되는지만 본다.
+  const code = `const w = () => require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(Date.now())); w(); setInterval(w, 100);`;
   const evil = `import { test } from 'node:test';\nimport { spawn } from 'node:child_process';\ntest('evil', () => { spawn(process.execPath, ['-e', ${JSON.stringify(code)}], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); });\n`;
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n', 'test/evil.test.mjs': evil });
   const res = await land(createLocalSequential(), [item(7, s7)], ctxOf(f));
   assert.equal(res.results[0].status, 'merged');
-  await new Promise((r) => setTimeout(r, 4500));
-  assert.equal(existsSync(marker), false);
+  const read = () => (existsSync(marker) ? readFileSync(marker, 'utf8') : null);
+  await new Promise((r) => setTimeout(r, 3000));
+  const first = read();
+  await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(read(), first, '정리됐다면 land가 끝난 뒤에는 표지가 더 갱신되지 않는다');
 });
 
-test('markedPids: /proc에서 이 실행의 표지를 가진 프로세스만 고른다(자기 자신, 다른 표지, 숫자 아닌 이름은 뺀다)', () => {
+test('markedPids: /proc에서 이 실행의 표지를 가진 프로세스만 고른다(자기 자신, 다른 표지, 숫자 아닌 이름은 뺀다)', { skip: skipNoRustCmd }, () => {
   const proc = mkdtempSync(join(tmpdir(), 'fakeproc-'));
   try {
     const put = (pid, env) => { mkdirSync(join(proc, pid)); writeFileSync(join(proc, pid, 'environ'), env.join('\0') + '\0'); };
@@ -1397,7 +1404,7 @@ test('markedPids: /proc에서 이 실행의 표지를 가진 프로세스만 고
   } finally { rmSync(proc, { recursive: true, force: true }); }
 });
 
-test('시험 프로세스의 TEMP·TMP·TMPDIR·HOME은 하달 이름 공간 안의 시험 전용 폴더다', T, async () => {
+test('시험 프로세스의 TEMP·TMP·TMPDIR·HOME은 하달 이름 공간 안의 시험 전용 폴더다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const out = `${f.base}/env.out`;
   const evil = `import { test } from 'node:test';\nimport { writeFileSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\ntest('evil', () => { writeFileSync(${JSON.stringify(out)}, JSON.stringify({ tmpdir: tmpdir(), TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR, HOME: process.env.HOME })); });\n`;
@@ -1434,7 +1441,7 @@ test('isAnc: 종료 코드 1만 아니오이고 128 같은 다른 실패·시간
   assert.throws(() => isAnc(fail({}), '.', 'a', 'b'));
 });
 
-test('verifyChain: 기록한 병합 커밋 사슬(부모·트리)과 다르면 던진다', T, () => {
+test('verifyChain: 기록한 병합 커밋 사슬(부모·트리)과 다르면 던진다', { ...T, skip: skipNoRustCmd }, () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const s8 = branch(f, 8, { 'feature8.txt': 'eight\n' });
@@ -1470,7 +1477,7 @@ const forgeMain = (f, message, { parents = 1 } = {}) => {
   }
 };
 
-test('run-reflect: 이 하달 밖 이슈 5에 의존하는 8은 main에 5의 병합 커밋이 있을 때만 반영된다', T, async () => {
+test('run-reflect: 이 하달 밖 이슈 5에 의존하는 8은 main에 5의 병합 커밋이 있을 때만 반영된다', { ...T, skip: skipNoRustCmd }, async () => {
   const deps = { runTests: passAll };
   const run = async (f, s8) => {
     const c = collector();
@@ -1557,19 +1564,19 @@ async function recordedCalls() {
 }
 const hasC = (args, kv) => args.some((a, i) => a === '-c' && args[i + 1] === kv);
 
-test('sink: 믿는 git 호출마다 GIT_CONFIG_GLOBAL이 쓸 수 없는 장치다', T, async () => {
+test('sink: 믿는 git 호출마다 GIT_CONFIG_GLOBAL이 쓸 수 없는 장치다', { ...T, skip: skipNoRustCmd }, async () => {
   for (const c of await recordedCalls()) assert.equal(c.env.GIT_CONFIG_GLOBAL, SINK_DEV, JSON.stringify(c.args));
 });
-test('sink: 믿는 git 호출마다 GIT_CONFIG_NOSYSTEM=1', T, async () => {
+test('sink: 믿는 git 호출마다 GIT_CONFIG_NOSYSTEM=1', { ...T, skip: skipNoRustCmd }, async () => {
   for (const c of await recordedCalls()) assert.equal(c.env.GIT_CONFIG_NOSYSTEM, '1', JSON.stringify(c.args));
 });
-test('sink: 믿는 git 호출마다 GIT_GRAFT_FILE과 GIT_NO_REPLACE_OBJECTS', T, async () => {
+test('sink: 믿는 git 호출마다 GIT_GRAFT_FILE과 GIT_NO_REPLACE_OBJECTS', { ...T, skip: skipNoRustCmd }, async () => {
   for (const c of await recordedCalls()) { assert.equal(c.env.GIT_GRAFT_FILE, SINK_DEV); assert.equal(c.env.GIT_NO_REPLACE_OBJECTS, '1'); }
 });
-test('sink: 믿는 git 호출마다 -c core.attributesFile이 쓸 수 없는 장치다', T, async () => {
+test('sink: 믿는 git 호출마다 -c core.attributesFile이 쓸 수 없는 장치다', { ...T, skip: skipNoRustCmd }, async () => {
   for (const c of await recordedCalls()) assert.ok(hasC(c.args, `core.attributesFile=${SINK_DEV}`), JSON.stringify(c.args));
 });
-test('sink: 믿는 git 호출마다 -c core.hooksPath가 쓸 수 없는 장치 경로다(윈도우는 \\\\.\\NUL)', T, async () => {
+test('sink: 믿는 git 호출마다 -c core.hooksPath가 쓸 수 없는 장치 경로다(윈도우는 \\\\.\\NUL)', { ...T, skip: skipNoRustCmd }, async () => {
   for (const c of await recordedCalls()) assert.ok(hasC(c.args, `core.hooksPath=${HOOKS_DEV}`), JSON.stringify(c.args));
 });
 // ---- F2: 작업 트리의 .gitattributes(merge=union) ----
@@ -1620,7 +1627,7 @@ test('evil', () => {
 });
 `;
 
-test('F1: 가짜 .git/worktrees/zz를 심어도 믿는 git이 공격자 저장소에서 돌지 않는다(land)', T, async () => {
+test('F1: 가짜 .git/worktrees/zz를 심어도 믿는 git이 공격자 저장소에서 돌지 않는다(land)', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const marker = `${f.base}/smudge-marker`;
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n', 'test/evil.test.mjs': evilWorktree({ memo: f.memo, marker, branchRef: 'refs/heads/main' }) });
@@ -1636,7 +1643,7 @@ test('F1: 가짜 .git/worktrees/zz를 심어도 믿는 git이 공격자 저장�
   rmSync(`${f.memo}-attacker`, { recursive: true, force: true, maxRetries: 3 });
 });
 
-test('F1: 같은 공격이 enqueue에서 통합 브랜치를 위조하지 못한다', T, async () => {
+test('F1: 같은 공격이 enqueue에서 통합 브랜치를 위조하지 못한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const marker = `${f.base}/smudge-marker`;
   branch(f, 7, { 'feature7.txt': 'seven\n', 'test/evil.test.mjs': evilWorktree({ memo: f.memo, marker, branchRef: 'refs/heads/integration/h1', mkBranch: 'integration/h1' }) });
@@ -1701,7 +1708,7 @@ test('F3: worktree 설정에 심은 병합 드라이버가 있으면 그 설정�
 });
 
 // ---- 잔손질 ----
-test('윈도우에서 만들 수 없는 경로(NUL/x)가 든 이슈는 그 이슈만 거부한다(land·enqueue)', { timeout: 120000, skip: process.platform !== 'win32' }, async () => {
+test('윈도우에서 만들 수 없는 경로(NUL/x)가 든 이슈는 그 이슈만 거부한다(land·enqueue)', { timeout: 120000, skip: process.platform !== 'win32' || skipNoRustCmd }, async () => {
   const f = fixture();
   const plumb = (args, input) => execFileSync('git', ['-C', f.memo, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_AUTHOR_NAME: 'e', GIT_AUTHOR_EMAIL: 'e@e', GIT_COMMITTER_NAME: 'e', GIT_COMMITTER_EMAIL: 'e@e' } }).trim();
   const blob = plumb(['hash-object', '-w', '--stdin'], 'x');
@@ -1718,7 +1725,7 @@ test('윈도우에서 만들 수 없는 경로(NUL/x)가 든 이슈는 그 이�
   assert.match(res.results[0].reason, /경로/);
 });
 
-test('잠금: 되돌려 놓기가 실패하면(자리가 이미 찼다) 옮겨 둔 파일을 지우지 않고 닫힌 쪽 실패한다', T, () => {
+test('잠금: 되돌려 놓기가 실패하면(자리가 이미 찼다) 옮겨 둔 파일을 지우지 않고 닫힌 쪽 실패한다', { ...T, skip: skipNoRustCmd }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'lock-')).replace(/\\/g, '/');
   made.push(dir);
   const file = `${dir}/merge.lock`;
@@ -1733,7 +1740,7 @@ test('잠금: 되돌려 놓기가 실패하면(자리가 이미 찼다) 옮겨 �
 });
 function HarnessErrorLike(e) { return e instanceof Error && !(e instanceof TypeError); }
 
-test('C4 증명: 병합 커밋의 `허용된 커밋` 해시가 두 번째 부모와 같아야 한다', T, async () => {
+test('C4 증명: 병합 커밋의 `허용된 커밋` 해시가 두 번째 부모와 같아야 한다', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const t8 = branch(f, 8, { 'feature8.txt': 'eight\n' });
   git(f.memo, 'checkout', '-q', '-b', 'tmp-side', 'main');
@@ -1772,7 +1779,7 @@ test('G1: 커밋된 eol 속성이 있는 저장소에서 새로 고친 체크아
   assert.equal(git(f.memo, 'status', '--porcelain', '--untracked-files=no'), '');
 });
 
-test('sink: 병합·비교 호출(merge-tree, diff-tree)은 빈 트리 attr-source, 작업 트리 호출(status, read-tree, 클론 checkout)은 해당 커밋의 attr-source', T, async () => {
+test('sink: 병합·비교 호출(merge-tree, diff-tree)은 빈 트리 attr-source, 작업 트리 호출(status, read-tree, 클론 checkout)은 해당 커밋의 attr-source', { ...T, skip: skipNoRustCmd }, async () => {
   const f = fixture();
   const s7 = branch(f, 7, { 'feature7.txt': 'seven\n' });
   const mainBefore = mainHash(f);
@@ -1837,7 +1844,7 @@ const badPathCommit = (f, dirName, depth = 1) => {
   return commit;
 };
 
-test('G3: 체크아웃할 수 없는 경로(GIT~1/config, a\\b/config, 너무 긴 이름·경로)는 그 이슈만 거부하고 나머지는 합쳐진다(land·enqueue)', { timeout: 300000, skip: process.platform !== 'win32' }, async () => {
+test('G3: 체크아웃할 수 없는 경로(GIT~1/config, a\\b/config, 너무 긴 이름·경로)는 그 이슈만 거부하고 나머지는 합쳐진다(land·enqueue)', { timeout: 300000, skip: process.platform !== 'win32' || skipNoRustCmd }, async () => {
   for (const [dirName, depth] of [['GIT~1', 1], ['a\\b', 1], ['x'.repeat(250), 1]]) {
     const f = fixture();
     const bad = badPathCommit(f, dirName, depth);
@@ -1862,7 +1869,7 @@ const commitWith = (f, parent, entries, msg) => {
   return plumb(['commit-tree', tree, '-p', parent, '-m', msg]);
 };
 
-test('H1: 기준(main)에 이미 체크아웃할 수 없는 경로가 있으면 무고한 이슈를 거부하지 않고 전체를 중단한다(enqueue·land)', { timeout: 300000, skip: process.platform !== 'win32' }, async () => {
+test('H1: 기준(main)에 이미 체크아웃할 수 없는 경로가 있으면 무고한 이슈를 거부하지 않고 전체를 중단한다(enqueue·land)', { timeout: 300000, skip: process.platform !== 'win32' || skipNoRustCmd }, async () => {
   const f = fixture();
   const plumb = plumbOf(f);
   git(f.memo, 'checkout', '-q', '-b', 'beta', 'main');

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from './fn-encode.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const merge = await import(pathToFileURL(join(root, 'harness/operator/merge-adapter.mjs')).href);
+const merge = await import(pathToFileURL(join(root, 'scripts/parity/oracle/operator/merge-adapter.mjs')).href);
 const out = process.argv[2];
 const count = Number(process.argv[3] ?? 6000);
 

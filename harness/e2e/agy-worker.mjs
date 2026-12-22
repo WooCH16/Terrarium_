@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSyn
 import { pathToFileURL } from 'node:url';
 
 const [harness, base] = process.argv.slice(2).map((p) => p.replace(/\\/g, '/'));
-const load = (p) => import(pathToFileURL(`${harness}/${p}`).href);
+const load = (p) => import(pathToFileURL(existsSync(`${harness}/../scripts/parity/oracle/${p}`) ? `${harness}/../scripts/parity/oracle/${p}` : `${harness}/${p}`).href); // 기준 구현은 scripts/parity/oracle/
 const { main } = await load('operator/run-worker.mjs');
 const { AGY_GEMINI_RUNNER } = await load('operator/config.mjs');
 

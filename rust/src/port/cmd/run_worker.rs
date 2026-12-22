@@ -313,7 +313,7 @@ fn release_pid(file: &str, pid: u32, me: u32) {
 }
 
 // ---- 워커 기록(handoffs/h<N>/workers.jsonl) ----
-fn log_worker(run: &str, handoff: &str, mut entry: Value) {
+pub(crate) fn log_worker(run: &str, handoff: &str, mut entry: Value) {
     entry["time"] = json!(now_iso());
     let file = format!("{run}/handoffs/{handoff}/workers.jsonl");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
@@ -813,6 +813,12 @@ fn secrets_for(cfg: &Value, model: &str, merged: &Env, run: &str, harness_dir: &
     }
     Ok(Some(out))
 }
+/// 비밀값이 없어 쓸 수 없는 모델이면 그 까닭(이름만, 값은 다루지 않는다).
+fn missing_secrets(cfg: &Value, model: &str, merged: &Env, run: &str, harness_dir: &str) -> Option<String> {
+    let names = cfg.get("runners").and_then(|r| r.get(model)).and_then(|r| r.get("secretEnv")).and_then(Value::as_array)?;
+    let missing: Vec<String> = names.iter().map(|n| js_str(Some(n))).filter(|n| matches!(read_secret(n, merged, Some(run), Some(harness_dir)), Ok(None))).collect();
+    (!missing.is_empty()).then(|| format!("비밀값 {} 없음", missing.join("·")))
+}
 /// 러너를 띄울 수 있는가(비밀값, 실행 파일).
 fn default_available(p: &Plan, model: &str) -> bool {
     if !matches!(secrets_for(p.cfg, model, p.merged, p.run, p.harness_dir), Ok(Some(_))) {
@@ -899,7 +905,12 @@ fn prepare(p: &Plan, chosen: Value) -> Result<Prepared, Failure> {
     } else {
         args.extend(sandbox.expect("위에서 확인").iter().map(|a| a.to_string()));
         if cli_name == "pi" {
-            args.extend(["-e".to_string(), fwd(&format!("{}/worker/pi-ask.js", p.home))]);
+            args.extend(["--tools".to_string(), PI_TOOLS.to_string(), "-e".to_string(), fwd(&format!("{}/worker/pi-ask.js", p.home))]);
+            // claude 워커의 훅과 같은 가드 명령. 확장이 도구 호출마다 부르고, 없으면 모든 도구를 막는다(ADR 0016)
+            let issue = p.issue.to_string();
+            let config = format!("{}/harness.json", p.run);
+            let guard = fwd(&format!("{}/guard.mjs", p.home));
+            env.insert("HARNESS_PI_GUARD".into(), json!([node_bin(), guard, "--config", config, "--role", "worker", "--handoff", p.handoff, "--issue", issue, "--worktree", p.worktree]).to_string());
         }
         env.extend([("GIT_AUTHOR_NAME", "terrarium-worker"), ("GIT_AUTHOR_EMAIL", "worker@localhost"), ("GIT_COMMITTER_NAME", "terrarium-worker"), ("GIT_COMMITTER_EMAIL", "worker@localhost")].map(|(k, v)| (k.to_string(), v.to_string())));
     }
@@ -907,11 +918,14 @@ fn prepare(p: &Plan, chosen: Value) -> Result<Prepared, Failure> {
     Ok(Prepared { chosen, model, cli: cli_name, runner, bin, args, env, model_id: command.model_id, prompt })
 }
 
+/// Pi 워커가 쓰는 도구. 사용자의 Pi 설정이 기본 도구를 바꿔도 이 목록만 켠다(pi-ask.js의 PI_TOOLS와 같다).
+const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls,ask_operator";
+
 fn isolation(cli: &str) -> Value {
     match cli {
         "claude" => json!("훅 설정(sessionSettings)"),
         "agy" => json!("agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다"),
-        "pi" => json!("없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)"),
+        "pi" => json!("훅(하네스 워커 가드: 정해진 명령만, 작업 폴더 밖 읽기·쓰기를 막고, 결정으로 보이는 명령은 묻는다). OS 샌드박스는 없어 시험이 돌리는 코드는 막지 못한다"),
         _ => Value::Null,
     }
 }
@@ -1126,6 +1140,8 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     let agy_no: OnceCell<Option<String>> = OnceCell::new();
     let agy_check = || agy_refusal(&run, &|| agy_version(&merged, &merged));
     let agy_blocked = || agy_no.get_or_init(agy_check).clone();
+    let injected = host.injected("available");
+    let why = |m: &str| if injected { None } else { missing_secrets(&cfg, m, &merged, &run, &harness_dir) };
     let shared: RefCell<&mut dyn Host> = RefCell::new(host);
     let installed = |m: &str| {
         let mut host = shared.borrow_mut();
@@ -1137,7 +1153,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     };
     let available = |m: &str| !(!repo_agy.is_empty() && cli_of(&cfg, m).as_deref() == Some("agy")) && installed(m) && !(real_agy(m) && agy_blocked().is_some());
 
-    let chosen = match resolve_model(Some(&json!(requested)), &cfg, &available, public_ok_of(&body)) {
+    let chosen = match resolve_model(Some(&json!(requested)), &cfg, &available, public_ok_of(&body), &why) {
         Ok(mut chosen) => {
             let replaced = chosen.get("replacedFrom").is_some();
             if replaced && !repo_agy.is_empty() && cli_of(&cfg, requested).as_deref() == Some("agy") {
@@ -1200,6 +1216,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
         p: &mut p,
         st,
         available: &available,
+        why: &why,
         expected: &expected_worktree,
         names: (&session_file, &branch),
         files: (&prompt_file, &result_file, &ask_file, &answer_prefix, &record_file, &answer_file, &drafts),
@@ -1225,6 +1242,7 @@ struct Attempts<'a, 'h> {
     p: &'a mut Prepared,
     st: &'a mut State,
     available: &'a dyn Fn(&str) -> bool,
+    why: &'a dyn Fn(&str) -> Option<String>,
     expected: &'a dyn Fn(&str) -> String,
     /// (session.json, 이슈 브랜치)
     names: (&'a str, &'a str),
@@ -1246,7 +1264,7 @@ struct Attempts<'a, 'h> {
 }
 
 fn attempts_loop(a: Attempts) -> Result<i32, Failure> {
-    let Attempts { shared, plan, p, st, available, expected, names: (session_file, branch), files: (prompt_file, result_file, ask_file, answer_prefix, record_file, answer_file, drafts), memo, base, base_commit, main_before, record, decisions, owner, body, requested, sample_every, sample_at, me, main_hash } = a;
+    let Attempts { shared, plan, p, st, available, why, expected, names: (session_file, branch), files: (prompt_file, result_file, ask_file, answer_prefix, record_file, answer_file, drafts), memo, base, base_commit, main_before, record, decisions, owner, body, requested, sample_every, sample_at, me, main_hash } = a;
     let (run, handoff, issue, worktree, cfg) = (plan.run, plan.handoff, plan.issue, plan.worktree, plan.cfg);
     let host = || std::cell::RefMut::map(shared.borrow_mut(), |h| &mut **h);
     let harness_folder = format!("{worktree}/.harness");
@@ -1467,7 +1485,7 @@ fn attempts_loop(a: Attempts) -> Result<i32, Failure> {
                 stalled_models.push(p.model.clone());
             }
             let still = |m: &str| !stalled_models.iter().any(|s| s == m) && available(m);
-            match resolve_model(Some(&json!(requested)), cfg, &still, public_ok_of(body)) {
+            match resolve_model(Some(&json!(requested)), cfg, &still, public_ok_of(body), why) {
                 Ok(mut next) => {
                     if js_str(next.get("model")) != p.model {
                         next["replacedFrom"] = json!(requested);

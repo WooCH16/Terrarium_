@@ -1,8 +1,9 @@
 // 설치·업데이트 연습: 진짜 설치 파일로 켜 둔 Electron 판 → Rust 판 → 앱 안 [업데이트]로 다음 Rust 판 → 도는 앱 위에 다시 설치.
 // 모두 TerrariumRehearsal이라는 다른 appId·이름이라 설치해 둔 Terrarium은 건드리지 않고(끝에 대조한다), 끝나면 제거한다.
 // 업데이트 배포처는 이 PC 안의 임시 서버다. app/에서 npm ci를 먼저 해 둔다.
+// Electron 판은 v0.3.15 태그의 app/·harness/를 작업 폴더에 풀어 그 자리에서 npm ci로 만든다(사용자가 올라오는 바로 그 판, 내려받기가 필요하다).
 //   node rust/shell/test/upgrade.mjs <작업 폴더>     (없는 폴더. 릴리스 전에 돌린다. 창이 뜨고 몇 분 걸린다)
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -37,14 +38,36 @@ mkdirSync(work, { recursive: true });
 
 // ---- 설치 파일 셋 만들기 ----
 console.log('설치 파일을 만듭니다(Electron 판, Rust 0.0.1, Rust 0.0.2)');
-const builder = createRequire(join(repo, 'app', 'package.json'))('electron-builder');
-await builder.build({ projectDir: join(repo, 'app'), targets: builder.Platform.WINDOWS.createTarget(['nsis']), publish: 'never', config: { appId: 'dev.terrarium.desktop.rehearsal', productName: NAME, directories: { output: join(work, 'electron') }, extraMetadata: { productName: NAME, version: '0.0.0', name: 'terrarium-rehearsal' } } });
+const OLD = 'v0.3.15';
+const oldSource = join(work, 'electron-src');
+// Windows의 tar는 한글 파일 이름을 풀지 못해 git이 직접 쓰게 한다(임시 index, 저장소는 그대로)
+const gitEnv = { ...process.env, GIT_INDEX_FILE: join(work, 'old.index') };
+execFileSync('git', ['-C', repo, 'read-tree', OLD], { env: gitEnv });
+execFileSync('git', ['-C', repo, 'checkout-index', '--all', '--force', `--prefix=${oldSource.replace(/\\/g, '/')}/`], { env: gitEnv });
+const oldApp = join(oldSource, 'app');
+execFileSync(process.env.ComSpec, ['/d', '/s', '/c', 'npm ci --no-audit --no-fund'], { cwd: oldApp, stdio: 'inherit' });
+const builder = createRequire(join(oldApp, 'package.json'))('electron-builder');
+// publish: null — 연습판이 실제 릴리스를 확인하지 않게 app-update.yml을 만들지 않는다
+await builder.build({ projectDir: oldApp, targets: builder.Platform.WINDOWS.createTarget(['nsis']), publish: 'never', config: { appId: 'dev.terrarium.desktop.rehearsal', productName: NAME, publish: null, directories: { output: join(work, 'electron') }, extraMetadata: { productName: NAME, version: '0.0.0', name: 'terrarium-rehearsal' } } });
 const release = (out, ...args) => execFileSync(process.execPath, [join(repo, 'scripts', 'build-release.mjs'), '--rehearsal', '--out', join(work, out), ...args], { stdio: 'inherit' });
 release('v1', '--version', '0.0.1', '--testhooks');
 release('v2', '--version', '0.0.2');
 const setup = (dir, v) => join(work, dir, `${NAME} Setup ${v}.exe`);
 // /D=는 NSIS 규칙대로 맨 끝에 따옴표 없이 적는다
 const run = (file, args) => new Promise((done) => spawn(file, args, { stdio: 'ignore', windowsVerbatimArguments: true }).on('exit', done));
+// 설치 폴더의 guard 진입 파일(node <설치>/resources/harness/guard.mjs)이 설치된 실행 파일로 판정하는지(결정 8-77: 실행 파일이 없으면 닫히므로 설치 파일에 들어 있어야 한다).
+// 허용할 읽기는 통과(0), 대상 프로젝트 밖의 쓰기는 거부(2, Rust 판정의 사유 문구)여야 한다.
+function installedGuard() {
+  const harness = join(inst, 'resources', 'harness');
+  const run = join(work, 'guard-run');
+  mkdirSync(run, { recursive: true });
+  const config = join(run, 'harness.json');
+  writeFileSync(config, JSON.stringify({ designatedRepo: 'owner/harness-issues', issuesClone: join(run, 'issues'), targetProject: join(run, 'memo'), harnessDir: harness, runDir: run }));
+  const ask = (input) => spawnSync(process.execPath, [join(harness, 'guard.mjs'), '--config', config, '--visibility-stub', 'PRIVATE'], { input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
+  const allowed = ask({ tool_name: 'Read', tool_input: { file_path: join(run, 'memo', 'cli.mjs') } });
+  const denied = ask({ tool_name: 'Write', tool_input: { file_path: join(work, 'outside.txt'), content: 'x' } });
+  return { allowed: allowed.status, denied: denied.status, deniedReason: /지정 저장소 클론 밖에는 쓰지 않는다/.test(denied.stderr) };
+}
 
 let child = null;
 let job = null;
@@ -52,6 +75,7 @@ let server = null;
 try {
   // ---- 1. Electron 판 위에 Rust 판 (0.3.15의 업데이터가 넘기는 인자) ----
   check('Electron 판 설치', await run(setup('electron', '0.0.0'), ['/S', `/D=${inst}`]) === 0 && existsSync(join(inst, 'resources', 'app.asar')));
+  check('Electron 연습판은 실제 릴리스를 보지 않는다', !existsSync(join(inst, 'resources', 'app-update.yml')));
   // 실제 사용자처럼 켜 둔 채로 올린다. 다시 켜는 앱은 탐색기의 환경을 받으므로 데이터 폴더를 바꾸지 않고 연습판의 진짜 자리를 쓴다
   mkdirSync(appData, { recursive: true });
   const seeded = { 'prefs.json': JSON.stringify({ marker: 'upgrade-rehearsal' }), 'keys.json': '{"marker":"가짜 키 파일"}' };
@@ -63,6 +87,8 @@ try {
   const code = await run(setup('v1', '0.0.1'), ['--updated', '/S', '--force-run']);
   check('Electron 판 위에 Rust 판이 깔린다', code === 0 && existsSync(exe) && !existsSync(join(inst, 'resources', 'app.asar')) && existsSync(harnessExe), { code, versions: installed() });
   check('등록된 버전이 바뀐다', JSON.stringify(installed()) === '["0.0.1"]', installed());
+  const guard1 = installedGuard();
+  check('설치된 guard 진입 파일이 설치된 실행 파일로 판정한다(허용 0, 거부 2)', guard1.allowed === 0 && guard1.denied === 2 && guard1.deniedReason, guard1);
   const relaunchedFirst = await until(() => { const ids = pids(exe).filter((id) => !electron.includes(id)); return ids.length && ids; }, 30000);
   check('Electron 프로세스는 남지 않고 Rust 판이 다시 켜진다', relaunchedFirst && !pids(exe).some((id) => electron.includes(id)), { electron, relaunched: relaunchedFirst });
   await wait(5000);
@@ -108,6 +134,8 @@ try {
   check('옛 앱은 닫히고 새 앱이 다시 켜진다', relaunched && !pids(exe).includes(old), { old, relaunched });
   check('도는 작업은 업데이트 뒤에도 살아 있다', job.exitCode === null);
   check('하네스 실행 파일이 새것으로 바뀐다', existsSync(harnessExe) && statSync(harnessExe).size > 500000, existsSync(harnessExe) && statSync(harnessExe).size);
+  const guard2 = installedGuard();
+  check('업데이트 뒤에도 설치된 guard 진입 파일이 판정한다(허용 0, 거부 2)', guard2.allowed === 0 && guard2.denied === 2 && guard2.deniedReason, guard2);
 
   // ---- 3. 도는 앱 위에 손으로 다시 설치 ----
   const running = pids(exe);

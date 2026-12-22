@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { proposal, MODES, MARK, UNIT_FIELDS, parseProposal, missingFields, unverifiableCriteria, parseAdvisors, matchAdvisors } from '../stubs/advisor-stub.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const stubs = join(dirname(fileURLToPath(import.meta.url)), '..', 'stubs');
 const read = (f) => readFileSync(join(stubs, f), 'utf8');
@@ -110,7 +111,7 @@ const install = (extra) => {
   return readFileSync(join(run, '.claude', 'agents', 'advisor.md'), 'utf8');
 };
 
-test('setup --advisor-stub은 advisor 자리에 대역을 설치하고, 없으면 실제 advisor 정의를 쓴다', () => {
+test('setup --advisor-stub은 advisor 자리에 대역을 설치하고, 없으면 실제 advisor 정의를 쓴다', { skip: skipNoNative }, () => {
   const stub = install(['--advisor-stub']);
   assert.ok(stub.includes('stubs/proposals/'));
   assert.doesNotMatch(stub, /\{\{[A-Z_]+\}\}/);

@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
 const argv = process.argv.slice(2);
 const issuesArg = argv.includes('--issues') ? argv[argv.indexOf('--issues') + 1] : '7,8';
-const { main } = await import(pathToFileURL(join(repoRoot, 'harness/operator/run-operator.mjs')).href);
+const { main } = await import(pathToFileURL(join(repoRoot, 'scripts/parity/oracle/operator/run-operator.mjs')).href);
 
 const run = mkdtempSync(join(tmpdir(), 'census-run-')).replace(/\\/g, '/');
 try {

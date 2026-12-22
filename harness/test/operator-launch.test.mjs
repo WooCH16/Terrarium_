@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync, spawn as nodeSpawnForTest } from 'node:child_process';
-import { pruneDeadPids, loadModeDocs, sessionSettings, sessionCwd, launchSession, cleanupHandoff, removeHandoffWorktrees, pruneReflectedHandoffs } from '../operator/launch.mjs';
-import { main, makeGhDeps } from '../operator/run-operator.mjs';
-import { ConfigError } from '../operator/config.mjs';
-import { STATES, formatLine, exitCode } from '../operator/report.mjs';
+import { pruneDeadPids, loadModeDocs, sessionSettings, sessionCwd, launchSession, cleanupHandoff, removeHandoffWorktrees, pruneReflectedHandoffs } from '../../scripts/parity/oracle/operator/launch.mjs';
+import { main, makeGhDeps } from '../../scripts/parity/oracle/operator/run-operator.mjs';
+import { ConfigError } from '../../scripts/parity/oracle/operator/config.mjs';
+import { STATES, formatLine, exitCode } from '../../scripts/parity/oracle/operator/report.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here);
@@ -660,7 +661,7 @@ test('run-operator: 상태 라벨 오류는 종료 코드 2와 한 줄(줄바꿈
   assert.match(lines[0], /상태 라벨/);
 });
 
-test('run-operator 스크립트: 실제 프로세스로 설정 오류를 한 줄·종료 코드 2로 낸다', () => {
+test('run-operator 스크립트: 실제 프로세스로 설정 오류를 한 줄·종료 코드 2로 낸다', { skip: skipNoNative }, () => {
   const ctx = makeRun({ withConfig: false });
   const r = spawnSync(process.execPath, [`${realHarness}/operator/run-operator.mjs`, '--issues', '7'], {
     encoding: 'utf8',
@@ -823,7 +824,7 @@ test('run-operator: 오류 문장의 제어 문자(ESC, BEL, 백스페이스)를
   assert.match(lines[0], /이슈 오류/);
 });
 
-test('run-operator 스크립트: 실제 프로세스 성공 실행의 stdout은 보고 두 줄뿐', () => {
+test('run-operator 스크립트: 실제 프로세스 성공 실행의 stdout은 보고 두 줄뿐', { skip: skipNoNative }, () => {
   const ctx = makeRun();
   const fake = fakeEnv();
   const gh = `${tmp('op-gh-')}/gh.mjs`;

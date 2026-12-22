@@ -13,6 +13,7 @@ use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
+use terrarium_harness::port::remote;
 use terrarium_harness::port::sys;
 
 #[derive(Clone)]
@@ -44,6 +45,64 @@ fn read_json(file: &str) -> Option<Value> {
 }
 fn basename(path: &str) -> String {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_string()
+}
+
+/// 설정 화면의 에이전트 목록(app/lib/agents.mjs와 같은 값). 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
+fn agent_list(env: &Env, harness: &str) -> Value {
+    let config: Value = std::fs::read_to_string(format!("{harness}/operator/operator.config.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    let agents: Vec<Value> = ["claude", "agy", "pi"]
+        .iter()
+        .map(|id| {
+            let found = launcher(id, env);
+            let models: Vec<Value> = config["runners"].as_object().map(|r| r.values().filter(|v| v["cli"] == *id).map(|v| v["modelId"].clone()).collect()).unwrap_or_default();
+            let is_found = found.is_some();
+            let file = found.map(|mut l| l.args.pop().unwrap_or(l.bin));
+            json!({ "id": id, "found": is_found, "path": file, "models": models })
+        })
+        .collect();
+    json!({ "agents": agents, "tools": term::TOOLS.split(' ').collect::<Vec<_>>() })
+}
+
+/// 기다리는 줄에 더한다. 첫 번째면 true(점검을 시작할 차례). 같은 때에 여러 번 불러도 점검은 한 번이다.
+fn join_waiting<T>(slot: &mut Option<Vec<T>>, then: T) -> bool {
+    match slot {
+        Some(waiting) => {
+            waiting.push(then);
+            false
+        }
+        None => {
+            *slot = Some(vec![then]);
+            true
+        }
+    }
+}
+
+/// 재검사 결과를 (적을 통과 여부, 터미널에 보일 이유)로 바꾼다. 점검을 돌리지 못했으면 적지 않아 다음 시작에 다시 한다.
+fn recheck_outcome(r: &Value) -> (Option<bool>, Option<String>) {
+    if !truthy(r.get("ok")) {
+        return (None, Some(format!("업데이트 뒤 사전 점검을 하지 못했습니다: {}", js_str(r.get("error")))));
+    }
+    let ok = r.pointer("/report/ok") == Some(&Value::Bool(true));
+    let failed = (!ok).then(|| {
+        let mut lines = vec!["업데이트 뒤 사전 점검에 실패했습니다.".to_string()];
+        for c in r.pointer("/report/checks").and_then(Value::as_array).into_iter().flatten() {
+            if !truthy(c.get("ok")) && c.get("required") != Some(&Value::Bool(false)) {
+                let fix = c.get("fix").filter(|f| truthy(Some(f))).map(|f| format!(" — {}", js_str(Some(f)))).unwrap_or_default();
+                lines.push(format!("- {}{fix}", js_str(c.get("label"))));
+            }
+        }
+        lines.push("오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 [사전 점검]으로 확인하세요.".into());
+        lines.join("\r\n")
+    });
+    (Some(ok), failed)
+}
+
+/// 도는 세션이 있는데 바꾸려 할 때 물을 창. 묻지 않아도 되면 None.
+fn switch_question(changed: bool, busy: usize, what: &str) -> Option<Value> {
+    (changed && busy > 0).then(|| {
+        json!({ "type": "warning", "buttons": ["확인", "돌아가기"], "defaultId": 1, "cancelId": 1, "title": "Terrarium", "message": "진행중인 세션이 있습니다.",
+            "detail": format!("돌고 있는 세션 {busy}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 {what}. 코디네이터의 지금 차례(판정·반영·보고)는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.") })
+    })
 }
 
 struct Parent(isize);
@@ -110,6 +169,35 @@ impl App {
     fn keys_env(&self) -> Vec<(String, String)> {
         let file = format!("{}/keys.json", self.paths.data);
         svc::KeyStore { file: &file, safe: &win::SafeStorage { data_dir: self.paths.data.clone() } }.env()
+    }
+    // ---- 원격 오퍼레이터: 설정 파일은 하달마다 하네스가 읽는다(HARNESS_OPERATOR_REMOTE) ----
+    fn remote_file(&self) -> String {
+        format!("{}/operator-remote.json", self.paths.data)
+    }
+    fn remote_token_file(&self) -> String {
+        format!("{}/operator-remote-token.bin", self.paths.data)
+    }
+    /// 켜져 있으면 그 컴퓨터의 이름
+    fn remote_name(&self) -> String {
+        let v = svc::read_prefs(&self.remote_file());
+        if v["on"] == true { v.pointer("/computer/name").map(|n| js_str(Some(n))).unwrap_or_default() } else { String::new() }
+    }
+    fn computer(&self, name: &str) -> Option<Value> {
+        self.prefs().get("computers").and_then(Value::as_array).and_then(|l| l.iter().find(|c| c["name"] == name).cloned())
+    }
+    fn write_remote(&self, name: &str) -> Result<(), String> {
+        let computer = self.computer(name);
+        if !name.is_empty() && computer.is_none() {
+            return Err("먼저 컴퓨터를 저장하세요.".into());
+        }
+        let v = json!({ "on": computer.is_some(), "computer": computer, "tokenFile": self.remote_token_file() });
+        svc::write_prefs(&self.remote_file(), &v)
+    }
+    fn remote_target(&self, name: &str) -> Result<remote::link::Target, String> {
+        remote::link::Target::from_value(&self.computer(name).ok_or("먼저 컴퓨터를 저장하세요.")?, self.remote_token_file())
+    }
+    fn harness_exe(&self) -> String {
+        format!("{}/bin/terrarium-harness.exe", self.paths.harness)
     }
     fn keys_status(&self) -> Value {
         let file = format!("{}/keys.json", self.paths.data);
@@ -208,7 +296,7 @@ impl App {
         self.stop_testgo(false);
         let d = self.test_env("TERRARIUM_TESTGO_MS").and_then(|v| v.parse::<f64>().ok()).unwrap_or(60000.0);
         self.blank_seq += 1;
-        let timeline = ui::testgo_timeline(&format!("testgo-{}", self.blank_seq), d, 800f64.min(d / 30.0), 6000f64.min(d / 6.0), 3000f64.min(d / 12.0));
+        let timeline = ui::preview_timeline(&format!("testgo-{}", self.blank_seq), d);
         let now = Instant::now();
         self.testgo = Some(timeline.into_iter().map(|x| (now + Duration::from_millis(x["at"].as_f64().unwrap_or(0.0).max(0.0) as u64), x["ev"].clone())).collect());
     }
@@ -291,7 +379,7 @@ impl App {
         }
         let Some(t) = self.term.take() else { return };
         // 이어 열 대화가 없으면 새 대화로 바로 다시 띄운다
-        if t.resuming && t.head.to_lowercase().contains("no conversation found") {
+        if term::retry_fresh(t.resuming, &t.head) {
             self.to_tower("term:data", &json!("\r\n[이어 열 대화가 없어 새 대화로 시작합니다]\r\n"));
             if let Err(e) = self.start_term(t.spec, None) {
                 self.to_tower("term:data", &json!(format!("\r\n코디네이터를 띄우지 못했습니다: {e}\r\n")));
@@ -325,6 +413,7 @@ impl App {
             }
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
+            extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
             if pre_args.is_empty() {
                 extra.push(("HARNESS_CLAUDE_BIN".into(), bin.clone()));
             }
@@ -388,31 +477,16 @@ impl App {
             return then(self, None);
         }
         self.to_tower("term:data", &json!("\r\n앱이 업데이트되어 사전 점검을 다시 합니다. 1분쯤 걸릴 수 있습니다…\r\n"));
-        if let Some(waiting) = &mut self.rechecking {
-            return waiting.push(then);
+        if !join_waiting(&mut self.rechecking, then) {
+            return;
         }
-        self.rechecking = Some(vec![then]);
         let saved = self.prefs().get("designatedRepo").and_then(Value::as_str).filter(|r| svc::is_repo_name(r)).map(str::to_string);
         let job = self.preflight_job(saved);
         self.background(job, |app, _, r| {
-            let failed = if !truthy(r.get("ok")) {
-                // 점검을 돌리지 못했으면 적지 않는다: 다음 시작에 다시 한다
-                Some(format!("업데이트 뒤 사전 점검을 하지 못했습니다: {}", js_str(r.get("error"))))
-            } else {
-                let ok = r.pointer("/report/ok") == Some(&Value::Bool(true));
+            let (passed, failed) = recheck_outcome(&r);
+            if let Some(ok) = passed {
                 app.write_prefs(svc::preflight_record(ok, &app.version));
-                (!ok).then(|| {
-                    let mut lines = vec!["업데이트 뒤 사전 점검에 실패했습니다.".to_string()];
-                    for c in r.pointer("/report/checks").and_then(Value::as_array).into_iter().flatten() {
-                        if !truthy(c.get("ok")) && c.get("required") != Some(&Value::Bool(false)) {
-                            let fix = c.get("fix").filter(|f| truthy(Some(f))).map(|f| format!(" — {}", js_str(Some(f)))).unwrap_or_default();
-                            lines.push(format!("- {}{fix}", js_str(c.get("label"))));
-                        }
-                    }
-                    lines.push("오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 [사전 점검]으로 확인하세요.".into());
-                    lines.join("\r\n")
-                })
-            };
+            }
             for waiting in app.rechecking.take().unwrap_or_default() {
                 waiting(app, failed.clone());
             }
@@ -432,11 +506,7 @@ impl App {
     }
     /// 도는 세션이 있으면 먼저 묻는다. 거절하면 false.
     fn may_switch(&mut self, changed: bool, busy: usize, what: &str, then: Box<dyn FnOnce(&mut App, bool) + Send>) {
-        if !changed || busy == 0 {
-            return then(self, true);
-        }
-        let options = json!({ "type": "warning", "buttons": ["확인", "돌아가기"], "defaultId": 1, "cancelId": 1, "title": "Terrarium", "message": "진행중인 세션이 있습니다.",
-            "detail": format!("돌고 있는 세션 {busy}개(코디네이터·어드바이저·오퍼레이터·워커).\n\n확인을 누르면 {what}. 코디네이터의 지금 차례(판정·반영·보고)는 끊깁니다. 이미 하달된 오퍼레이터·워커는 따로 돌며 끝까지 갑니다.") });
+        let Some(options) = switch_question(changed, busy, what) else { return then(self, true) };
         self.ask(options, move |app, _, answer| then(app, answer == 0));
     }
     fn select_run(&mut self, run: String, then: Box<dyn FnOnce(&mut App, bool) + Send>) {
@@ -593,7 +663,7 @@ impl App {
             "term:resize" => {
                 let n = |k: &str| arg.get(k).and_then(Value::as_u64);
                 let (Some(cols), Some(rows)) = (n("cols"), n("rows")) else { return };
-                if !(10..=500).contains(&cols) || !(4..=300).contains(&rows) {
+                if !term::valid_size(cols, rows) {
                     return;
                 }
                 if let Some(t) = &mut self.term {
@@ -898,14 +968,77 @@ impl App {
                 );
             }
             "term:start" => self.term_start(arg.clone(), reply),
+            "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["accounts", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }
             "settings:close" => {
                 self.close_settings();
                 reply(self, json!({ "ok": true }));
+            }
+            "computers:get" => {
+                let computers = self.prefs().get("computers").cloned().unwrap_or_else(|| json!([]));
+                reply(self, json!({ "computers": computers }));
+            }
+            "computers:set" => match svc::check_computers(arg.get("computers")) {
+                Ok(computers) => {
+                    self.write_prefs(json!({ "computers": computers }));
+                    // 고른 컴퓨터의 주소가 바뀌었으면 따라가고, 목록에서 빠졌으면 이 PC로 돌린다
+                    let name = self.remote_name();
+                    let kept = if self.computer(&name).is_some() { name.as_str() } else { "" };
+                    let result = if name.is_empty() { Ok(()) } else { self.write_remote(kept) };
+                    reply(self, match result {
+                        Ok(()) => json!({ "ok": true }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    });
+                }
+                Err(e) => reply(self, json!({ "ok": false, "error": e })),
+            },
+            "remote:get" => {
+                let has_token = std::path::Path::new(&self.remote_token_file()).exists();
+                reply(self, json!({ "supported": true, "name": self.remote_name(), "hasToken": has_token }));
+            }
+            "remote:token" => {
+                let value = field("value").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                reply(self, match remote::secrets::save_token(&self.remote_token_file(), &value) {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                });
+            }
+            "remote:set" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let ready = name.is_empty() || std::path::Path::new(&self.remote_token_file()).exists();
+                let result = if ready { self.write_remote(&name) } else { Err("다른 컴퓨터에서 돌리려면 Claude 토큰을 먼저 넣으세요.".into()) };
+                reply(self, match result {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                });
+            }
+            "remote:check" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let target = match self.remote_target(&name) {
+                    Ok(t) => t,
+                    Err(e) => return reply(self, json!({ "ok": false, "error": e })),
+                };
+                let (exe, env) = (self.harness_exe(), self.env.clone());
+                self.background(move || remote::check(&target, &exe, &env), |app, _, v| reply(app, v));
+            }
+            "remote:clean" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let target = match self.remote_target(&name) {
+                    Ok(t) => t,
+                    Err(e) => return reply(self, json!({ "ok": false, "error": e })),
+                };
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let (exe, env) = (self.harness_exe(), self.env.clone());
+                self.background(move || remote::clean(&target, &exe, &run, &env), |app, _, r| {
+                    reply(app, match r {
+                        Ok(()) => json!({ "ok": true }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    });
+                });
             }
             "settings:get" => {
                 let repo = self.prefs().get("designatedRepo").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| json!(""));
@@ -1008,3 +1141,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "handlers_tests.rs"]
+mod app_tests;

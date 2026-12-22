@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 const REVIEWER_TYPE: &str = "jev";
 const ADVICE_LIMIT: usize = 2;
 const MAX_ADVICE_CHARS: usize = 16000;
-const WORKER_TYPES: [&str; 3] = ["claude", "gemini", "muse"];
+const WORKER_TYPES: [&str; 4] = ["claude", "gemini", "muse", "opencode"];
 const USAGE: &str = "사용법: --issue <번호> [--worker-model claude|gemini|muse] 또는 --advice <제안문 파일> --advice-id <id>";
 
 static ADVICE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").expect("regex"));
@@ -428,4 +428,62 @@ pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Stri
         host.write_err(&format!("오류: {}", one_line(&reason)));
         code
     }))
+}
+
+// 옛 Node 시험(run-reviewer.test: workerTypeOf·latestReport·findIssueWorktree, operator-rework.test: 리뷰어 순환 5-3)을 옮긴 것이다(결정 8-79).
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
+
+    fn report(extra: &str) -> Value {
+        json!([{ "body": format!("## 결과 보고서\n커밋 해시: {}\n{extra}", "a".repeat(40)) }])
+    }
+
+    #[test]
+    fn worker_type_reads_the_issue_body() {
+        assert_eq!(worker_type_of("- 워커 모델: muse (x)", None).as_deref(), Some("muse"));
+        assert_eq!(worker_type_of("워커 모델: `gemini`", None).as_deref(), Some("gemini"));
+        assert_eq!(worker_type_of("- 워커 모델: codex", None), None);
+    }
+
+    #[test]
+    fn latest_report_picks_the_last_report_and_checks_the_hash() {
+        let h = "c".repeat(40);
+        let comments = json!([{ "body": format!("## 결과 보고서\n커밋 해시: {}", "1".repeat(40)) }, { "body": "x" }, { "body": format!("## 결과 보고서\n커밋 해시: {h}") }]);
+        assert_eq!(latest_report(Some(&comments)).and_then(|r| r.1), Some(h));
+        assert!(latest_report(Some(&json!([{ "body": "x" }]))).is_none());
+        let upper = json!([{ "body": format!("## 결과 보고서\n커밋 해시: {}", "A".repeat(40)) }]);
+        assert_eq!(latest_report(Some(&upper)).expect("report").1, None);
+    }
+
+    #[test]
+    fn report_actual_worker_model_beats_the_issue_body() {
+        let body = "## 목표\nx\n- 워커 모델: claude\n";
+        assert_eq!(worker_type_of(body, None).as_deref(), Some("claude"));
+        assert_eq!(worker_type_of(body, Some(&json!([]))).as_deref(), Some("claude"), "보고서가 없으면 본문 값");
+        assert_eq!(worker_type_of(body, Some(&report("- 모델: claude → claude"))).as_deref(), Some("claude"), "줄이 없으면 본문 값");
+        assert_eq!(worker_type_of(body, Some(&report("- 모델: claude → gemini (claude CLI 없음)\n- 실제 워커 모델: gemini"))).as_deref(), Some("gemini"));
+        assert_eq!(worker_type_of(body, Some(&report("실제 워커 모델: `muse`"))).as_deref(), Some("muse"));
+        // 가장 최근 보고서만 본다.
+        let two = json!([report("- 실제 워커 모델: gemini")[0].clone(), { "body": format!("## 결과 보고서\n커밋 해시: {}\n", "b".repeat(40)) }]);
+        assert_eq!(worker_type_of(body, Some(&two)).as_deref(), Some("claude"));
+        // 줄이 있는데 잘못됐으면 본문으로 물러서지 않고 None(코드 2로 멈춘다).
+        assert_eq!(worker_type_of(body, Some(&report("- 실제 워커 모델: codex"))), None);
+        assert_eq!(worker_type_of(body, Some(&report("- 실제 워커 모델: gemini\n- 실제 워커 모델: muse"))), None);
+    }
+
+    #[test]
+    fn issue_worktree_prefers_the_highest_handoff() {
+        let dir = std::env::temp_dir().join(format!("fw-unit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.to_string_lossy().replace('\\', "/");
+        assert_eq!(find_issue_worktree(&root, 7), None);
+        for d in ["h1/issue-7", "h2/issue-7", "h10/issue-8", "x/issue-7"] {
+            std::fs::create_dir_all(format!("{root}/worktrees/{d}")).expect("mkdir");
+        }
+        assert_eq!(find_issue_worktree(&root, 7), Some(format!("{root}/worktrees/h2/issue-7")));
+        assert_eq!(find_issue_worktree(&root, 8), Some(format!("{root}/worktrees/h10/issue-8")));
+        assert_eq!(find_issue_worktree(&root, 9), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { main as pushMain, parseArgs as pushArgs, forcePushArgs, leaseable, rebuildFile } from '../operator/push-branch.mjs';
-import { main as trainMain, parseTrainResult, parseFailure, readRemoteCleanup, TAIL_LINES, TAIL_WIDTH } from '../operator/run-train.mjs';
-import { provenIssuesOnMain, openGit } from '../operator/merge-adapter.mjs';
+import { main as pushMain, parseArgs as pushArgs, forcePushArgs, leaseable, rebuildFile } from '../../scripts/parity/oracle/operator/push-branch.mjs';
+import { main as trainMain, parseTrainResult, parseFailure, readRemoteCleanup, TAIL_LINES, TAIL_WIDTH } from '../../scripts/parity/oracle/operator/run-train.mjs';
+import { provenIssuesOnMain, openGit } from '../../scripts/parity/oracle/operator/merge-adapter.mjs';
+import { skipNoNative } from './helpers/native-exe.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
 const realHarness = dirname(here).replace(/\\/g, '/');
@@ -651,7 +652,7 @@ test('run-train: 트레인이 통과하면 반영 안 된 이슈가 있어도 �
 });
 
 test('S4 보탬: CI 결과 댓글은 판정받은 보고서 수(재작업 한도)를 바꾸지 않는다. 재작업 보고서가 판정받으면 그때 센다', T, async () => {
-  const { reviewedReports } = await import('../operator/run-operator.mjs');
+  const { reviewedReports } = await import('../../scripts/parity/oracle/operator/run-operator.mjs');
   const f = fixture({ handoffs: [{ h: 'h1', issues: [1] }] });
   f.patch((s) => { s.ci['h1/issue-1'] = 'fail'; });
   assert.equal((await push(f, 'h1/issue-1')).code, 1);
@@ -660,7 +661,7 @@ test('S4 보탬: CI 결과 댓글은 판정받은 보고서 수(재작업 한도
   assert.equal(reviewedReports([...cs, ...allowedComments(1, 'c'.repeat(40))]), 2);
 });
 
-test('명령줄: 훅이 허용하는 모양 그대로 node로 돌린다(인자 오류 2, 가짜 gh로 정상 0)', T, async () => {
+test('명령줄: 훅이 허용하는 모양 그대로 node로 돌린다(인자 오류 2, 가짜 gh로 정상 0)', { ...T, skip: skipNoNative }, async () => {
   const f = fixture({ handoffs: [{ h: 'h1', issues: [1] }] });
   const cli = (script, args) => spawnSync(process.execPath, [`${realHarness}/operator/${script}`, ...args], { encoding: 'utf8', env: f.env, cwd: f.run });
   const bad = cli('push-branch.mjs', ['--branch', 'main']);
