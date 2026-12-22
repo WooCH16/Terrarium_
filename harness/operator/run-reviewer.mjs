@@ -1,5 +1,5 @@
 // 리뷰어 실행. 리뷰어는 TypeSafe System One 모델 Jev다(이슈 #44, ADR 0008). 두 모드가 있다.
-//   결과 보고서 판정: node run-reviewer.mjs --issue <n> [--worker-model claude|gemini|muse]
+//   결과 보고서 판정: node run-reviewer.mjs --issue <n> [--worker-model claude|gemini|muse|opencode]
 //   조언 판정:       node run-reviewer.mjs --advice <제안문 파일> --advice-id <id>
 //
 // 판단은 Jev, 결정은 코드(jev-review.mjs). 기계적으로 볼 수 있는 기준은 코드가 보고, 문제가 있으면 Jev를 부르지 않고 거부한다.

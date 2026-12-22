@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 const REVIEWER_TYPE: &str = "jev";
 const ADVICE_LIMIT: usize = 2;
 const MAX_ADVICE_CHARS: usize = 16000;
-const WORKER_TYPES: [&str; 3] = ["claude", "gemini", "muse"];
+const WORKER_TYPES: [&str; 4] = ["claude", "gemini", "muse", "opencode"];
 const USAGE: &str = "사용법: --issue <번호> [--worker-model claude|gemini|muse] 또는 --advice <제안문 파일> --advice-id <id>";
 
 static ADVICE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").expect("regex"));

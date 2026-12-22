@@ -1,13 +1,13 @@
-// 워커·리뷰어 실행의 공통 모듈(ADR 0004). 모델 값(claude, gemini, muse)마다 "어떤 CLI로 어떻게 부르는가"를 한 곳에 둔다.
+// 워커·리뷰어 실행의 공통 모듈(ADR 0004). 모델 값(claude, gemini, muse, opencode)마다 "어떤 CLI로 어떻게 부르는가"를 한 곳에 둔다.
 // - 실행 경로는 operator.config.json의 runners.<모델>에 있다: command(기본 명령), cli(pi | agy | claude), via(pi | direct), modelId, temporary.
-//   기본 설정: claude는 Claude Code(cli:"claude", via:"direct", ADR 0015), gemini·muse는 Pi(ADR 0009). 관찰기(observer)는 cli별로 있다.
+//   기본 설정: claude는 Claude Code(cli:"claude", via:"direct", ADR 0015), gemini·muse·opencode는 Pi(ADR 0009). 관찰기(observer)는 cli별로 있다.
 // - claude CLI로 띄우면 하네스 훅이 걸린다. agy 직접 호출과 Pi 경유 claude는 설정으로 쓸 수 있다.
 import { existsSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, resolve as resolvePath } from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { killTree } from './kill-tree.mjs';
 
-export const WORKER_TYPES = ['claude', 'gemini', 'muse'];
+export const WORKER_TYPES = ['claude', 'gemini', 'muse', 'opencode'];
 export const CLIS = ['pi', 'agy', 'claude'];
 
 const MAX_OUT = 4 * 1024 * 1024;
@@ -176,7 +176,7 @@ export function createObserver(cli) {
 }
 
 // 요청한 모델 값과 출력에서 읽은 실제 모델 이름이 맞는지(대소문자 무시, 이름 안에 모델 값이 들어 있는지).
-const FAMILY = { claude: /claude/i, gemini: /gemini/i, muse: /muse/i };
+const FAMILY = { claude: /claude/i, gemini: /gemini/i, muse: /muse/i, opencode: /opencode/i };
 export function modelMatches(type, actual) {
   return typeof actual === 'string' && actual !== '' && Boolean(FAMILY[type]?.test(actual));
 }

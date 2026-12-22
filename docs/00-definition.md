@@ -20,7 +20,7 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 |---|---|
 | `claude` | Claude Sonnet 5.5 (`난이도: 쉬움`인 이슈는 Claude Haiku 5.5) |
 | `gemini` | Gemini 4 Hydrogen (화면에 보이는 이름은 Antigravity 줄) |
-| `muse` | Muse Spark 1.3 Contributor |
+| `muse` | Muse Spark 1.3 |
 
 - 워커는 이슈에 적힌 모델 값을 씁니다. 기본은 claude가 Claude Code(ADR 0015), gemini와 muse가 Pi(ADR 0009)입니다. 실행 폴더 설정으로 gemini만 `agy`(Antigravity CLI)로 바꿀 수 있습니다(ADR 0014).
 - 리뷰어는 모델을 번갈아 쓰지 않습니다. 항상 Jev이고 모델 버전은 `operator.config.json`의 `jev.model`입니다(ADR 0008이 ADR 0004의 리뷰어 순환을 대체했습니다).

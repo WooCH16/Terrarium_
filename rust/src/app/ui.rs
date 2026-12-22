@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 // ---- testgo.mjs ----
 pub const PREVIEW_COMMAND: &str = "/tpreview";
 const COMMANDS: [&str; 2] = [PREVIEW_COMMAND, "/testgo"];
-const MODELS: [&str; 4] = ["claude", "gemini", "muse", "codex"];
+const MODELS: [&str; 5] = ["claude", "gemini", "muse", "opencode", "codex"];
 
 /// 가짜 세션 이벤트의 시간표: [{ at, ev }] 시간 순.
 /// 미리보기 길이(ms)에 맞춘 간격으로 시간표를 만든다. 짧게 돌릴 때는 간격도 함께 줄인다.

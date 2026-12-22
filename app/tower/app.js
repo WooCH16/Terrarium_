@@ -55,6 +55,7 @@ class Component extends DCLogic {
       { k: 'claude', name: 'Claude', bg: '#c4623f' },
       { k: 'gemini', name: 'Antigravity', bg: '#1d63d8' },
       { k: 'muse', name: 'Muse', bg: '#a8346f' },
+      { k: 'opencode', name: 'OpenCode', bg: '#3d7a55' },
       { k: 'codex', name: 'Codex', bg: '#3b3fd8' }
     ];
     this.modelKey = (d) => d.model || 'claude';

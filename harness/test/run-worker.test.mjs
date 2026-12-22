@@ -95,14 +95,14 @@ function setup() {
 const K = {
   claude: { FAKE_KIND: 'claude', FAKE_MODEL: 'claude-haiku-5-5' },
   gemini: { FAKE_KIND: 'agy', FAKE_MODEL: 'gemini-4-hydrogen-medium' },
-  muse: { FAKE_KIND: 'pi', FAKE_MODEL: 'muse-spark-1.3-contributor' },
+  muse: { FAKE_KIND: 'pi', FAKE_MODEL: 'muse-spark-1.3' },
 };
 
 test('모델 값별 실행 표: claude, gemini, muse는 해당 CLI와 모델로 띄운다', T, async () => {
   const expected = {
     claude: { cli: 'claude', via: 'direct', temporary: undefined, modelId: 'claude-haiku-5-5', actual: 'claude-haiku-5-5', argHas: ['--model', 'claude-haiku-5-5', '--output-format', 'stream-json', '--verbose'] },
     gemini: { cli: 'agy', via: 'direct', temporary: undefined, modelId: 'gemini-4-hydrogen-medium', actual: 'gemini-4-hydrogen-medium', argHas: ['--model', 'gemini-4-hydrogen-medium', '--sandbox'] },
-    muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3-contributor', actual: 'meta/muse-spark-1.3-contributor', argHas: ['--model', 'meta/muse-spark-1.3-contributor', '--mode', 'json'] },
+    muse: { cli: 'pi', via: 'pi', temporary: undefined, modelId: 'meta/muse-spark-1.3', actual: 'meta/muse-spark-1.3', argHas: ['--model', 'meta/muse-spark-1.3', '--mode', 'json'] },
   };
   for (const model of ['claude', 'gemini', 'muse']) {
     const s = setup();
@@ -187,7 +187,7 @@ test('실행 결과에 지정 모델, 실제 모델, 커밋 해시가 남고 해
   assert.equal(r.code, 0);
   const rec = r.rec;
   assert.equal(rec.requestedModel, 'muse');
-  assert.equal(rec.actualModel, 'meta/muse-spark-1.3-contributor');
+  assert.equal(rec.actualModel, 'meta/muse-spark-1.3');
   assert.match(rec.commit, /^[0-9a-f]{40}$/);
   assert.equal(rec.commit, git(s.target, 'rev-parse', 'refs/heads/h1/issue-7'));
   const result = readFileSync(`${s.run}/worktrees/h1/issue-7/.harness/worker-result.md`, 'utf8');
@@ -293,10 +293,10 @@ test('세 모델의 CLI가 모두 없으면 종료 코드 2이고 워크트리�
   assert.deepEqual(s.worktrees().length, 1);
 });
 
-test('격리 방식이 결과에 적힌다(Pi는 샌드박스 없음, agy는 샌드박스와 안전장치)', T, async () => {
+test('격리 방식이 결과에 적힌다(Pi는 가드 훅과 샌드박스 없음, agy는 샌드박스와 안전장치)', T, async () => {
   const s = setup();
   const r = await s.exec('muse', { env: K.muse });
-  assert.match(r.rec.isolation, /^없음/);
+  assert.match(r.rec.isolation, /^훅\(하네스 워커 가드.*OS 샌드박스는 없어/);
   const g = await setup().exec('gemini', { env: K.gemini });
   assert.match(g.rec.isolation, /샌드박스.*안전장치/);
 });
@@ -400,7 +400,7 @@ test('#26: claude 모델을 Pi로 띄우면(runners.claude.cli: pi) 훅 설정 �
   assert.equal(r.code, 0, r.err.join());
   assert.equal(r.rec.model, 'claude');
   assert.equal(r.rec.cli, 'pi');
-  assert.match(r.rec.isolation, /^없음/);
+  assert.match(r.rec.isolation, /^훅\(하네스 워커 가드.*OS 샌드박스는 없어/);
   const a = s.recorded().argv;
   assert.ok(a.includes('anthropic/claude-test'));
   assert.ok(!a.includes('--settings') && !a.includes('--setting-sources'), 'Pi 실행에는 Claude Code 훅 설정을 붙이지 않는다');
@@ -528,5 +528,5 @@ test('시나리오 9의 가짜 워커(e2e/fakes/bad-worker.mjs)는 Pi처럼 돌�
   const r = await s.exec('muse', { env: { HARNESS_PI_BIN: bad } });
   assert.equal(r.code, 0, r.err.join());
   assert.equal(r.rec.status, '완료');
-  assert.equal(r.rec.actualModel, 'meta/muse-spark-1.3-contributor');
+  assert.equal(r.rec.actualModel, 'meta/muse-spark-1.3');
 });

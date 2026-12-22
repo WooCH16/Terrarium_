@@ -180,10 +180,10 @@ fn keys_keep_only_the_two_names_encrypted_and_show_only_presence() {
     let dir = Temp::new("keys");
     let file = dir.path("keys.json");
     let k = KeyStore { file: &file, safe: &FakeSafe(true) };
-    assert_eq!(k.status(), json!({ "TYPESAFE_API_KEY": false, "GEMINI_API_KEY": false }));
+    assert_eq!(k.status(), json!({ "TYPESAFE_API_KEY": false, "GEMINI_API_KEY": false, "OPENCODE_API_KEY": false }));
     k.set("TYPESAFE_API_KEY", Some(&json!(" secret-1 "))).unwrap();
     assert!(!dir.read("keys.json").contains("secret-1"), "파일에 평문이 없다");
-    assert_eq!(k.status(), json!({ "TYPESAFE_API_KEY": true, "GEMINI_API_KEY": false }));
+    assert_eq!(k.status(), json!({ "TYPESAFE_API_KEY": true, "GEMINI_API_KEY": false, "OPENCODE_API_KEY": false }));
     assert_eq!(k.env(), [("TYPESAFE_API_KEY".to_string(), "secret-1".to_string())]);
     assert!(k.set("PATH", Some(&json!("x"))).unwrap_err().contains("보관할 수 없는"));
     assert!(k.set("GEMINI_API_KEY", Some(&json!("a\nb"))).unwrap_err().contains("모양"));

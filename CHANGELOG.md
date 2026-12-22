@@ -7,6 +7,9 @@
 ### 바뀜 (앱)
 
 - 설정 화면을 왼쪽 메뉴(검색 포함)와 카드 목록으로 바꾸고 **에이전트** 화면을 더했다. Claude Code·Antigravity CLI·Pi의 감지 상태, 실행 파일, 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 회사 로고와 함께 보인다. 동시 워커 수와 Antigravity 워커 선택은 계정 탭에서 에이전트 화면으로 옮겼다.
+- 워커 모델에 `opencode`를 더했다. Pi로 OpenCode Go의 DeepSeek V4.1 Flash를 부른다. 설정 → 계정에 OpenCode API 키 칸이 있다. Jev 라우팅은 이 모델을 고르지 않고, 이슈의 `워커 모델` 줄에 적은 때만 쓴다. 띄우지 못하면 claude로 넘어간다.
+- **Pi로 띄우는 워커(muse, opencode, gemini 기본)에도 claude 워커와 같은 가드를 건다.** 정해진 명령만 돌고, 읽기와 쓰기는 작업 폴더 안만 된다. 가드가 판정하지 못하면 막는다. OS 샌드박스는 아니다. 대신 Node·파이썬이 아닌 프로젝트의 시험은 이 워커들도 돌리지 못한다. [ADR 0016](docs/adr/0016-pi-worker-guard.md).
+- `muse` 워커의 기본 모델을 `muse-spark-1.3`으로 바꿨다. 전에 쓰던 Contributor 모델은 접근 권한이 없는 계정에서 404가 나 claude로 넘어갔다.
 
 ### 바뀜 (개발)
 

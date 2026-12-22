@@ -34,9 +34,9 @@ test('오퍼레이터 쪽 값(워커 재시도 2, 세션 재시작 1)과 재작�
   assert.equal(op.rejectLimit, config().reworkLimitPerIssue);
 });
 
-test('워커 모델 허용 값은 claude, gemini, muse이고 codex가 없다(중복·빈 값도 없다)', () => {
+test('워커 모델 허용 값은 claude, gemini, muse, opencode이고 codex가 없다(중복·빈 값도 없다)', () => {
   const { workerModels } = config();
-  assert.deepEqual(workerModels, ['claude', 'gemini', 'muse']);
+  assert.deepEqual(workerModels, ['claude', 'gemini', 'muse', 'opencode']);
   assert.ok(!workerModels.includes('codex'));
   assert.equal(new Set(workerModels).size, workerModels.length);
   assert.ok(workerModels.every((m) => typeof m === 'string' && m.length > 0));

@@ -899,7 +899,12 @@ fn prepare(p: &Plan, chosen: Value) -> Result<Prepared, Failure> {
     } else {
         args.extend(sandbox.expect("위에서 확인").iter().map(|a| a.to_string()));
         if cli_name == "pi" {
-            args.extend(["-e".to_string(), fwd(&format!("{}/worker/pi-ask.js", p.home))]);
+            args.extend(["--tools".to_string(), PI_TOOLS.to_string(), "-e".to_string(), fwd(&format!("{}/worker/pi-ask.js", p.home))]);
+            // claude 워커의 훅과 같은 가드 명령. 확장이 도구 호출마다 부르고, 없으면 모든 도구를 막는다(ADR 0016)
+            let issue = p.issue.to_string();
+            let config = format!("{}/harness.json", p.run);
+            let guard = fwd(&format!("{}/guard.mjs", p.home));
+            env.insert("HARNESS_PI_GUARD".into(), json!([node_bin(), guard, "--config", config, "--role", "worker", "--handoff", p.handoff, "--issue", issue, "--worktree", p.worktree]).to_string());
         }
         env.extend([("GIT_AUTHOR_NAME", "terrarium-worker"), ("GIT_AUTHOR_EMAIL", "worker@localhost"), ("GIT_COMMITTER_NAME", "terrarium-worker"), ("GIT_COMMITTER_EMAIL", "worker@localhost")].map(|(k, v)| (k.to_string(), v.to_string())));
     }
@@ -907,11 +912,14 @@ fn prepare(p: &Plan, chosen: Value) -> Result<Prepared, Failure> {
     Ok(Prepared { chosen, model, cli: cli_name, runner, bin, args, env, model_id: command.model_id, prompt })
 }
 
+/// Pi 워커가 쓰는 도구. 사용자의 Pi 설정이 기본 도구를 바꿔도 이 목록만 켠다(pi-ask.js의 PI_TOOLS와 같다).
+const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls,ask_operator";
+
 fn isolation(cli: &str) -> Value {
     match cli {
         "claude" => json!("훅 설정(sessionSettings)"),
         "agy" => json!("agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다"),
-        "pi" => json!("없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)"),
+        "pi" => json!("훅(하네스 워커 가드: 정해진 명령만, 작업 폴더 밖 읽기·쓰기를 막고, 결정으로 보이는 명령은 묻는다). OS 샌드박스는 없어 시험이 돌리는 코드는 막지 못한다"),
         _ => Value::Null,
     }
 }

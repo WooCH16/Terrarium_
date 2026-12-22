@@ -31,6 +31,8 @@ function operator(env, answerFor) {
   }, 10);
   return { seen, stop: () => clearInterval(timer) };
 }
+// 가드는 pi-guard.test.mjs에서 본다. 여기서는 모두 허용해 묻기만 본다.
+const open = (env) => ({ root: env.HARNESS_ASK_FILE.replace('/.harness/asking.md', ''), judge: async () => null });
 function fakePi() {
   const tools = {};
   const handlers = {};
@@ -113,7 +115,7 @@ test('ask_operator: 동시에 두 번 불러도 한 번에 하나씩 묻고, 각
 test('훅: 결정으로 보이는 명령은 허용 여부를 묻고, 첫 줄이 허용이면 실행, 아니면 막는다. 답이 없으면 막는다', async () => {
   const { env } = setup({ HARNESS_ASK_WAIT_MS: '1500' });
   const pi = fakePi();
-  piAsk(pi, env);
+  piAsk(pi, env, open(env));
   const hook = pi.handlers.tool_call;
   assert.equal(await hook({ toolName: 'bash', input: { command: 'npm test' } }, {}), undefined, '결정이 아닌 명령은 묻지 않는다');
   let op = operator(env, () => '허용: 이슈의 기준 2가 이 패키지를 쓴다.');
@@ -134,7 +136,7 @@ test('훅: 결정으로 보이는 명령은 허용 여부를 묻고, 첫 줄이 
 test('훅: write·edit로 package.json에 의존성을 더해도 허용 여부를 묻는다', async () => {
   const { root, env } = setup();
   const pi = fakePi();
-  piAsk(pi, env);
+  piAsk(pi, env, open(env));
   const file = `${root}/wt/package.json`;
   writeFileSync(file, JSON.stringify({ name: 'x', dependencies: { a: '1' } }, null, 2));
   const op = operator(env, () => '거부');

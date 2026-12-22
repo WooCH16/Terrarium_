@@ -98,10 +98,10 @@ test('키 보관: 이름은 정해진 둘만, 값은 암호화해 쓰고, 상태
   const dir = tmp();
   const safe = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`enc:${s}`), decryptString: (b) => String(b).replace(/^enc:/, '') };
   const k = new KeyStore({ file: `${dir}/keys.json`, safe });
-  assert.deepEqual(k.status(), { TYPESAFE_API_KEY: false, GEMINI_API_KEY: false });
+  assert.deepEqual(k.status(), { TYPESAFE_API_KEY: false, GEMINI_API_KEY: false, OPENCODE_API_KEY: false });
   k.set('TYPESAFE_API_KEY', ' secret-1 ');
   assert.ok(!readFileSync(`${dir}/keys.json`, 'utf8').includes('secret-1'), '파일에 평문이 없다');
-  assert.deepEqual(k.status(), { TYPESAFE_API_KEY: true, GEMINI_API_KEY: false });
+  assert.deepEqual(k.status(), { TYPESAFE_API_KEY: true, GEMINI_API_KEY: false, OPENCODE_API_KEY: false });
   assert.deepEqual(k.env(), { TYPESAFE_API_KEY: 'secret-1' });
   assert.throws(() => k.set('PATH', 'x'), /보관할 수 없는/);
   assert.throws(() => k.set('GEMINI_API_KEY', 'a\nb'), /모양/);

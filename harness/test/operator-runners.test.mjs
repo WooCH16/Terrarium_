@@ -57,8 +57,8 @@ test('대체는 표를 따라 이어진다: 대체 모델이 허용돼 있으나
   assert.deepEqual(r.skipped, ['gemini(쓸 수 없음)']);
 });
 
-test('기본 설정의 대체 표는 claude → gemini → muse → claude 순환이다', () => {
-  assert.deepEqual(base.fallback, { claude: 'gemini', gemini: 'muse', muse: 'claude' });
+test('기본 설정의 대체 표는 claude → gemini → muse → claude 순환이고, opencode는 claude로만 넘어간다', () => {
+  assert.deepEqual(base.fallback, { claude: 'gemini', gemini: 'muse', muse: 'claude', opencode: 'claude' });
   assert.equal(base.runners.muse.publicOnly, true, '공개 기본 설정은 muse 공개 제한을 켠다(8-6은 실행 폴더의 로컬 설정에서만 끈다)');
 });
 

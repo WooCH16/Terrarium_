@@ -65,7 +65,7 @@ const SANDBOX_BY_CLI = {
   agy: () => ['--sandbox'],
   pi: () => [],
 };
-const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '없음(Pi에는 샌드박스가 없다. 작업 폴더가 워크트리일 뿐)' };
+const ISOLATION = { claude: '훅 설정(sessionSettings)', agy: 'agy 샌드박스 + 가짜 홈의 안전장치 훅(허용 목록, 명령은 훅이 승인해야 실행, 결정으로 보이는 명령은 묻기). 훅이 고장 나도 작업 폴더 안 파일 쓰기·웹 검색·하위 에이전트는 막지 못한다. 저장소의 AGENTS.md·GEMINI.md는 읽힌다', pi: '훅(하네스 워커 가드: 정해진 명령만, 작업 폴더 밖 읽기·쓰기를 막고, 결정으로 보이는 명령은 묻는다). OS 샌드박스는 없어 시험이 돌리는 코드는 막지 못한다' };
 const cliOf = (cfg, model) => cfg.runners[model]?.cli ?? (model === 'gemini' ? 'agy' : model === 'claude' ? 'claude' : null);
 
 // 설정 폴더(agy-home.mjs)에 무언가 들어 있거나 폴더가 아닌 것이 있으면 심긴 것이다. 빈 폴더는 이 실행기가 미리 만든 것이다. agy 워커에서만 본다.
@@ -560,7 +560,10 @@ export async function main(argv, env = process.env, deps = {}) {
         Object.assign(childEnv, settings.env);
       } else {
         args.push(...sandbox(worktree));
-        if (cli === 'pi') args.push('-e', PI_ASK_EXT);
+        if (cli === 'pi') {
+          args.push('--tools', 'read,bash,edit,write,grep,find,ls,ask_operator', '-e', PI_ASK_EXT);
+          childEnv.HARNESS_PI_GUARD = JSON.stringify([process.execPath, fwd(harnessPath('guard.mjs')), '--config', `${run}/harness.json`, '--role', 'worker', '--handoff', handoff, '--issue', String(issue), '--worktree', worktree]);
+        }
         // agy의 가짜 홈·실행 설정·--print는 워크트리가 생긴 뒤 시도마다 붙인다(아래 agyLaunch).
         Object.assign(childEnv, { GIT_AUTHOR_NAME: 'terrarium-worker', GIT_AUTHOR_EMAIL: 'worker@localhost', GIT_COMMITTER_NAME: 'terrarium-worker', GIT_COMMITTER_EMAIL: 'worker@localhost' });
       }

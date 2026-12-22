@@ -1,14 +1,17 @@
 // Pi 워커 확장(결정 8-39): 워커가 결정이 필요하면 오퍼레이터에게 묻고, 답을 받아 같은 세션에서 이어 간다.
 // run-worker가 Pi를 `--no-extensions -e <이 파일>`로 띄운다. 다른 확장·패키지는 읽지 않는다(이 파일은 node: 모듈만 쓴다).
 //  - 도구 ask_operator: 워커가 이슈가 정하지 않은 갈림길에서 부른다. 답이 올 때까지 기다렸다가 결정을 돌려준다.
-//  - 훅(tool_call): 이슈에 없는 결정으로 보이는 명령(새 패키지 설치, 기존 시험 지우기, package.json 의존성 더하기)을
+//  - 훅(tool_call) 가드(ADR 0016): 모든 도구 호출을 claude 워커와 같은 가드(guard.mjs --role worker)에 먼저 묻는다. 정해진 명령만, 쓰기·읽기는 작업 폴더 안만 된다.
+//    run-worker가 HARNESS_PI_GUARD(가드 명령, JSON 배열)를 준다. 없거나 판정하지 못하면 막는다. OS 샌드박스는 아니다(시험이 돌리는 코드는 보지 않는다).
+//  - 훅(tool_call) 묻기: 이슈에 없는 결정으로 보이는 명령(새 패키지 설치, 기존 시험 지우기, package.json 의존성 더하기)을
 //    실행하기 전에 막고, 오퍼레이터에게 허용 여부를 물어 답이 `허용`일 때만 실행시킨다. 답이 없으면 막는다.
 // 통로: 질문은 워크트리의 .harness/asking.md(HARNESS_ASK_FILE)에 쓴다. run-worker가 그것을 보고 오퍼레이터에게 알린다.
 // 답은 오퍼레이터가 <지정 저장소 클론>/.drafts/answer-<n>-h<N>-q<질문 번호>.md(HARNESS_ANSWER_PREFIX + 번호 + .md)에 쓴다.
 // 답 파일 경로는 모델에게 보이는 글에 넣지 않는다(워커가 스스로 답을 쓰지 않게).
 // 통로 환경 변수가 없거나 답이 제한 시간 안에 안 오면, 도구는 "질문 파일을 쓰고 끝내라"를 돌려주고 훅은 막는다.
-import { existsSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, lstatSync } from 'node:fs';
-import { dirname, basename } from 'node:path';
+import { existsSync, readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
+import { dirname, basename, isAbsolute, relative, resolve, sep } from 'node:path';
+import { spawn } from 'node:child_process';
 
 const MAX_ANSWER_BYTES = 16 * 1024;
 const POLL_MS = 2000;
@@ -185,7 +188,92 @@ export const refusal = (found, r) => (r.answer ? `오퍼레이터가 허용하�
 export const commandFound = (c) => `${c.category}: 워커가 다음 명령을 실행하려 한다.\n\`${c.command}\``;
 export const dependencyFound = (path, added) => `새 외부 패키지 설치: 워커가 ${path}에 의존성을 더하려 한다: ${added.join(', ')}`;
 
-export default function piAsk(pi, env = process.env) {
+// ---- 실행 전 가드 (ADR 0016) ----
+const GUARD_WAIT_MS = 55 * 1000; // guard.mjs 안의 제한(50초)보다 길게
+const NO_GUARD = '하네스 가드 설정(HARNESS_PI_GUARD)이 없거나 올바르지 않아 모든 도구를 막는다.';
+// { root, judge }. judge(훅 입력) → 막을 이유, 허용이면 null. 종료 코드 0만 허용이다.
+export function createGuard(env = process.env, { timeoutMs = GUARD_WAIT_MS } = {}) {
+  let cmd = null;
+  try { cmd = JSON.parse(env.HARNESS_PI_GUARD); } catch { /* 아래에서 막는다 */ }
+  const root = Array.isArray(cmd) && cmd.length > 1 && cmd.every((a) => typeof a === 'string' && a !== '') && cmd.includes('--worktree') ? cmd[cmd.indexOf('--worktree') + 1] : null;
+  if (!root) return { root: null, judge: async () => NO_GUARD };
+  const judge = (input) => new Promise((done) => {
+    let err = '';
+    let timer = null;
+    const end = (reason) => { clearTimeout(timer); done(reason); };
+    const failed = (why) => end(`하네스 가드가 판정하지 못해 막는다(${why}).`);
+    let child;
+    try { child = spawn(cmd[0], cmd.slice(1), { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true, env: { ...process.env, HARNESS_REQUIRE_ROLE: '1' } }); } catch (e) { failed(e.code ?? e.message); return; }
+    timer = setTimeout(() => { child.kill('SIGKILL'); failed('시간 초과'); }, timeoutMs);
+    child.on('error', (e) => failed(e.code ?? e.message));
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (d) => { if (err.length < 8192) err += d; });
+    child.stdin.on('error', () => { /* 읽지 않고 끝난 가드: 종료 코드로 가린다 */ });
+    child.on('close', (code) => {
+      if (code === 0) end(null);
+      else if (code === 2) end(err.trim() || '하네스 가드가 막았다.');
+      else failed(`종료 코드 ${code ?? '없음'}`);
+    });
+    child.stdin.end(JSON.stringify(input));
+  });
+  return { root, judge };
+}
+
+// Pi는 ~, @, file:, /c/…, 특수 공백을 스스로 바꿔 연다. 판정한 경로와 여는 경로가 달라지므로 그런 모양은 받지 않는다.
+export function safePath(path, cwd) {
+  if (typeof path !== 'string' || path === '') return { no: '경로가 없다.' };
+  const win = process.platform === 'win32';
+  const rest = win && /^[A-Za-z]:[\\/]/.test(path) ? path.slice(2) : path;
+  if (/^[~@]/.test(path) || /[\0\u00A0\u2000-\u200A\u202F\u205F\u3000]/.test(path) || rest.includes(':') || (win && rest === path && /^[\\/]/.test(path)) || /^[\\/]{2}/.test(rest))
+    return { no: `이 모양의 경로는 쓰지 않는다: ${path}. 작업 폴더 기준 상대 경로(예: src/a.js)로 쓴다.` };
+  return { path: resolve(cwd, path) };
+}
+// 링크까지 풀어 작업 폴더 안에 실제로 있는 것만.
+function readRefusal(path, root) {
+  let real;
+  let base;
+  try { real = realpathSync.native(path); base = realpathSync.native(root); } catch { return `없거나 열 수 없는 경로다: ${path}`; }
+  const rel = relative(base, real);
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? '작업 폴더 밖은 읽지 않는다.' : null;
+}
+// 오퍼레이터에게 허용을 물어도 되는 모양: 한 줄 전체가 그 결정 명령 하나이고, 셸이 풀 것과 밖을 가리키는 인자가 없다.
+export function simpleDecision(command, found) {
+  const c = String(command ?? '').trim();
+  if (!found || found.command !== c || /[$`<>(){}\\*?~!#&|;\r\n]/.test(c)) return false;
+  const w = words(c);
+  return w[0] !== 'sudo' && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) && w.slice(1).every((a) => !/(^|[=/])\.\.(\/|$)|(^|=)(\/|[A-Za-z]:)/.test(a));
+}
+
+const READ_TOOLS = { read: 'Read', grep: 'Grep', find: 'Glob', ls: 'Glob' };
+export const PI_TOOLS = ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls', 'ask_operator'];
+// 도구 호출을 가드에 묻는다. 막을 이유, 허용이면 null. 경로는 판정한 절대 경로로 input에 적어 Pi가 그대로 열게 한다.
+async function guardCall(event, ctx, guard) {
+  if (!guard.root) return NO_GUARD;
+  const tool = event.toolName;
+  const input = event.input ?? {};
+  const cwd = ctx?.cwd ?? guard.root;
+  const ask = (tool_name, tool_input) => guard.judge({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd });
+  if (tool === 'bash') return typeof input.command === 'string' ? ask('Bash', { command: input.command }) : '명령이 없다.';
+  if (Object.hasOwn(READ_TOOLS, tool)) {
+    if (tool !== 'read' && (input.path === undefined || input.path === null || input.path === '')) input.path = guard.root;
+    const p = safePath(input.path, cwd);
+    const no = p.no ?? readRefusal(p.path, guard.root);
+    if (no) return no;
+    input.path = p.path;
+    return ask(READ_TOOLS[tool], tool === 'read' ? { file_path: p.path } : { pattern: input.pattern ?? '*', path: p.path, ...(input.glob ? { glob: input.glob } : {}) });
+  }
+  if (tool === 'write' || tool === 'edit') {
+    const p = safePath(input.path, cwd);
+    if (p.no) return p.no;
+    input.path = p.path;
+    if (tool === 'write') return ask('Write', { file_path: p.path, content: input.content });
+    const edits = Array.isArray(input.edits) ? input.edits : [input];
+    return ask('MultiEdit', { file_path: p.path, edits: edits.map((e) => ({ old_string: e?.oldText, new_string: e?.newText })) });
+  }
+  return `이 워커가 쓸 수 없는 도구다(${tool ?? '이름 없음'}). ${PI_TOOLS.join(', ')}만 쓴다.`;
+}
+
+export default function piAsk(pi, env = process.env, guard = createGuard(env)) {
   const asker = createAsker(env);
   pi.registerTool({
     name: 'ask_operator',
@@ -198,14 +286,21 @@ export default function piAsk(pi, env = process.env) {
     },
   });
   pi.on('tool_call', async (event, ctx) => {
+    if (event?.toolName === 'ask_operator') return undefined;
     let found = null;
     if (event?.toolName === 'bash') {
       const c = classifyCommand(event.input?.command);
-      if (c) found = commandFound(c);
-    } else if (event?.toolName === 'write' || event?.toolName === 'edit') {
-      const p = event.input?.path ?? event.input?.file_path;
+      if (guard.root && simpleDecision(event.input?.command, c)) found = commandFound(c); // 가드가 늘 막는 명령이라, 오퍼레이터가 허용한 때만 연다
+    }
+    if (!found) {
+      const no = await guardCall(event ?? {}, ctx, guard);
+      if (no) return { block: true, reason: no };
+    }
+    if (event?.toolName === 'write' || event?.toolName === 'edit') {
+      const p = event.input.path;
       const before = readOr(p, null);
       const after = event.toolName === 'write' ? event.input?.content : before === null ? null : afterEdit(before, event.input);
+      if (typeof after !== 'string' && before !== null && basename(p).toLowerCase() === 'package.json') return { block: true, reason: 'package.json을 고친 결과를 확인할 수 없다. 파일 전체를 써라.' };
       const added = typeof after === 'string' ? addedDependencies(p, before, after) : null;
       if (added) found = dependencyFound(p, added);
     }

@@ -7,7 +7,7 @@ import { TEAM_NAMES, operatorLabel } from './flow.mjs';
 
 export const PREVIEW_COMMAND = '/tpreview';
 const COMMANDS = [PREVIEW_COMMAND, '/testgo'];
-const MODELS = ['claude', 'gemini', 'muse', 'codex'];
+const MODELS = ['claude', 'gemini', 'muse', 'opencode', 'codex'];
 
 // [{ at(ms), ev }] 시간 순. runId는 이벤트마다 같다.
 export function testgoTimeline({ runId = 'testgo', durationMs = 60000, stepMs = 800, jevEveryMs = 6000, jevMs = 3000 } = {}) {

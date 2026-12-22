@@ -442,9 +442,9 @@ pub fn preflight_record(ok: bool, app_version: &str) -> Value {
 }
 
 // ---- keys.mjs ----
-pub const KEY_NAMES: [&str; 2] = ["TYPESAFE_API_KEY", "GEMINI_API_KEY"];
+pub const KEY_NAMES: [&str; 3] = ["TYPESAFE_API_KEY", "GEMINI_API_KEY", "OPENCODE_API_KEY"];
 pub fn key_labels() -> Value {
-    json!({ "TYPESAFE_API_KEY": "Jev(TypeSafe) — 리뷰어·라우팅", "GEMINI_API_KEY": "Gemini API 키 — Antigravity 워커" })
+    json!({ "TYPESAFE_API_KEY": "Jev(TypeSafe) — 리뷰어·라우팅", "GEMINI_API_KEY": "Gemini API 키 — Antigravity 워커", "OPENCODE_API_KEY": "OpenCode API 키 — opencode 워커" })
 }
 /// Electron safeStorage와 같은 모양
 pub trait Safe {
