@@ -583,6 +583,9 @@ ipcMain.handle('settings:save', (_e, { designatedRepo } = {}) => {
 
 // 오퍼레이터 컴퓨터 목록. 지정 저장소 저장(settings:save)과 따로다.
 ipcMain.handle('computers:get', () => ({ computers: readPrefs().computers ?? [] }));
+// 원격 오퍼레이터는 Rust 판에만 있다: 화면이 칸을 숨기게 답한다.
+ipcMain.handle('remote:get', () => ({ supported: false, name: '', hasToken: false }));
+for (const c of ['set', 'token', 'check', 'clean']) ipcMain.handle(`remote:${c}`, () => ({ ok: false, error: '이 판에서는 쓸 수 없습니다.' }));
 ipcMain.handle('computers:set', (_e, { computers } = {}) => {
   const checked = checkComputers(computers);
   if (!checked.ok) return checked;

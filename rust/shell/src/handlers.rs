@@ -13,6 +13,7 @@ use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
+use terrarium_harness::port::remote;
 use terrarium_harness::port::sys;
 
 #[derive(Clone)]
@@ -168,6 +169,35 @@ impl App {
     fn keys_env(&self) -> Vec<(String, String)> {
         let file = format!("{}/keys.json", self.paths.data);
         svc::KeyStore { file: &file, safe: &win::SafeStorage { data_dir: self.paths.data.clone() } }.env()
+    }
+    // ---- 원격 오퍼레이터: 설정 파일은 하달마다 하네스가 읽는다(HARNESS_OPERATOR_REMOTE) ----
+    fn remote_file(&self) -> String {
+        format!("{}/operator-remote.json", self.paths.data)
+    }
+    fn remote_token_file(&self) -> String {
+        format!("{}/operator-remote-token.bin", self.paths.data)
+    }
+    /// 켜져 있으면 그 컴퓨터의 이름
+    fn remote_name(&self) -> String {
+        let v = svc::read_prefs(&self.remote_file());
+        if v["on"] == true { v.pointer("/computer/name").map(|n| js_str(Some(n))).unwrap_or_default() } else { String::new() }
+    }
+    fn computer(&self, name: &str) -> Option<Value> {
+        self.prefs().get("computers").and_then(Value::as_array).and_then(|l| l.iter().find(|c| c["name"] == name).cloned())
+    }
+    fn write_remote(&self, name: &str) -> Result<(), String> {
+        let computer = self.computer(name);
+        if !name.is_empty() && computer.is_none() {
+            return Err("먼저 컴퓨터를 저장하세요.".into());
+        }
+        let v = json!({ "on": computer.is_some(), "computer": computer, "tokenFile": self.remote_token_file() });
+        svc::write_prefs(&self.remote_file(), &v)
+    }
+    fn remote_target(&self, name: &str) -> Result<remote::link::Target, String> {
+        remote::link::Target::from_value(&self.computer(name).ok_or("먼저 컴퓨터를 저장하세요.")?, self.remote_token_file())
+    }
+    fn harness_exe(&self) -> String {
+        format!("{}/bin/terrarium-harness.exe", self.paths.harness)
     }
     fn keys_status(&self) -> Value {
         let file = format!("{}/keys.json", self.paths.data);
@@ -383,6 +413,7 @@ impl App {
             }
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
+            extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
             if pre_args.is_empty() {
                 extra.push(("HARNESS_CLAUDE_BIN".into(), bin.clone()));
             }
@@ -954,10 +985,61 @@ impl App {
             "computers:set" => match svc::check_computers(arg.get("computers")) {
                 Ok(computers) => {
                     self.write_prefs(json!({ "computers": computers }));
-                    reply(self, json!({ "ok": true }));
+                    // 고른 컴퓨터의 주소가 바뀌었으면 따라가고, 목록에서 빠졌으면 이 PC로 돌린다
+                    let name = self.remote_name();
+                    let kept = if self.computer(&name).is_some() { name.as_str() } else { "" };
+                    let result = if name.is_empty() { Ok(()) } else { self.write_remote(kept) };
+                    reply(self, match result {
+                        Ok(()) => json!({ "ok": true }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    });
                 }
                 Err(e) => reply(self, json!({ "ok": false, "error": e })),
             },
+            "remote:get" => {
+                let has_token = std::path::Path::new(&self.remote_token_file()).exists();
+                reply(self, json!({ "supported": true, "name": self.remote_name(), "hasToken": has_token }));
+            }
+            "remote:token" => {
+                let value = field("value").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                reply(self, match remote::secrets::save_token(&self.remote_token_file(), &value) {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                });
+            }
+            "remote:set" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let ready = name.is_empty() || std::path::Path::new(&self.remote_token_file()).exists();
+                let result = if ready { self.write_remote(&name) } else { Err("다른 컴퓨터에서 돌리려면 Claude 토큰을 먼저 넣으세요.".into()) };
+                reply(self, match result {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                });
+            }
+            "remote:check" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let target = match self.remote_target(&name) {
+                    Ok(t) => t,
+                    Err(e) => return reply(self, json!({ "ok": false, "error": e })),
+                };
+                let (exe, env) = (self.harness_exe(), self.env.clone());
+                self.background(move || remote::check(&target, &exe, &env), |app, _, v| reply(app, v));
+            }
+            "remote:clean" => {
+                let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+                let target = match self.remote_target(&name) {
+                    Ok(t) => t,
+                    Err(e) => return reply(self, json!({ "ok": false, "error": e })),
+                };
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let (exe, env) = (self.harness_exe(), self.env.clone());
+                self.background(move || remote::clean(&target, &exe, &run, &env), |app, _, r| {
+                    reply(app, match r {
+                        Ok(()) => json!({ "ok": true }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    });
+                });
+            }
             "settings:get" => {
                 let repo = self.prefs().get("designatedRepo").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| json!(""));
                 reply(self, json!({ "designatedRepo": repo }));

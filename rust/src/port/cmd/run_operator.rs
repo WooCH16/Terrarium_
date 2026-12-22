@@ -88,6 +88,11 @@ fn parse_args(argv: &[String]) -> Result<Args, Failure> {
     Ok(Args { issues, handoff, force_restart, base })
 }
 
+/// 원격 하달이 연결하기 전에 인자만 먼저 본다(문장은 여기와 같다).
+pub fn check_args(argv: &[String]) -> Result<(), String> {
+    parse_args(argv).map(|_| ()).map_err(|e| e.reason())
+}
+
 /// (저장소, 인자) → 앞뒤 공백을 뗀 stdout. 시험의 git 가짜는 던지기만 한다(종료 코드 없음).
 fn run_git(host: &mut dyn Host, cwd: &str, args: &[&str]) -> Result<String, GitFail> {
     if host.injected("git") {

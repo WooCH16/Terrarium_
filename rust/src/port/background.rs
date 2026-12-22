@@ -1,6 +1,6 @@
 //! operator/background.mjs: 오래 걸리는 명령을 분리 실행하고 정해진 시간까지만 기다린다. 파일 모양은 원본과 같다.
 //! 분리 실행의 명령줄은 [실행 파일, 명령 이름, --bg-…, 번호, 인자…]이다(원본은 [node, 진입 파일, …]).
-use super::exec::{block_handle_inheritance, env_get, spawn_detached, spawn_hidden, Env};
+use super::exec::{block_handle_inheritance, env_get, spawn_detached, spawn_hidden, spawn_outside_job, Env};
 use super::launch::fwd;
 use super::sys;
 use crate::job::process_alive;
@@ -201,6 +201,8 @@ pub struct Start<'a> {
     pub record: Option<&'a str>,
     /// 없으면 HARNESS_BG_WAIT_MS 또는 9분. 0이면 띄우자마자 대기 번호.
     pub wait_ms: Option<f64>,
+    /// 참이면 부르는 쪽의 작업 개체 밖에서 띄우고, 못 띄우면 오류로 끝낸다(원격 하달)
+    pub outside_job: bool,
 }
 
 pub fn start_and_wait(s: Start, write: &mut dyn FnMut(&str)) -> Result<i32, String> {
@@ -209,7 +211,12 @@ pub fn start_and_wait(s: Start, write: &mut dyn FnMut(&str)) -> Result<i32, Stri
     write_bg(s.run, &token, &json!({ "done": false, "pid": null, "startedAt": started }))?;
     // 분리된 프로세스가 이 명령의 출력 파이프를 물려받으면 부르는 쪽이 끝을 못 본다
     block_handle_inheritance();
-    let launcher = spawn_detached(&s.entry.exe, &s.entry.argv("--bg-launch", &token, s.args), s.env).ok();
+    let argv = s.entry.argv("--bg-launch", &token, s.args);
+    let launcher = if s.outside_job {
+        Some(spawn_outside_job(&s.entry.exe, &argv, s.env).map_err(|e| format!("연결이 끊겨도 도는 실행을 띄우지 못했습니다: {e}"))?)
+    } else {
+        spawn_detached(&s.entry.exe, &argv, s.env).ok()
+    };
     if let Some(record) = s.record {
         write_last_wait(s.run, record, &json!({ "token": token, "script": s.entry.script, "args": s.args, "startedAt": started }))?;
     }
@@ -334,5 +341,5 @@ pub fn cli_entry(entry: &Entry, argv: &[String], env: &Env, options: CliOptions,
         let mut io = Io::console();
         return main(&argv, env, &mut io);
     };
-    start_and_wait(Start { run: &run, harness_dir: &harness_dir, entry, args: &argv, env, record: options.record, wait_ms: detach.then_some(0.0) }, &mut |l| println!("{l}"))
+    start_and_wait(Start { run: &run, harness_dir: &harness_dir, entry, args: &argv, env, record: options.record, wait_ms: detach.then_some(0.0), outside_job: false }, &mut |l| println!("{l}"))
 }

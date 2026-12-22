@@ -21,6 +21,11 @@
     "orchestrator.onEvent:function",
     "pickProject:function",
     "preflight:function",
+    "remote.check:function",
+    "remote.clean:function",
+    "remote.get:function",
+    "remote.set:function",
+    "remote.token:function",
     "rules.apply:function",
     "rules.onChanged:function",
     "rules.status:function",
@@ -191,6 +196,57 @@
         "arg": {
           "repo": {
             "sample": "preflight"
+          }
+        }
+      }
+    ],
+    "remote.check": [
+      {
+        "kind": "invoke",
+        "channel": "remote:check",
+        "arg": {
+          "name": {
+            "sample": "remote.check"
+          }
+        }
+      }
+    ],
+    "remote.clean": [
+      {
+        "kind": "invoke",
+        "channel": "remote:clean",
+        "arg": {
+          "name": {
+            "sample": "remote.clean"
+          },
+          "run": "second"
+        }
+      }
+    ],
+    "remote.get": [
+      {
+        "kind": "invoke",
+        "channel": "remote:get"
+      }
+    ],
+    "remote.set": [
+      {
+        "kind": "invoke",
+        "channel": "remote:set",
+        "arg": {
+          "name": {
+            "sample": "remote.set"
+          }
+        }
+      }
+    ],
+    "remote.token": [
+      {
+        "kind": "invoke",
+        "channel": "remote:token",
+        "arg": {
+          "value": {
+            "sample": "remote.token"
           }
         }
       }

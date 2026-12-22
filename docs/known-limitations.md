@@ -138,3 +138,12 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 - **어디서 생기나:** 설치판(Rust 판)은 설치 폴더에 실행 파일이 들어 있어 영향이 없다. 개발 폴더를 막 받았거나 `node scripts/build-native.mjs --remove`로 지운 뒤에는 `node scripts/build-native.mjs`로 만들어야 한다(cargo 필요). Electron 판의 `npm run dist`는 `predist`가 같은 일을 하지만 돌려 보지 않았다.
 - **완화:** 거부 사유와 안내가 stderr에 나온다. 실행 파일이 사라지는 것은 안전장치가 `harness/bin`·`native.mjs` 쓰기를 막아 두었다(대조 125개 모두 거부). 업그레이드 연습이 설치된 `guard.mjs`가 설치된 실행 파일로 판정하는지 확인한다.
 - **남는 위험:** 실행 파일이 깨지면 하네스 전체가 멈춘다(안전한 쪽으로의 실패). Node 구현은 시험과 대조의 기준으로만 남았고 실행되지 않는다. 근거: [node-removal-inventory.md](checks/node-removal-inventory.md), 문제 기록 59.
+
+## 14. 원격 오퍼레이터 (docs/plan-remote-operator.md)
+
+- 그 PC의 관리자는 하달이 도는 동안 메모리에서 토큰(Claude, GitHub, 워커 모델 키)을 볼 수 있다. GitHub 토큰은 이 PC의 `gh` 로그인과 같은 권한이다.
+- 그 PC에 git, Node, gh, Claude Code, Pi가 있어야 한다. 앱이 대신 설치하지 않는다.
+- 대상 프로젝트 `main`의 사본과 하네스 파일이 그 PC에 남는다. 설정의 [원격 사본 지우기]는 고른 실행 폴더의 사본만 지우고 하네스 파일(`.terrarium-remote`)은 남긴다.
+- 조사(`run-research`)와 하달 이어받기(`--handoff`)는 원격에서 돌지 않는다. Git LFS와 하위 모듈은 옮기지 않는다.
+- 하달은 최대 8시간까지만 기다린다. muse 키는 하달을 시작할 때 9시간 넘게 남은 것만 보낸다.
+- 실행 파일에 서명이 없어, 스마트 앱 컨트롤이 켜진 PC는 막을 수 있다. 같은 PC에서 네 빌드 가운데 둘은 막히고 둘은 허용됐다(2026-12-22). 앱을 업데이트하면 되던 PC가 막힐 수 있다.

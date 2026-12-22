@@ -150,6 +150,11 @@ fn spawn_quiet(bin: &str, args: &[String], env: &Env, flags: u32) -> std::io::Re
 pub fn spawn_detached(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
     spawn_quiet(bin, args, env, 0x0000_0008 | 0x0000_0200) // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 }
+/// 부르는 쪽의 작업 개체(Job)에서도 빠져나온 분리 실행. Windows의 SSH 서버는 연결이 끊기면 그 연결의 작업 개체를 통째로 끝낸다.
+/// 작업 개체가 빠져나가기를 허락하지 않으면 실패한다.
+pub fn spawn_outside_job(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
+    spawn_quiet(bin, args, env, 0x0000_0008 | 0x0000_0200 | 0x0100_0000) // … | CREATE_BREAKAWAY_FROM_JOB
+}
 /// 숨은 콘솔을 가진 자식. 부모가 죽으면 같이 끝난다(Node가 분리하지 않은 자식을 다루는 것과 같게).
 pub fn spawn_hidden(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
     let child = spawn_quiet(bin, args, env, 0x0800_0000)?;

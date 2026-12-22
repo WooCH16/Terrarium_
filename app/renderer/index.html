@@ -138,9 +138,18 @@
       <section id="tab-computers" class="tab">
         <h2>오퍼레이터 컴퓨터</h2>
         <div class="panel">
-          <p class="hint">오퍼레이터를 띄울 다른 컴퓨터를 적어 둡니다. <b>지금은 등록만 합니다.</b> 하달은 아직 이 PC에서만 돕니다. 암호나 키는 저장하지 않습니다.</p>
+          <p class="hint">오퍼레이터를 띄울 다른 Windows 컴퓨터를 적어 둡니다. 이 PC의 SSH 키가 그 컴퓨터에 등록돼 있어야 합니다. 암호는 저장하지 않습니다.</p>
           <div id="pc-list"></div>
           <button id="pc-add" class="ghost">+ 컴퓨터 추가</button>
+        </div>
+        <div class="panel" id="rm-panel" hidden>
+          <p class="hint">다른 컴퓨터를 고르면 <b>다음 하달부터</b> 오퍼레이터와 워커가 그쪽에서 돕니다. 로그인은 그 컴퓨터에 저장하지 않고 하달할 때마다 이 PC가 넘깁니다. 도는 동안에는 그 컴퓨터의 관리자가 토큰을 볼 수 있습니다. 조사는 이 PC에서 돕니다.</p>
+          <div class="form">
+            <label>오퍼레이터를 돌릴 곳 <select id="rm-where"></select></label>
+            <label>Claude 토큰 (터미널에서 <code>claude setup-token</code>이 낸 값) <input id="rm-token" type="password" autocomplete="off"></label>
+            <span class="row"><button id="rm-check">연결 확인</button><button id="rm-clean" class="ghost">원격 사본 지우기</button></span>
+          </div>
+          <pre id="rm-result" class="card muted" hidden></pre>
         </div>
       </section>
 

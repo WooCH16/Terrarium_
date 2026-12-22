@@ -28,6 +28,8 @@ mkdirSync(`${run}/handoffs`, { recursive: true });
 writeFileSync(`${run}/harness.json`, JSON.stringify({ harnessDir, designatedRepo: 'owner/smoke-issues', projectName: 'memo', runDir: run }, null, 2));
 const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'));
 writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ currentRun: run, extraRuns: [run], preflightOk: true, preflightApp: version }));
+const fakeSsh = join(userData, 'fake-ssh.mjs');
+writeFileSync(fakeSsh, "console.error('ssh: connect to host x port 22: Connection timed out'); process.exit(255);");
 const readPrefs = () => JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8'));
 
 const port = 9300 + (process.pid % 500);
@@ -42,6 +44,7 @@ const child = spawn(exe, [], {
     TERRARIUM_CDP_PORT: String(port),
     TERRARIUM_FAKE_CLAUDE: join(appDir, 'test', 'fake-coordinator.mjs'),
     HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'),
+    HARNESS_SSH_BIN: fakeSsh, // 진짜 컴퓨터에 접속하지 않는다
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
     TERRARIUM_TESTGO_MS: '15000',
@@ -397,6 +400,28 @@ async function smoke() {
   await sjs("document.querySelector('[data-tab=computers]').click()");
   await wait(400);
   writeFileSync(join(out, '12-settings-computers.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  // 오퍼레이터를 돌릴 곳: 토큰이 있어야 켜지고, 토큰은 잠긴 파일에만 있다
+  const remoteFile = () => { try { return JSON.parse(readFileSync(join(userData, 'operator-remote.json'), 'utf8')); } catch { return null; } };
+  const rmFirst = await sjs("({ hidden: document.getElementById('rm-panel').hidden, where: document.getElementById('rm-where').value, options: [...document.getElementById('rm-where').options].map((o) => o.textContent), check: document.getElementById('rm-check').disabled })");
+  check('오퍼레이터를 돌릴 곳: 처음은 이 PC이고 등록한 컴퓨터를 고를 수 있다', !rmFirst.hidden && rmFirst.where === '' && rmFirst.check && JSON.stringify(rmFirst.options) === JSON.stringify(['이 PC', '작업실 PC (192.168.0.10)', '서버 (build.local)']), rmFirst);
+  await sjs("window.__alert = undefined; window.alert = (m) => { window.__alert = m; }; (() => { const s = document.getElementById('rm-where'); s.value = '작업실 PC'; s.dispatchEvent(new Event('change')); })()");
+  await pcSave();
+  const rmNoToken = await sjs('window.__alert ?? ""');
+  check('Claude 토큰 없이는 다른 컴퓨터로 바꾸지 않는다', /토큰/.test(rmNoToken) && !remoteFile()?.on && (await attached()), rmNoToken);
+  await sjs("document.getElementById('rm-check').click()");
+  const rmCheck = await until(async () => { const x = await sjs("document.getElementById('rm-result').textContent"); return /닿지 못했습니다/.test(x) ? x : null; }, 20000);
+  check('[연결 확인]은 닿지 못한 이유를 보인다', Boolean(rmCheck), rmCheck ?? await sjs("document.getElementById('rm-result').textContent"));
+  await sjs("document.getElementById('rm-panel').scrollIntoView({ block: 'end' })");
+  await wait(300);
+  writeFileSync(join(out, '14-settings-remote.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs("(() => { const t = document.getElementById('rm-token'); t.value = 'smoke-token-value'; t.dispatchEvent(new Event('input')); })()");
+  await pcSave();
+  const rmOn = remoteFile();
+  const sealed = readFileSync(join(userData, 'operator-remote-token.bin'), 'latin1');
+  check('토큰을 넣고 저장하면 켜지고, 토큰은 어느 설정 파일에도 그대로 적히지 않는다', rmOn?.on === true && rmOn.computer.host === '192.168.0.10' && !`${sealed}${JSON.stringify(rmOn)}${JSON.stringify(readPrefs())}`.includes('smoke-token-value'), rmOn);
+  await test('openSettings', 'computers');
+  await wait(900);
+  await until(async () => (await sjs("document.getElementById('rm-where').value")) === '작업실 PC', 15000);
   const [pcW, pcH] = await test('size');
   await test('resize', [720, 520]);
   await wait(700);
@@ -414,6 +439,9 @@ async function smoke() {
   await pcSave();
   const pcLeft = readPrefs().computers;
   check('뺀 컴퓨터와 빈 줄은 저장되지 않는다', pcLeft.length === 1 && pcLeft[0].name === '작업실 PC', pcLeft);
+  // 고른 컴퓨터를 목록에서 빼면 이 PC로 돌아간다
+  await js('window.terrarium.saveComputers([])');
+  check('돌리던 컴퓨터를 목록에서 빼면 오퍼레이터는 이 PC로 돌아온다', remoteFile()?.on === false && (await js('window.terrarium.remote.get()')).name === '', remoteFile());
   await js('window.terrarium.closeSettings()');
   const limits = await js('window.terrarium.usage.limits()');
   const g = limits.find((r) => r.name === 'Antigravity');

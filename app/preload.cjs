@@ -18,6 +18,13 @@ contextBridge.exposeInMainWorld('terrarium', {
   // 오퍼레이터 컴퓨터 목록(이름과 주소)
   computers: () => ipcRenderer.invoke('computers:get'),
   saveComputers: (computers) => ipcRenderer.invoke('computers:set', { computers }),
+  remote: {
+    get: () => ipcRenderer.invoke('remote:get'),
+    set: (name) => ipcRenderer.invoke('remote:set', { name }),
+    token: (value) => ipcRenderer.invoke('remote:token', { value }),
+    check: (name) => ipcRenderer.invoke('remote:check', { name }),
+    clean: (name, run) => ipcRenderer.invoke('remote:clean', { name, run }),
+  },
   pickProject: () => ipcRenderer.invoke('project:pick'),
   install: (input) => ipcRenderer.invoke('install', input),
   listRuns: () => ipcRenderer.invoke('runs:list'),

@@ -9,10 +9,11 @@ let savedRepo = '';
 const keyInputs = new Map();
 let savedGemini = 'pi'; // 고른 실행 폴더에 저장돼 있는 Gemini 워커
 let savedComputers = '[]';
+let savedRemote = ''; // 오퍼레이터를 돌릴 컴퓨터 이름. 비었으면 이 PC
 const geminiChoice = () => document.querySelector('[name=gm-cli]:checked').value;
 const geminiPick = (cli) => { document.querySelector(`[name=gm-cli][value=${cli}]`).checked = true; };
 function isDirty() {
-  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || JSON.stringify(computerRows()) !== savedComputers || [...keyInputs.values()].some((i) => i.value !== '');
+  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || JSON.stringify(computerRows()) !== savedComputers || $('rm-where').value !== savedRemote || $('rm-token').value !== '' || [...keyInputs.values()].some((i) => i.value !== '');
 }
 function markDirty() { $('dirty').hidden = !isDirty(); }
 
@@ -232,7 +233,7 @@ $('pf-repo').addEventListener('input', markDirty);
 
 async function resetAll() { await Promise.all([loadRuns(), loadKeys(), loadSettings(), loadComputers()]); }
 
-// ---- 오퍼레이터 컴퓨터 ---- 등록만 한다. [저장]을 눌러야 적힌다.
+// ---- 오퍼레이터 컴퓨터 ---- [저장]을 눌러야 적힌다.
 const PC_FIELDS = [['name', '이름'], ['host', '주소 (호스트 이름 또는 IP)'], ['user', '사용자 (선택)'], ['port', '포트 (선택)']];
 // 화면의 줄. 아무것도 안 적은 줄은 없는 것으로 친다.
 function computerRows() {
@@ -267,8 +268,41 @@ async function loadComputers() {
   $('pc-list').replaceChildren();
   for (const c of computers) addComputer(c);
   savedComputers = JSON.stringify(computerRows());
-  markDirty();
+  await loadRemote();
 }
+
+// ---- 오퍼레이터를 돌릴 곳 ---- 저장된 컴퓨터만 고를 수 있다. [저장]을 눌러야 바뀐다.
+async function loadRemote() {
+  const st = await T.remote.get();
+  $('rm-panel').hidden = !st.supported;
+  const option = (value, text) => { const o = el('option', '', text); o.value = value; return o; };
+  $('rm-where').replaceChildren(option('', '이 PC'), ...JSON.parse(savedComputers).map((c) => option(c.name, `${c.name} (${c.host})`)));
+  $('rm-where').value = st.name;
+  savedRemote = $('rm-where').value;
+  $('rm-token').value = '';
+  $('rm-token').placeholder = st.hasToken ? '저장됨 — 바꾸려면 새 값을 넣고 [저장]' : '없음 — 값을 넣고 [저장]';
+  remoteButtons();
+}
+function remoteButtons() { for (const id of ['rm-check', 'rm-clean']) $(id).disabled = $('rm-where').value === ''; markDirty(); }
+$('rm-where').addEventListener('change', remoteButtons);
+$('rm-token').addEventListener('input', markDirty);
+function remoteSays(cls, text) { const out = $('rm-result'); out.hidden = false; out.className = `card ${cls}`; out.textContent = text; }
+$('rm-check').addEventListener('click', async () => {
+  $('rm-check').disabled = true;
+  remoteSays('muted', '연결 중… 처음이면 프로그램을 올리느라 1분쯤 걸릴 수 있습니다.');
+  const r = await T.remote.check($('rm-where').value);
+  if (r.error) remoteSays('bad', r.error);
+  else {
+    const tools = ['git', 'node', 'gh', 'claude', 'pi'].map((n) => `${r.tools[n] ? '있음' : '없음'}  ${n}  ${r.tools[n] ?? ''}`);
+    remoteSays(r.ok ? 'ok' : 'bad', [r.ok ? '연결됨. 하달에 필요한 프로그램이 모두 있습니다.' : `연결됨. 그 컴퓨터에 ${r.missing.join(', ')} 설치가 필요합니다.`, ...tools].join('\n'));
+  }
+  remoteButtons();
+});
+$('rm-clean').addEventListener('click', async () => {
+  if (!currentRun || !(await ask('원격 사본을 지울까요?', `${$('rm-where').value}에 있는 실행 폴더 "${currentRun.split('/').pop()}"의 프로젝트 사본과 기록을 지웁니다. 이 PC의 것은 그대로입니다.`, '지우기'))) return;
+  const r = await T.remote.clean($('rm-where').value, currentRun);
+  remoteSays(r.ok ? 'ok' : 'bad', r.ok ? '원격 사본을 지웠습니다.' : r.error);
+});
 
 // ---- 저장·돌아가기 ----
 // 묻는 창: resolve(true)면 [예] 쪽 단추를 누른 것이다.
@@ -293,6 +327,8 @@ function changesText() {
   for (const [name, i] of keyInputs) if (i.value !== '') out.push(`API 키: ${name}`);
   if (geminiChoice() !== savedGemini) out.push(`Antigravity 워커(${currentRun.split('/').pop()}): ${geminiChoice() === 'agy' ? 'agy 구독 한도' : 'Pi + Gemini API 키'}`);
   if (JSON.stringify(computerRows()) !== savedComputers) out.push(`오퍼레이터 컴퓨터: ${computerRows().length}대`);
+  if ($('rm-token').value !== '') out.push('원격 오퍼레이터용 Claude 토큰');
+  if ($('rm-where').value !== savedRemote) out.push(`오퍼레이터를 돌릴 곳: ${$('rm-where').value || '이 PC'}`);
   return out.length ? out.join('\n') : '바뀐 값이 없습니다.';
 }
 async function save() {
@@ -306,6 +342,9 @@ async function save() {
   const repo = $('pf-repo').value.trim();
   if (repo !== savedRepo) { const r = await T.saveSettings({ designatedRepo: repo }); if (r.ok) savedRepo = repo; else errors.push(r.error); }
   if (JSON.stringify(computerRows()) !== savedComputers) { const rows = computerRows(); const r = await T.saveComputers(rows); if (r.ok) savedComputers = JSON.stringify(rows); else errors.push(r.error); }
+  if ($('rm-token').value !== '') { const r = await T.remote.token($('rm-token').value); if (r.ok) $('rm-token').value = ''; else errors.push(r.error); }
+  const where = $('rm-where').value;
+  if (where !== savedRemote) { const r = await T.remote.set(where); if (r.ok) savedRemote = where; else errors.push(r.error); }
   // Gemini 워커는 고른 실행 폴더의 값이다: 폴더 바꾸기를 취소하면 쓰지 않는다.
   const gemini = currentRun && geminiChoice() !== savedGemini ? { run: currentRun, cli: geminiChoice() } : null;
   let switchedBack = false;
