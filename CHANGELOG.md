@@ -23,6 +23,7 @@
 
 ### 바뀜 (개발)
 
+- 코드 서명을 준비했다(아직 서명하지 않는다): 손으로 시작하는 `Release build` 워크플로, 서명할 수 있게 나눈 빌드(`build-release.mjs --prepare`·`--from`), 서명 뒤 업데이트 해시를 맞추는 `seal-release.mjs`, 공개 [코드 서명 정책](docs/code-signing-policy.ko.md). `terrarium-harness.exe`에 제품 이름과 버전이 적힌다. [계획](docs/plan-code-signing.md).
 - Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. Electron 판은 아직 지우지 않았다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.
 - 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 `app/test/tower.test.mjs`로 모았다. [대응표](docs/checks/app-test-port.md).
 - Rust 껍데기 시험이 Electron 코드와 `electron` 패키지 없이도 돈다(연결부 계약·statusline 기대값을 저장, 키 저장 모양을 직접 확인, 업데이트 연습의 Electron 판은 `v0.3.15` 태그에서 만듦). Electron과 화면을 눈으로 대조하던 `pair.mjs`·`compare.ps1`은 지웠다.

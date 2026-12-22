@@ -170,6 +170,10 @@ node scripts/check.js          # CI 검사
 - 행동 강령: [CODE_OF_CONDUCT.ko.md](CODE_OF_CONDUCT.ko.md)
 - 변경 기록: [CHANGELOG.md](CHANGELOG.md)
 
+## 코드 서명 정책 (Code signing policy)
+
+아직 릴리스에 서명하지 않습니다. 앞으로 어떻게 서명하고 누가 승인하는지, 개인정보를 어떻게 다루는지는 [코드 서명 정책](docs/code-signing-policy.ko.md)에 있습니다.
+
 ## 라이선스
 
 [MIT](LICENSE). 하네스에는 각자의 라이선스(MIT, CC-BY-4.0)를 따르는 외부 에이전트 스킬 몇 개도 들어 있습니다. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 보세요.

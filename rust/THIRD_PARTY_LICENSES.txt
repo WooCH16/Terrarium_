@@ -1,8 +1,8 @@
 Terrarium의 실행 파일(Terrarium.exe, terrarium-harness.exe)에 함께 들어간 Rust 라이브러리와 WebView2Loader.dll의 라이선스.
 Licenses of the Rust libraries built into Terrarium.exe and terrarium-harness.exe, and of WebView2Loader.dll.
 scripts/rust-licenses.mjs가 만든 파일입니다. 손으로 고치지 않습니다.
-rust/Cargo.lock sha256 99b4a61147bfbbd6450501a4d939f26086c993d4250a6a1ed787e05510a74e5f
-rust/shell/Cargo.lock sha256 bb525ca0b5931ff5e860f7b960c68960324edcafea250d5e471e3f28ce67543e
+rust/Cargo.lock sha256 38bd091e61bf21f63f07a7d036d87c8bce2f168b45c77e45c07316f4dc4aa474
+rust/shell/Cargo.lock sha256 4924ea0ad14f3725785b0177798f4659c776224618de712f48766553fddc480a
 
 ================================================================================
 크레이트 133개

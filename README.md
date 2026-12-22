@@ -170,6 +170,10 @@ node scripts/check.js          # CI checks
 - Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md) (Korean)
 
+## Code signing policy
+
+Releases are not signed yet. How they will be signed, who approves them, and the privacy policy are in the [code signing policy](docs/code-signing-policy.md).
+
 ## License
 
 [MIT](LICENSE). The harness also bundles a few third-party agent skills under their own licenses (MIT, CC-BY-4.0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

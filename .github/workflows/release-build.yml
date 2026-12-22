@@ -1,0 +1,127 @@
+name: Release build
+
+# 설치 파일을 GitHub의 러너에서 만들고, SignPath 설정이 있으면 서명까지 한다(docs/plan-code-signing.md).
+# 손으로만 시작한다. 릴리스를 만들거나 올리지 않는다: 결과는 워크플로 산출물(installer)로만 남는다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # 서명할 산출물을 SignPath가 읽는다
+
+concurrency:
+  group: release-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    # 서명 요청마다 사람이 승인할 때까지 기다린다(두 번, 각각 최대 1시간)
+    timeout-minutes: 180
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install toolchain
+        run: rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal --no-self-update
+      - name: Install packaging tools
+        run: npm ci
+        working-directory: app
+      - name: Read the version
+        id: app
+        run: |
+          $version = (Get-Content app/package.json -Raw -Encoding utf8 | ConvertFrom-Json).version
+          "version=$version" | Add-Content -Path $env:GITHUB_OUTPUT
+
+      - name: Build the app folder
+        run: node scripts/build-release.mjs --prepare stage
+      - name: Collect the executables
+        run: |
+          New-Item -ItemType Directory unsigned-app | Out-Null
+          Copy-Item stage/Terrarium.exe, stage/resources/harness/bin/terrarium-harness.exe unsigned-app
+      - name: Upload the unsigned executables
+        id: unsigned-app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: unsigned-app
+          if-no-files-found: error
+      - name: Sign the executables
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-app
+          parameters: |
+            version: ${{ toJSON(steps.app.outputs.version) }}
+      - name: Put the signed executables back
+        if: env.SIGN == 'true'
+        run: |
+          Copy-Item signed-app/Terrarium.exe stage/Terrarium.exe -Force
+          Copy-Item signed-app/terrarium-harness.exe stage/resources/harness/bin/terrarium-harness.exe -Force
+
+      - name: Build the installer
+        run: node scripts/build-release.mjs --from stage --out dist
+      - name: Collect the installer
+        run: |
+          New-Item -ItemType Directory unsigned-installer | Out-Null
+          Copy-Item dist/*.exe unsigned-installer
+      - name: Upload the unsigned installer
+        id: unsigned-installer
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: unsigned-installer
+          if-no-files-found: error
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+          parameters: |
+            version: ${{ toJSON(steps.app.outputs.version) }}
+      - name: Put the signed installer back
+        if: env.SIGN == 'true'
+        run: Copy-Item signed-installer/*.exe dist -Force
+      - name: Match the update files to the installer
+        run: node scripts/seal-release.mjs --dist dist
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        run: |
+          # 스마트 앱 컨트롤은 RSA 서명만 받아들인다
+          $files = @('stage/Terrarium.exe', 'stage/resources/harness/bin/terrarium-harness.exe') + (Get-ChildItem dist -Filter '*.exe').FullName
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature -LiteralPath $f
+            "$f : $($s.Status), $($s.SignerCertificate.PublicKey.Oid.FriendlyName)"
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.PublicKey.Oid.FriendlyName -ne 'RSA') { throw "서명이 올바르지 않습니다: $f" }
+          }
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
