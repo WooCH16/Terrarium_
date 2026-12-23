@@ -2,6 +2,7 @@
 //! 하달은 고치지 않은 run-operator를 분리 실행한다. 연결이 끊겨도 하달은 계속 돈다.
 //! 토큰은 begin의 머리로만 들어와 자식의 환경 변수로만 나간다. 파일에 쓰지 않는다.
 use super::files::{self, git, handoff_refs, is_handoff, is_safe_rel, sha256, write_file};
+use super::secrets::{CLAUDE_TOKEN, CLAUDE_WORKER_TOKEN};
 use super::wire::{recv, send, Msg};
 use crate::jsx::{get, js_str};
 use crate::port::background::{last_wait_file, start_and_wait, wait_for, Entry, Start, Waited};
@@ -175,9 +176,13 @@ impl Agent {
             let up = k.to_uppercase();
             !(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "GITHUB_TOKEN", "HARNESS_RUN_DIR", "HARNESS_FOREGROUND", "HARNESS_BG_WAIT_MS", "HARNESS_OPERATOR_REMOTE"].contains(&up.as_str())
                 || up.starts_with("CLAUDE_CODE_")
+                || up == CLAUDE_WORKER_TOKEN
                 || tokens.contains_key(&up))
         });
         env.extend(tokens.iter().map(|(k, v)| (k.clone(), js_str(Some(v)))));
+        if let Some(v) = tokens.get(CLAUDE_TOKEN) {
+            env.insert(CLAUDE_WORKER_TOKEN.into(), js_str(Some(v)));
+        }
         env.insert("HARNESS_RUN_DIR".into(), run.into());
         // Pi는 저장된 로그인을 환경 변수보다 먼저 쓴다: 빈 설정 폴더를 준다
         env.insert("PI_CODING_AGENT_DIR".into(), format!("{}/pi", self.root));

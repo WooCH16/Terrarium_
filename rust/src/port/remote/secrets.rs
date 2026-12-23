@@ -7,6 +7,16 @@ use serde_json::{json, Map, Value};
 use std::time::Duration;
 
 pub const CLAUDE_TOKEN: &str = "CLAUDE_CODE_OAUTH_TOKEN";
+/// 같은 토큰을 claude 워커까지 나르는 이름. Claude Code는 자기가 띄우는 명령의 환경에서 CLAUDE_TOKEN을 지워,
+/// 오퍼레이터 세션이 부르는 run-worker에는 원래 이름으로 오지 않는다.
+pub const CLAUDE_WORKER_TOKEN: &str = "TERRARIUM_CLAUDE_WORKER_TOKEN";
+
+/// run-worker가 받은 환경에서 나르던 이름을 원래 이름으로 돌려놓는다. 원래 이름이 있으면 그것을 쓴다.
+pub fn restore_claude_token(env: &mut Env) {
+    if let Some(v) = env.remove(CLAUDE_WORKER_TOKEN) {
+        env.entry(CLAUDE_TOKEN.into()).or_insert(v);
+    }
+}
 pub const META_KEY: &str = "META_API_KEY";
 /// 하달의 상한(8시간)보다 길게 남은 키만 넘긴다
 const META_MIN_EXPIRY: &str = "9h";

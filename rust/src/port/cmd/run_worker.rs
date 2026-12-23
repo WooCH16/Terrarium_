@@ -16,6 +16,7 @@ use crate::port::observer::{model_matches, Observer};
 use crate::port::protocol::{OWNER_DECISION_HEAD, RESULT_FIELDS};
 use crate::port::runners::{difficulty_of, public_ok_of, resolve_model, runner_command, RunnerError};
 use crate::port::sys;
+use crate::port::remote::secrets::restore_claude_token;
 use crate::port::worker_env::worker_env;
 use crate::port::worker_slots::{acquire_slot, claim_count, current_limit, record_sample, Acquire, Sampler, Slot};
 use regex::Regex;
@@ -1026,6 +1027,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     let me = host.pid();
     let mut merged = super::process_env();
     merged.extend(env.clone());
+    restore_claude_token(&mut merged);
 
     // 동시 실행 한도: 한도에 닿으면 자리가 날 때까지 기다린다. slots: null이면 쓰지 않음(시험)
     let slots = host.value("slots");

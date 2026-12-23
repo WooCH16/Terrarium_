@@ -35,16 +35,26 @@ console.log(JSON.stringify({ number: Number(n), title: 't', state: 'OPEN', body:
 const FAKE_PI = `if (process.argv.includes('print-bearer-token')) console.log('${TOKENS.meta}'); else process.exit(1);`;
 // 오퍼레이터 세션 시늉: 이슈 브랜치에 커밋 하나를 만들고 끝난다. FAKE_HOLD 파일이 있는 동안은 기다린다.
 const FAKE_CLAUDE = `
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const prompt = readFileSync(0, 'utf8');
-const run = process.env.HARNESS_RUN_DIR; const c = JSON.parse(readFileSync(run + '/harness.json', 'utf8'));
-const h = /- 하달: (h\\d+)/.exec(prompt)[1]; const n = /- 이슈: #(\\d+)/.exec(prompt)[1];
 // 값은 적지 않는다: 시험값의 이름, 아니면 '모르는 값'
 const known = ${JSON.stringify(Object.fromEntries(Object.entries(TOKENS).map(([k, v]) => [v, k])))}; const label = (v) => (v === undefined ? null : known[v] ?? '모르는 값');
-const names = ['CLAUDE_CODE_OAUTH_TOKEN', 'GH_TOKEN', 'META_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'TYPESAFE_API_KEY'];
-writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ env: Object.fromEntries(names.map((k) => [k, label(process.env[k])])), argv: process.argv.slice(2), run }));
+const names = ['CLAUDE_CODE_OAUTH_TOKEN', 'TERRARIUM_CLAUDE_WORKER_TOKEN', 'GH_TOKEN', 'META_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'TYPESAFE_API_KEY'];
+const seenEnv = () => Object.fromEntries(names.map((k) => [k, label(process.env[k])]));
+// 워커로 불렸을 때(워커에게는 HARNESS_RUN_DIR이 가지 않는다)
+if (!process.env.HARNESS_RUN_DIR) { writeFileSync(process.env.FAKE_SEEN + '.worker', JSON.stringify(seenEnv())); process.exit(0); }
+const run = process.env.HARNESS_RUN_DIR; const c = JSON.parse(readFileSync(run + '/harness.json', 'utf8'));
+const h = /- 하달: (h\\d+)/.exec(prompt)[1]; const n = /- 이슈: #(\\d+)/.exec(prompt)[1];
+writeFileSync(process.env.FAKE_SEEN, JSON.stringify({ env: seenEnv(), argv: process.argv.slice(2), run }));
 appendFileSync(run + '/handoffs/' + h + '/workers.jsonl', JSON.stringify({ event: 'start', issue: Number(n), model: 'claude' }) + '\\n');
+if (process.env.FAKE_WORKER) {
+  // 진짜 Claude Code는 자기가 띄우는 명령의 환경에서 CLAUDE_CODE_OAUTH_TOKEN을 지운다(2.1.355에서 확인).
+  // 다른 모델의 키도 빼서, 실패할 때 진짜 Pi로 넘어가지 않게 한다.
+  const env = { ...process.env }; for (const k of ['CLAUDE_CODE_OAUTH_TOKEN', 'META_API_KEY', 'GEMINI_API_KEY']) delete env[k];
+  const w = spawnSync(c.harnessDir + '/bin/terrarium-harness.exe', ['run-worker', '--handoff', h, '--issue', n, '--model', 'claude'], { cwd: run, env, encoding: 'utf8' });
+  writeFileSync(process.env.FAKE_SEEN + '.out', w.stdout + w.stderr);
+}
 const git = (...a) => execFileSync('git', ['-C', c.targetProject, '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...a], { encoding: 'utf8' }).trim();
 const sha = git('commit-tree', 'refs/heads/main^{tree}', '-p', 'refs/heads/main', '-m', '이슈 ' + n);
 git('update-ref', 'refs/heads/' + h + '/issue-' + n, sha); git('update-ref', 'refs/heads/integration/' + h, sha);
@@ -128,7 +138,7 @@ test('원격 하달: 출력·종료 코드·브랜치·기록이 이 PC에서 �
   assert.equal(json(`${s.run}/handoffs/no-report.json`)['7'], 1); // 가짜 세션은 보고서를 올리지 않는다
 
   const { env, argv, run } = json(s.seen);
-  assert.deepEqual(env, { CLAUDE_CODE_OAUTH_TOKEN: 'claude', GH_TOKEN: 'gh', META_API_KEY: 'meta', GEMINI_API_KEY: 'gemini', ANTHROPIC_API_KEY: null, TYPESAFE_API_KEY: null });
+  assert.deepEqual(env, { CLAUDE_CODE_OAUTH_TOKEN: 'claude', TERRARIUM_CLAUDE_WORKER_TOKEN: 'claude', GH_TOKEN: 'gh', META_API_KEY: 'meta', GEMINI_API_KEY: 'gemini', ANTHROPIC_API_KEY: null, TYPESAFE_API_KEY: null });
   assert.ok(run.startsWith(`${s.home}/.terrarium-remote/runs/`), run);
   const secret = (text) => Object.values(TOKENS).some((t) => text.includes(t));
   assert.ok(!secret(readFileSync(`${s.root}/ssh.log`, 'utf8')) && !secret(argv.join(' ')) && !secret(r.stdout + r.stderr));
@@ -144,6 +154,16 @@ test('원격 하달: 출력·종료 코드·브랜치·기록이 이 PC에서 �
   assert.equal(local.status, 0, local.stdout + local.stderr);
   assert.equal(json(s.seen).run, s.run);
   assert.equal(readFileSync(`${s.root}/ssh.log`, 'utf8'), calls);
+});
+
+test('세션이 띄우는 명령에서 Claude 토큰이 지워져도 claude 워커는 자기 토큰만 받는다', () => {
+  const s = setup();
+  const r = s.call(['run-operator', '--issues', '7'], { FAKE_WORKER: '1', HARNESS_WORKER_PASS_ENV: 'FAKE_SEEN' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const out = readFileSync(`${s.seen}.out`, 'utf8');
+  assert.ok(existsSync(`${s.seen}.worker`), out);
+  assert.deepEqual(json(`${s.seen}.worker`), { CLAUDE_CODE_OAUTH_TOKEN: 'claude', TERRARIUM_CLAUDE_WORKER_TOKEN: null, GH_TOKEN: null, META_API_KEY: null, GEMINI_API_KEY: null, ANTHROPIC_API_KEY: null, TYPESAFE_API_KEY: null });
+  assert.ok(!Object.values(TOKENS).some((t) => out.includes(t)));
 });
 
 test('도는 중에 연결이 끊겨도 하달은 계속 돌고, 다시 붙어 결과를 받는다', async () => {
