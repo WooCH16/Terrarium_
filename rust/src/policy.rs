@@ -251,7 +251,7 @@ fn protected_paths(config: &Value) -> Vec<String> {
     let c = cs(config, "issuesClone");
     vec![
         format!("{r}/.claude"), cs(config, "harnessDir"), format!("{r}/harness.json"), format!("{r}/CLAUDE.md"), format!("{r}/.visibility-cache.json"),
-        format!("{r}/guard.log"), format!("{r}/logs"), format!("{r}/handoffs"), format!("{r}/advice-log.jsonl"), format!("{r}/operator.local.json"),
+        format!("{r}/guard.log"), format!("{r}/logs"), format!("{r}/handoffs"), format!("{r}/advice-log.jsonl"), format!("{r}/operator.local.json"), format!("{r}/models.local.json"),
         format!("{r}/agy-verified.json"), format!("{c}/.git"), format!("{c}/.gitattributes"), format!("{c}/.gitmodules"),
     ]
 }

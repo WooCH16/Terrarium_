@@ -7,6 +7,7 @@ use crate::port::github_flow::one_line;
 use crate::port::host::Host;
 use crate::port::jev::{find_jev_key, KEY_NAME};
 use crate::port::launch::{fwd, real_path};
+use crate::port::models::HARD;
 use crate::port::protocol::{DIFFICULTY, ISSUE_KIND, WORKER_MODEL};
 use crate::port::runners::public_ok_of;
 use regex::Regex;
@@ -18,7 +19,12 @@ static DRAFT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][
 const MAX_DRAFT_CHARS: usize = 16000;
 const TYPE_OPTIONS: [(&str, &str); 2] = [("change_to_project", "작업"), ("answer_or_recommendation", "조사")];
 const DIFFICULTY_OPTIONS: [(&str, &str); 2] = [("simple_change", "쉬움"), ("complex_change", "어려움")];
-const SIMPLE_ONLY: [&str; 1] = ["muse"];
+const SIMPLE_ONLY: [&str; 2] = ["muse", "opencode"];
+
+/// 어려운 일을 맡기지 않는 모델. 사용자가 어려운 일에 쓸 모델을 따로 고른 회사는 맡긴다.
+fn simple_only(cfg: &Value, model: &str) -> bool {
+    SIMPLE_ONLY.contains(&model) && cfg.pointer(&format!("/runners/{model}/tiers/{HARD}")).is_none()
+}
 
 fn routing_questions(cfg: &Value, models: &[String]) -> Value {
     let routing = |k: &str| get(cfg, "jev").and_then(|j| get(j, "routing")).and_then(|r| get(r, k)).cloned().unwrap_or(Value::Null);
@@ -49,7 +55,8 @@ struct Route {
     why: String,
 }
 
-fn decide_route(answers: &Value, jev: &Value) -> Result<Route, String> {
+fn decide_route(answers: &Value, cfg: &Value) -> Result<Route, String> {
+    let jev = get(cfg, "jev").unwrap_or(&Value::Null);
     let yes = get(jev, "yes").and_then(Value::as_f64).unwrap_or(f64::NAN);
     let unreadable = || "Cannot read properties of undefined".to_string();
     let m = get(answers, "worker_model").ok_or_else(unreadable)?;
@@ -69,8 +76,8 @@ fn decide_route(answers: &Value, jev: &Value) -> Result<Route, String> {
     let mut model = js_str(get(m, "choice"));
     let mut note = String::new();
     let model_probs = probs(m).ok_or_else(unreadable)?;
-    if difficulty == "어려움" && SIMPLE_ONLY.contains(&model.as_str()) {
-        let mut rest: Vec<(&String, f64)> = model_probs.iter().filter(|(k, _)| !SIMPLE_ONLY.contains(&k.as_str())).map(|(k, v)| (k, v.as_f64().unwrap_or(0.0))).collect();
+    if difficulty == "어려움" && simple_only(cfg, &model) {
+        let mut rest: Vec<(&String, f64)> = model_probs.iter().filter(|(k, _)| !simple_only(cfg, k)).map(|(k, v)| (k, v.as_f64().unwrap_or(0.0))).collect();
         rest.sort_by(|a, b| b.1.total_cmp(&a.1));
         if let Some((first, _)) = rest.first() {
             note = format!(", 어려운 일이라 {model} 대신");
@@ -151,9 +158,17 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<(), (i32, Stri
 
     let jev = listed("jev");
     let state = json!({ "draft": text });
-    let questions = routing_questions(&cfg, &models);
-    let res = super::ask_jev_through(host, &jev, &key, &state, &questions).map_err(|(is_jev, m)| (if is_jev { 6 } else { 2 }, m))?;
-    let d = decide_route(get(&res, "answers").unwrap_or(&Value::Null), &jev).map_err(fail)?;
+    let mut questions = routing_questions(&cfg, &models);
+    // 고를 회사가 하나뿐이면 묻지 않는다
+    let only = if let [one] = models.as_slice() { Some(one) } else { None };
+    if let (Some(_), Some(q)) = (only, questions.as_object_mut()) {
+        q.shift_remove("worker_model");
+    }
+    let mut res = super::ask_jev_through(host, &jev, &key, &state, &questions).map_err(|(is_jev, m)| (if is_jev { 6 } else { 2 }, m))?;
+    if let (Some(one), Some(answers)) = (only, res.get_mut("answers").and_then(Value::as_object_mut)) {
+        answers.insert("worker_model".into(), json!({ "choice": one, "probabilities": { one.as_str(): 1.0 } }));
+    }
+    let d = decide_route(get(&res, "answers").unwrap_or(&Value::Null), &cfg).map_err(fail)?;
     host.write(&format!("{WORKER_MODEL}: {} (Jev 라우팅, 확률 {}{}, {})", d.model, to_fixed2(d.model_p), d.model_note, js_str(get(&res, "model"))));
     host.write(&format!("{ISSUE_KIND}: {} (Jev 라우팅, 확률 {})", d.kind, to_fixed2(d.kind_p)));
     host.write(&format!("{DIFFICULTY}: {} (Jev 라우팅, {})", d.difficulty, d.why));
@@ -168,4 +183,88 @@ pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Stri
             code
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::testing::{repo, Temp};
+    use crate::port::host::HostError;
+    use crate::port::models::{COMPANIES, MODELS_FILE};
+
+    /// Jev 대신 정해 둔 답을 주고, 물은 것을 남긴다.
+    struct Fake {
+        cfg: Value,
+        issues: String,
+        answers: Value,
+        asked: Vec<Value>,
+        said: Vec<String>,
+    }
+    impl Host for Fake {
+        fn injected(&self, name: &str) -> bool {
+            name == "askJev"
+        }
+        fn value(&self, name: &str) -> Option<Value> {
+            match name {
+                "harness" => Some(json!({ "issuesClone": self.issues })),
+                "cfg" => Some(self.cfg.clone()),
+                "jevKey" => Some(json!("k")),
+                _ => None,
+            }
+        }
+        fn call(&mut self, _: &str, args: Value) -> Result<Value, HostError> {
+            self.asked.push(args[0]["questions"].clone());
+            Ok(json!({ "model": "jev", "answers": self.answers }))
+        }
+        fn out(&mut self, line: &str) {
+            self.said.push(line.into());
+        }
+        fn err(&mut self, line: &str) {
+            self.said.push(line.into());
+        }
+    }
+    /// 고른 모델 파일로 한 번 분배한다: (물은 회사, 워커 모델 줄)
+    fn route(models: &str, pick: &str, simple: f64) -> (Option<Vec<String>>, String) {
+        let run = Temp::new("route");
+        run.write(MODELS_FILE, models);
+        run.write("issues/.drafts/a.md", "초안\n- 공개 가능: 예\n");
+        let cfg = load_operator_config(&format!("{}/harness/operator/operator.config.json", repo()), Some(&run.0)).unwrap();
+        let probabilities: Map<String, Value> = COMPANIES.iter().map(|c| (c.to_string(), json!(if *c == pick { 0.7 } else { 0.1 }))).collect();
+        let mut answers = json!({
+            "worker_model": { "choice": pick, "probabilities": probabilities },
+            "issue_type": { "choice": "change_to_project", "probabilities": { "change_to_project": 1.0 } },
+            "difficulty": { "choice": "simple_change", "probabilities": { "simple_change": simple } },
+            "touches_security": { "noul": 0.0 },
+        });
+        if pick.is_empty() {
+            answers.as_object_mut().unwrap().shift_remove("worker_model");
+        }
+        let mut host = Fake { cfg, issues: run.path("issues"), answers, asked: Vec::new(), said: Vec::new() };
+        let env: Env = [("HARNESS_RUN_DIR".to_string(), run.0.clone())].into();
+        assert_eq!(main(&["--draft".into(), "a.md".into()], &env, &mut host).unwrap(), 0, "{:?}", host.said);
+        let asked = host.asked[0].get("worker_model").map(|q| q["criteria"].as_object().unwrap().keys().cloned().collect());
+        (asked, host.said[0].clone())
+    }
+
+    #[test]
+    fn only_the_companies_that_are_on_are_offered() {
+        let (asked, line) = route(r#"{"workers":{"claude":{"모두":"sonnet"},"opencode":{"모두":"opencode-go/deepseek-v4.1-flash"}}}"#, "opencode", 0.9);
+        assert_eq!(asked.unwrap(), ["claude", "opencode"]);
+        assert!(line.starts_with("워커 모델: opencode "), "{line}");
+    }
+
+    #[test]
+    fn hard_work_goes_to_a_simple_only_company_only_with_a_model_for_hard_work() {
+        let one = r#"{"workers":{"claude":{"모두":"sonnet"},"opencode":{"모두":"opencode-go/a"}}}"#;
+        assert!(route(one, "opencode", 0.1).1.starts_with("워커 모델: claude "));
+        let two = r#"{"workers":{"claude":{"모두":"sonnet"},"opencode":{"쉬움":"opencode-go/a","어려움":"opencode-go/b"}}}"#;
+        assert!(route(two, "opencode", 0.1).1.starts_with("워커 모델: opencode "));
+    }
+
+    #[test]
+    fn with_one_company_on_jev_is_not_asked_which() {
+        let (asked, line) = route(r#"{"workers":{"muse":{"모두":"meta/muse-spark-1.3"}}}"#, "", 0.1);
+        assert_eq!(asked, None);
+        assert!(line.starts_with("워커 모델: muse "), "{line}");
+    }
 }

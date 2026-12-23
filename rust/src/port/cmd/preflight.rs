@@ -8,6 +8,7 @@ use crate::port::exec::{env_get, exec_file, Env, Opts};
 use crate::port::host::Host;
 use crate::port::jev::find_jev_key;
 use crate::port::model_exec::{launcher, Launch};
+use crate::port::models::MODELS_FILE;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -27,8 +28,12 @@ static SHIM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.(cmd|bat)$").
 /// 제공사가 분명히 거절한 답(없는 모델, 권한 없음, 틀린 키). 시간 초과·네트워크·429·5xx는 여기에 들지 않는다.
 static DENIED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?:\(|(?-u:\b)code"?[ ]*[:=][ ]*)40[134](?:[^0-9]|$)|model_not_found|(?-u:\b)(?:NOT_FOUND|PERMISSION_DENIED|UNAUTHENTICATED|API_KEY_INVALID|invalid_api_key)(?-u:\b)"#).expect("regex"));
 /// 로그인이 있어도 그 모델을 쓸 권한은 없을 수 있다. 짧은 요청을 한 번 보내 본다. 도구·확장·작업 폴더의 지시문은 모두 끈다.
-fn ask_args(id: &str) -> [&str; 13] {
+pub(crate) fn ask_args(id: &str) -> [&str; 13] {
     ["-p", "--model", id, "--no-session", "--no-tools", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve", "Reply with OK."]
+}
+
+pub(crate) fn is_denied(text: &str) -> bool {
+    DENIED.is_match(text)
 }
 
 fn version_at_least(text: &str, min: &str) -> bool {
@@ -154,7 +159,8 @@ pub fn run_preflight(opts: &Options, deps: &dyn Deps) -> Result<Value, String> {
     let cfg = match deps.config(run_dir) {
         Ok(c) => c,
         Err(e) => {
-            checks.add("config", "워커 설정", false, e, "실행 폴더의 operator.local.json을 고치거나 지우세요");
+            let file = if e.contains(MODELS_FILE) { MODELS_FILE } else { "operator.local.json" };
+            checks.add("config", "워커 설정", false, e, &format!("실행 폴더의 {file}을 고치거나 지우세요"));
             deps.config(None)?
         }
     };
@@ -313,7 +319,7 @@ pub fn run_preflight(opts: &Options, deps: &dyn Deps) -> Result<Value, String> {
             for id in &ids {
                 let a = try_run(&deps.launcher("pi"), &ask_args(id), &secrets);
                 if !a.ok() {
-                    let list = if DENIED.is_match(&format!("{}\n{}", a.stdout, a.stderr)) { &mut denied } else { &mut unsure };
+                    let list = if is_denied(&format!("{}\n{}", a.stdout, a.stderr)) { &mut denied } else { &mut unsure };
                     list.push(id.as_str());
                 }
             }

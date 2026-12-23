@@ -44,6 +44,8 @@ const child = spawn(exe, [], {
     TERRARIUM_CDP_PORT: String(port),
     TERRARIUM_FAKE_CLAUDE: join(appDir, 'test', 'fake-coordinator.mjs'),
     HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'),
+    HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), // 설정의 모델 탭이 묻는 곳. 코디네이터는 위의 가짜로 뜬다
+    HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs'),
     HARNESS_SSH_BIN: fakeSsh, // 진짜 컴퓨터에 접속하지 않는다
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
@@ -371,12 +373,12 @@ async function smoke() {
   const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
   check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
   await sjs("document.querySelector('[data-tab=agents]').click()");
-  const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('.agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, icons: [...document.images].length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
+  const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('#tab-agents .agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, icons: [...document.images].length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
   check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
   await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
   writeFileSync(join(out, '10-settings-agents.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
-  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 5, found);
+  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 8, found);
   await sjs("document.querySelector('[data-tab=agents]').click()");
   await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
   await wait(300);
@@ -384,6 +386,44 @@ async function smoke() {
   await sjs("document.getElementById('gm-verify').click()");
   const verified = await until(async () => { const x = await sjs("({ text: document.getElementById('gm-result').textContent, verify: document.getElementById('gm-verify').disabled })"); return /실패: agy를 쓰지 않습니다/.test(x.text) && !x.verify ? x : null; }, 60000);
   check('[agy 확인하기]는 확인 명령을 돌려 결과를 화면에 보이고 단추를 다시 켠다', Boolean(verified), verified ?? await sjs("document.getElementById('gm-result').textContent"));
+  // ---- 설정 화면: 역할마다 모델 고르기 ----
+  const saveModels = async () => { await sjs("document.getElementById('save').click()"); await wait(300); const text = await sjs("document.getElementById('confirm-detail').textContent"); await sjs("document.getElementById('confirm-yes').click()"); return text; };
+  const modelFile = () => { try { return JSON.parse(readFileSync(`${rowsRun}/models.local.json`, 'utf8')); } catch { return null; } };
+  const moRows = (tab) => sjs(`[...document.querySelectorAll('#tab-${tab} .mo-list > .agent')].map((r) => ({ id: r.dataset.company, name: r.querySelector('b').textContent, open: r.tagName === 'DETAILS', text: r.textContent }))`);
+  const moPick = (tab, id) => sjs(`document.querySelector('#tab-${tab} [data-key="${tab}/${id}"]').click()`);
+  await test('openSettings', 'worker');
+  const workerRows = await until(async () => { const x = await moRows('worker'); return x.length === 4 ? x : null; }, 20000);
+  check('워커 탭: 회사 넷이 보이고, 연결 안 된 회사는 "비활성화"와 이유가 뜨며 펼쳐지지 않는다', workerRows && workerRows.map((r) => r.name).join() === 'Claude,Antigravity,Meta,OpenCode' && workerRows[0].open && workerRows[2].open && !workerRows[1].open && /agy 확인 필요.*비활성화/.test(workerRows[1].text) && !workerRows[3].open && /API 키 없음.*비활성화/.test(workerRows[3].text), workerRows);
+  await sjs("document.querySelectorAll('#tab-worker details').forEach((d) => { d.open = true; })");
+  await wait(200);
+  await moPick('worker', 'claude-haiku-5-5');
+  await moPick('worker', 'claude-opus-5-6');
+  await moPick('worker', 'meta/muse-spark-1.3-contributor');
+  const third = await sjs("document.querySelector('#tab-worker [data-key=\"worker/claude-fable-5-2\"]').disabled");
+  writeFileSync(join(out, '15-settings-worker.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs('window.__alert = undefined; window.alert = (m) => { window.__alert = m; };');
+  await saveModels();
+  const refused = await until(() => sjs('window.__alert ?? null'), 20000);
+  check('권한이 없는 모델은 저장하지 않고 이유를 보인다. 회사마다 둘까지만 체크된다', third === true && /muse-spark-1\.3-contributor/.test(refused ?? '') && modelFile() === null && (await attached()), { third, refused });
+  await moPick('worker', 'meta/muse-spark-1.3-contributor');
+  const workerText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('고른 워커 모델이 그 실행 폴더의 models.local.json에 적힌다', modelFile()?.workers?.claude?.쉬움 === 'claude-sonnet-5-5' && modelFile().workers.claude.어려움 === 'claude-opus-5-6' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && !modelFile().workers.opencode && !modelFile().workers.gemini && /쓰지 않음: Antigravity, OpenCode/.test(workerText), { workerText, file: modelFile() });
+  await test('openSettings', 'coordinator');
+  const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
+  check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /이 역할은 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);
+  await sjs("document.querySelector('#tab-coordinator details').open = true");
+  await wait(200);
+  await moPick('coordinator', 'claude-opus-5-6');
+  writeFileSync(join(out, '16-settings-coordinator.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const coText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  const again = await until(async () => { const x = await debug(); return x && x.term === 'running' ? x : null; }, 15000);
+  check('코디네이터 모델을 저장하면 터미널이 다시 뜬다', modelFile()?.coordinator === 'claude-opus-5-6' && Boolean(modelFile()?.workers) && /다시 뜨고/.test(coText) && Boolean(again), { coText, file: modelFile() });
+  await test('openSettings', 'agents');
+  await wait(900); // 설정이 저장된 값을 다시 읽을 때까지
+  const usedLine = await until(async () => { const x = await sjs("document.querySelector('#ag-claude .models').parentElement.textContent"); return /이 실행 폴더/.test(x) ? x : null; }, 20000);
+  check('에이전트 탭의 워커 모델은 이 실행 폴더에서 고른 것이다', /claude-opus-5-6/.test(usedLine ?? '') && !/haiku/.test(usedLine ?? ''), usedLine);
   // ---- 설정 화면: 오퍼레이터 컴퓨터 ----
   await sjs("document.querySelector('[data-tab=computers]').click(); document.getElementById('pc-add').click(); document.getElementById('pc-add').click()");
   const pcFill = (rows) => sjs(`(() => { const rows = ${JSON.stringify(rows)}; [...document.querySelectorAll('.computer')].forEach((row, i) => [...row.querySelectorAll('input')].forEach((input, j) => { if (rows[i]) { input.value = rows[i][j]; input.dispatchEvent(new Event('input')); } })); })()`);

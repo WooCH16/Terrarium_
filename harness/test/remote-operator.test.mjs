@@ -238,3 +238,27 @@ test('원격으로 보낼 수 없으면 이 PC에서 대신 돌지 않고 이유
   writeFileSync(`${s.root}/remote.json`, '{');
   refused(s.call(['run-operator', '--issues', '7']), /설정을 읽을 수 없습니다/);
 });
+
+test('고른 모델이 다른 컴퓨터로 함께 가고, 꺼진 회사의 키는 가지 않는다. 지우면 그쪽에서도 지워진다', () => {
+  const s = setup();
+  const pick = { operator: 'claude-opus-5-6', workers: { claude: { 모두: 'claude-haiku-5-5' }, muse: { 모두: 'meta/muse-spark-1.3' } } };
+  writeFileSync(`${s.run}/models.local.json`, JSON.stringify(pick));
+  const env = { HARNESS_OPERATOR_MODEL: '' };
+  const modelOf = () => { const { argv } = json(s.seen); return argv[argv.indexOf('--model') + 1]; };
+  const r = s.call(['run-operator', '--issues', '7'], env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(modelOf(), 'claude-opus-5-6');
+  assert.deepEqual(json(`${remoteRun(s)}/models.local.json`), pick);
+  assert.deepEqual([json(s.seen).env.META_API_KEY, json(s.seen).env.GEMINI_API_KEY], ['meta', null]);
+  assert.doesNotMatch(r.stderr, /opencode/);
+
+  writeFileSync(`${s.run}/models.local.json`, '{ broken');
+  const bad = s.call(['run-operator', '--issues', '8'], env);
+  assert.equal(bad.status, 2, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /models\.local\.json/);
+
+  rmSync(`${s.run}/models.local.json`);
+  assert.equal(s.call(['run-operator', '--issues', '8'], env).status, 0);
+  assert.equal(modelOf(), 'sonnet');
+  assert.ok(!existsSync(`${remoteRun(s)}/models.local.json`));
+});

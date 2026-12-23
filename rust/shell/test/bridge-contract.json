@@ -15,6 +15,8 @@
     "install:function",
     "keyStatus:function",
     "listRuns:function",
+    "models.get:function",
+    "models.set:function",
     "onSettingsTab:function",
     "openLogin:function",
     "openUrl:function",
@@ -159,6 +161,29 @@
       {
         "kind": "invoke",
         "channel": "runs:list"
+      }
+    ],
+    "models.get": [
+      {
+        "kind": "invoke",
+        "channel": "models:get",
+        "arg": {
+          "run": {
+            "sample": "models.get"
+          }
+        }
+      }
+    ],
+    "models.set": [
+      {
+        "kind": "invoke",
+        "channel": "models:set",
+        "arg": {
+          "run": {
+            "sample": "models.set"
+          },
+          "pick": "second"
+        }
       }
     ],
     "openLogin": [

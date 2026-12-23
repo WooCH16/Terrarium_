@@ -18,6 +18,7 @@ use crate::port::github_flow::one_line;
 use crate::port::handoff::next_handoff;
 use crate::port::host::Host;
 use crate::port::launch::{cleanup_handoff, default_git, fwd, is_stopped};
+use crate::port::models;
 use crate::port::sys;
 use serde_json::{json, Map, Value};
 use sha1::{Digest, Sha1};
@@ -171,6 +172,7 @@ struct Prepared {
     base: Option<String>,
     issues: Vec<String>,
     env: Map<String, Value>,
+    models: Option<Value>,
 }
 
 fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Result<Prepared, String> {
@@ -185,7 +187,12 @@ fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resul
     }
     let config = read_json(&config_file)?;
     let harness_dir = fwd(&js_str(config.get("harnessDir")));
-    let operator = load_operator_config(&format!("{harness_dir}/operator/operator.config.json"), None).map_err(|e| format!("설정 오류: {e}"))?;
+    let mut operator = load_operator_config(&format!("{harness_dir}/operator/operator.config.json"), None).map_err(|e| format!("설정 오류: {e}"))?;
+    // 고른 모델도 함께 간다. 꺼진 회사의 키는 보내지 않는다
+    let models = models::read(&run)?;
+    if let Some(m) = &models {
+        models::apply(&mut operator, m);
+    }
     let (mut tokens, notes) = secrets::gather(&secrets::remote_config(operator), &t.token_file, &run, &harness_dir, env)?;
     for n in notes {
         host.write_err(&format!("원격에서 못 쓰는 모델 — {n}"));
@@ -198,7 +205,7 @@ fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resul
     let project = memo.rsplit('/').next().unwrap_or("project").to_string();
     let base = value_after(argv, "--base").cloned();
     let issues = value_after(argv, "--issues").map(|l| l.split(',').map(String::from).collect()).unwrap_or_default();
-    Ok(Prepared { run, harness_dir, memo, project, repo, id, base, issues, env: tokens })
+    Ok(Prepared { run, harness_dir, memo, project, repo, id, base, issues, env: tokens, models })
 }
 
 /// 원격에서 하달을 시작시킨다. 돌려주는 값은 원격의 대기 번호.
@@ -230,7 +237,7 @@ fn begin(link: &mut Link, p: &Prepared, handoff: &str, argv: &[String]) -> Resul
     }
     let head = json!({
         "op": "begin", "run": p.id, "harness": harness, "handoff": handoff, "project": p.project, "repo": p.repo, "refs": refs, "base": base,
-        "local": local, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "trains": trains, "args": argv, "env": p.env,
+        "local": local, "models": p.models, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "trains": trains, "args": argv, "env": p.env,
     });
     Ok(text(&link.ask(&head, &bundle, LONG)?.head, "token"))
 }

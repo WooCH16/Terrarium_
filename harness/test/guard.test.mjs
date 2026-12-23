@@ -310,3 +310,11 @@ test('T2: 설정 파일이나 입력을 읽을 수 없는 오류는 막고, 오�
   // 설정 인자가 아예 없어도 막는다
   assert.equal(invoke([], JSON.stringify({ tool_name: 'Read', tool_input: {} })).status, 2);
 });
+
+test('어떤 역할도 고른 모델 파일(models.local.json)을 쓰지 못한다', () => {
+  const { run, configPath } = setup();
+  for (const role of [[], ['--role', 'operator', '--handoff', 'h1']]) {
+    const r = invoke(['--config', configPath, '--visibility-stub', 'PRIVATE', ...role], JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(run, 'models.local.json'), content: '{}' }, cwd: run }));
+    assert.equal(r.status, 2, role.join(' '));
+  }
+});

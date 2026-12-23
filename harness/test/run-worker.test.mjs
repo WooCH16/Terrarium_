@@ -455,7 +455,7 @@ test('A3 가: 워커는 허용 목록의 환경 변수만 받는다(부모의 TY
 });
 
 test('A3 나: 워커가 작업 폴더 밖의 보호 대상(실행 폴더 설정, 하네스, 대상 프로젝트 본 폴더)을 바꾸면 다시 시도하지 않고 막힘', T, async () => {
-  for (const [touch, label] of [['run/harness.json', '실행 폴더/harness.json'], ['run/operator.local.json', '실행 폴더/operator.local.json'], ['run/advice-log.jsonl', '실행 폴더/advice-log.jsonl'], ['harness/operator/operator.config.json', '하네스/operator/operator.config.json']]) {
+  for (const [touch, label] of [['run/harness.json', '실행 폴더/harness.json'], ['run/operator.local.json', '실행 폴더/operator.local.json'], ['run/models.local.json', '실행 폴더/models.local.json'], ['run/advice-log.jsonl', '실행 폴더/advice-log.jsonl'], ['harness/operator/operator.config.json', '하네스/operator/operator.config.json']]) {
     const s = setup();
     const r = await s.exec('muse', { env: { ...K.muse, FAKE_TOUCH: `${s.root}/${touch}` } });
     assert.equal(r.code, 1, touch);

@@ -5,6 +5,7 @@ use crate::job::process_alive;
 use crate::jsx::{get, js_str, js_trim, str_or_empty, truthy, utf16_prefix, JS_WS_CLASS};
 use crate::port::agy::{agy_refusal, agy_version, build_agy_home, AgyHome, AGY_DIRS, VERIFIED_FILE};
 use crate::port::config::load_operator_config;
+use crate::port::models::MODELS_FILE;
 use crate::port::env_file::read_secret;
 use crate::port::exec::{env_get, exec_file, new_command, node_bin, Env, Opts};
 use crate::port::github_flow::one_line;
@@ -49,7 +50,7 @@ const MAX_IGNORE_BYTES: u64 = 1024 * 1024;
 const DENY_SEGMENTS: [&str; 5] = [".claude", ".harness", ".git", ".gitmodules", ".gitattributes"];
 const DENY_FILES: [(&str, &str); 4] = [("claude.md", "CLAUDE.md"), ("agents.md", "AGENTS.md"), ("claude.local.md", "CLAUDE.local.md"), (".mcp.json", ".mcp.json")];
 /// 실행 폴더에서 워커가 바꾸면 안 되는 것
-const RUN_FILES: [&str; 8] = ["harness.json", "operator.local.json", VERIFIED_FILE, ".env", "CLAUDE.md", ".claude", "advice-log.jsonl", "handoffs/no-report.json"];
+const RUN_FILES: [&str; 9] = ["harness.json", "operator.local.json", MODELS_FILE, VERIFIED_FILE, ".env", "CLAUDE.md", ".claude", "advice-log.jsonl", "handoffs/no-report.json"];
 const TARGET_STATUS: &str = "대상 프로젝트 본 폴더(git status)";
 const USAGE: &str = "사용법: --handoff h<N> --issue <n> --model <name> [--base <브랜치> | --answer yes]";
 

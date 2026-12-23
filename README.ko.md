@@ -126,6 +126,14 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 
 `--project`는 대상 저장소를 실행 폴더 안으로 복제하고 `origin`을 끊어, 하네스가 원래 저장소에 쓰지 않게 합니다. 대상 프로젝트마다 지정 저장소를 따로 만드세요. 자세한 설명(신뢰 질문, Muse 공개 제한, 시험)은 [harness/README.ko.md](harness/README.ko.md)에 있습니다.
 
+### 선택: 쓸 모델 고르기
+
+설정 → 모델에 코디네이터, 오퍼레이터, 워커 탭이 있습니다. 회사를 펼쳐 쓸 모델을 체크하고 [저장]을 누릅니다. 고른 실행 폴더에만 적용됩니다.
+
+- 연결되지 않은 회사는 "비활성화"와 이유가 보입니다. 코디네이터와 오퍼레이터는 아직 Claude만 됩니다.
+- 워커는 회사마다 두 개까지 고릅니다. 하나면 모든 일을 하고, 둘이면 쉬운 일과 어려운 일로 나눕니다. 체크하지 않은 회사는 쓰지 않습니다. 이슈를 어느 회사에 맡길지는 전처럼 Jev가 정합니다.
+- 하달이 도는 동안에는 저장되지 않습니다. 아무것도 고르지 않으면 전과 같습니다([ADR 0017](docs/adr/0017-models-per-role.md)).
+
 ### 3. 선택: Gemini 워커를 구독 한도로 (`agy`)
 
 기본은 Pi와 `GEMINI_API_KEY`입니다. 원하면 실행 폴더마다 [Antigravity CLI](https://antigravity.google/docs/cli/reference/)(`agy`)로 바꿔 Antigravity 구독 한도를 씁니다(ADR 0014).

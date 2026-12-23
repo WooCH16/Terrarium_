@@ -30,6 +30,11 @@
     gemini: (run) => invoke('gemini:get', { run }),
     setGemini: (run, cli) => invoke('gemini:set', { run, cli }),
     verifyGemini: (run) => invoke('gemini:verify', { run }),
+    // 역할마다 쓸 모델(실행 폴더마다): 회사의 연결 상태와 모델 목록, 고른 것 저장
+    models: {
+      get: (run) => invoke('models:get', { run }),
+      set: (run, pick) => invoke('models:set', { run, pick }),
+    },
     pickProject: () => invoke('project:pick'),
     agents: () => invoke('agents:list'),
     // 오퍼레이터 컴퓨터 목록(이름과 주소)

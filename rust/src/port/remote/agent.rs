@@ -8,7 +8,9 @@ use crate::jsx::{get, js_str};
 use crate::port::background::{last_wait_file, start_and_wait, wait_for, Entry, Start, Waited};
 use crate::port::exec::{exec_file, Env, Opts};
 use crate::port::launch::{cleanup_handoff, default_git, fwd, handoff_running, is_stopped};
+use crate::port::config::LOCAL_CONFIG_NAME;
 use crate::port::model_exec::launcher;
+use crate::port::models::MODELS_FILE;
 use crate::port::sys;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -143,9 +145,11 @@ impl Agent {
         });
         let pretty = |v: &Value| serde_json::to_string_pretty(v).unwrap_or_default().into_bytes();
         write_file(&format!("{run}/harness.json"), &pretty(&config))?;
-        match head.get("local").filter(|v| v.is_object()) {
-            Some(local) => write_file(&format!("{run}/operator.local.json"), &pretty(local))?,
-            None => drop(std::fs::remove_file(format!("{run}/operator.local.json"))),
+        for (key, name) in [("local", LOCAL_CONFIG_NAME), ("models", MODELS_FILE)] {
+            match head.get(key).filter(|v| v.is_object()) {
+                Some(v) => write_file(&format!("{run}/{name}"), &pretty(v))?,
+                None => drop(std::fs::remove_file(format!("{run}/{name}"))),
+            }
         }
         write_file(&format!("{run}/handoffs/no-report.json"), &pretty(head.get("noReport").filter(|v| v.is_object()).unwrap_or(&json!({}))))?;
         for (h, train) in head.get("trains").and_then(Value::as_object).into_iter().flatten().filter(|(h, _)| is_handoff(h)) {

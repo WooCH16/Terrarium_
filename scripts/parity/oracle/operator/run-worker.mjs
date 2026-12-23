@@ -790,7 +790,7 @@ export { workerEnv };
 
 // 워커 실행 전후로 작업 폴더 밖의 보호 대상을 비교한다. 막지는 못하지만, 바뀌면 그 하달을 실패로 끝낸다(다시 시도하지 않는다).
 // 대상: 실행 폴더의 설정·비밀값·역할 문서, 하네스 폴더 전체(훅·스크립트), 대상 프로젝트 본 폴더의 커밋 안 된 변경.
-const RUN_FILES = ['harness.json', 'operator.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
+const RUN_FILES = ['harness.json', 'operator.local.json', 'models.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
 export const TARGET_STATUS = '대상 프로젝트 본 폴더(git status)';
 function hashTree(path, out, label, depth = 0) {
   let st;

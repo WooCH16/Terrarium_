@@ -277,7 +277,8 @@ fn run_agy(env: &Env, args: &[&str], extra: &[(String, String)], exec: Exec) -> 
     let r = exec(Call { bin: &l.bin, args: &full, env: &merged, cwd: Some(&cwd), timeout: Duration::from_secs(30) });
     r.ok().then_some(r.stdout)
 }
-fn busy(run_dir: &str, alive: Alive) -> bool {
+/// 이 실행 폴더에서 하달이 도는가
+pub fn run_busy(run_dir: &str, alive: Alive) -> bool {
     read_handoffs(run_dir, alive, None).iter().any(|h| truthy(get(h, "running")))
 }
 /// state: off(Pi) | unverified | verified | changed
@@ -297,7 +298,7 @@ pub fn gemini_state(run_dir: &str, env: &Env, alive: Alive, exec: Exec) -> Value
     } else {
         "changed"
     };
-    json!({ "cli": cli, "installed": version.is_some(), "version": version, "verified": verified, "state": state, "busy": busy(run_dir, alive) })
+    json!({ "cli": cli, "installed": version.is_some(), "version": version, "verified": verified, "state": state, "busy": run_busy(run_dir, alive) })
 }
 /// Gemini 남은 한도. 못 읽으면 null.
 pub fn agy_quota(env: &Env, exec: Exec) -> Value {
@@ -312,7 +313,7 @@ pub fn agy_quota(env: &Env, exec: Exec) -> Value {
 }
 /// [agy 확인하기]. 부르는 쪽이 한 번에 하나만 돌린다.
 pub fn verify_agy(run_dir: &str, harness: &str, alive: Alive, exec: Exec) -> Value {
-    if busy(run_dir, alive) {
+    if run_busy(run_dir, alive) {
         return json!({ "ok": false, "output": "이 실행 폴더에서 하달이 도는 중이라 확인하지 않았습니다. 끝난 뒤 다시 누르세요." });
     }
     let script = format!("{harness}/agy-verify.mjs");

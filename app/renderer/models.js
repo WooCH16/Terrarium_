@@ -1,0 +1,190 @@
+// 설정의 코디네이터·오퍼레이터·워커 탭(docs/plan-multi-model.md). 고른 실행 폴더에만 적용되고 [저장] 때 적는다.
+// app.js보다 먼저 읽힌다: 여기서는 이름만 만들고, app.js의 $·el·T·markDirty는 불릴 때 쓴다.
+const MODEL_ROLES = ['coordinator', 'operator', 'worker'];
+const MODEL_ICONS = { claude: 'claude', gemini: 'antigravity', muse: 'meta' }; // 없는 회사는 글자로
+const MODEL_DEFAULT = { coordinator: '기본값 (Claude Code가 정한 모델)', operator: '기본값 (작업은 최신 Sonnet, 조사는 Claude Code가 정한 모델)' };
+let modelSeq = 0;
+let modelState = null; // 마지막으로 읽은 것
+let modelPick = null; // { coordinator, operator, workers }. workers는 { 회사: [모든 일] 또는 [쉬운 일, 어려운 일] }, null이면 기본값
+let modelSaved = 'null';
+const modelOpen = new Set(); // 펼친 줄
+
+const modelsDirty = () => JSON.stringify(modelPick) !== modelSaved;
+/** 화면의 모양을 파일의 모양으로 */
+function modelsToSave() {
+  const slots = (ids) => (ids.length === 1 ? { 모두: ids[0] } : { 쉬움: ids[0], 어려움: ids[1] });
+  const { coordinator, operator, workers } = modelPick;
+  return { coordinator, operator, workers: workers && Object.fromEntries(Object.entries(workers).filter(([, ids]) => ids.length).map(([c, ids]) => [c, slots(ids)])) };
+}
+const slotsToIds = (s) => (s.모두 ? [s.모두] : [s.쉬움, s.어려움]);
+const workersNow = () => modelPick.workers ?? Object.fromEntries(Object.entries(modelState.workers).map(([c, s]) => [c, slotsToIds(s)]));
+const companyOf = (id) => modelState.companies.find((c) => c.id === id);
+const modelLabel = (company, id) => companyOf(company)?.models.find((m) => m.id === id)?.label ?? id;
+
+async function loadModels() {
+  const seq = ++modelSeq;
+  const run = currentRun;
+  modelState = null;
+  modelPick = null;
+  modelSaved = 'null';
+  drawModels(run ? '모델 목록을 읽는 중…' : '실행 폴더를 고르세요.');
+  markDirty();
+  const st = await T.models.get(run);
+  if (seq !== modelSeq) return;
+  // Electron 판에는 없다: 탭을 뺀다(실행 폴더가 없어도, 설정 검색을 해도 다시 나오지 않게)
+  if (!st.supported) { for (const e of document.querySelectorAll('.mo-nav')) e.remove(); return; }
+  if (!run) return;
+  if (st.error) { drawModels(st.error, true); return; }
+  modelState = st;
+  modelPick = { coordinator: st.coordinator ?? null, operator: st.operator ?? null, workers: null };
+  if (st.chosen) modelPick.workers = workersNow();
+  modelSaved = JSON.stringify(modelPick);
+  drawModels();
+  drawUsed();
+  markDirty();
+}
+/** 에이전트 탭의 "워커 모델": 이 실행 폴더에서 실제로 쓰는 것. 읽기 전에는 하네스 기본값이 보인다. */
+function drawUsed() {
+  if (!modelState) return;
+  const viaPi = (c) => c !== 'claude' && !(c === 'gemini' && companyOf(c).route.startsWith('agy'));
+  for (const [id, mine] of [['claude', (c) => c === 'claude'], ['pi', viaPi]]) {
+    const used = Object.entries(modelState.workers).filter(([c]) => mine(c)).flatMap(([, s]) => slotsToIds(s));
+    const box = $(`ag-${id}`);
+    box.querySelector('.models').textContent = [...new Set(used)].join(', ') || '없음';
+    box.querySelector('.models-from').textContent = '(이 실행 폴더에서 쓰는 것. 워커 탭에서 바꿈)';
+  }
+}
+
+/** note가 있으면 목록 대신 그 글만 보인다. broken이면 파일을 지우고 기본값으로 돌리는 단추를 둔다. */
+function drawModels(note, broken = false) {
+  for (const role of MODEL_ROLES) {
+    const tab = $(`tab-${role}`);
+    tab.querySelector('.mo-scope').textContent = currentRun ? `실행 폴더 "${currentRun.split('/').pop()}"에만 적용` : '';
+    const list = tab.querySelector('.mo-list');
+    if (note) {
+      const row = el('div', `mo-note ${broken ? 'bad' : 'muted'}`, note);
+      if (broken) row.append(modelReset('모델 선택을 모두 기본값으로 되돌리기', { coordinator: null, operator: null, workers: null }));
+      list.replaceChildren(row);
+      continue;
+    }
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    list.replaceChildren(...modelState.companies.map((c) => companyRow(role, c)));
+    if (focused) list.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus();
+    tab.querySelector('.mo-busy').hidden = !modelState.busy;
+  }
+  $('mo-reset').hidden = Boolean(note) || !modelPick.workers;
+}
+/** 고장 난 파일은 화면에 고를 것이 없으므로 묻고 바로 지운다. */
+function modelReset(text, pick) {
+  const b = el('button', 'small', text);
+  b.addEventListener('click', async () => {
+    if (!(await ask('모델 선택을 기본값으로 되돌릴까요?', '이 실행 폴더의 models.local.json을 지웁니다.', '되돌리기'))) return;
+    const r = await T.models.set(currentRun, pick);
+    if (r.ok) await loadModels(); else alert(r.error);
+  });
+  return b;
+}
+function changeModels(change) {
+  change();
+  drawModels();
+  markDirty();
+}
+
+function companyRow(role, c) {
+  const onlyClaude = role !== 'worker' && c.id !== 'claude';
+  const why = onlyClaude ? '이 역할은 아직 Claude만 됩니다' : c.why;
+  const mark = el('span', 'agent-mark', MODEL_ICONS[c.id] ? undefined : c.name.replace(/[^A-Z]/g, ''));
+  if (MODEL_ICONS[c.id]) { const img = el('img', 'logo'); img.src = `icons/${MODEL_ICONS[c.id]}.svg`; img.alt = ''; mark.append(img); }
+  const name = el('span', 'agent-name');
+  name.append(el('b', '', c.name));
+  if (role === 'worker' && c.route) name.append(el('span', 'muted mo-route', c.route));
+  if (why) {
+    const row = el('div', 'agent mo-off');
+    row.dataset.company = c.id;
+    row.append(mark, name, el('span', 'muted', why), el('span', 'state', '비활성화'));
+    if (!onlyClaude) {
+      const go = el('button', 'small', c.tab === 'agents' ? '에이전트에서 보기' : '계정에서 연결');
+      go.addEventListener('click', () => showTab(c.tab));
+      row.append(go);
+    }
+    return row;
+  }
+  const box = el('details', 'agent');
+  box.dataset.company = c.id;
+  const key = `${role}/${c.id}`;
+  box.open = modelOpen.has(key);
+  box.addEventListener('toggle', () => { if (box.open) modelOpen.add(key); else modelOpen.delete(key); });
+  const used = role === 'worker' ? (workersNow()[c.id] ?? []).length : 1;
+  const summary = el('summary');
+  const state = el('span', `state ${used ? 'ok' : ''}`, role === 'worker' ? (used ? `연결됨 · ${used}개 사용 중` : '연결됨 · 사용 안 함') : `연결됨 · ${modelPick[role] ? modelLabel('claude', modelPick[role]) : '기본값'}`);
+  summary.append(mark, name, state);
+  const body = el('div', 'agent-body mo-models');
+  body.append(...(role === 'worker' ? workerModels(c) : roleModels(role, c)));
+  box.append(summary, body);
+  return box;
+}
+function modelLine(key, label, checked, { disabled = false, note = '' } = {}, onChange) {
+  const line = el('label', 'mo-model');
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.disabled = disabled;
+  input.dataset.key = key;
+  input.addEventListener('change', () => changeModels(() => onChange(input.checked)));
+  line.append(input, el('span', '', label));
+  if (note) line.append(el('span', 'pill', note));
+  return line;
+}
+/** 코디네이터·오퍼레이터: 하나만. 다른 것을 체크하면 앞의 것이 풀리고, 풀면 기본값이다. */
+function roleModels(role, c) {
+  const now = modelPick[role];
+  const models = now && !c.models.some((m) => m.id === now) ? [...c.models, { id: now, label: now }] : c.models;
+  return [
+    modelLine(`${role}/default`, MODEL_DEFAULT[role], !now, { disabled: !now }, () => { modelPick[role] = null; }),
+    ...models.map((m) => modelLine(`${role}/${m.id}`, m.label, now === m.id, {}, (on) => { modelPick[role] = on ? m.id : null; })),
+  ];
+}
+/** 워커: 회사마다 둘까지. 하나면 모든 일, 둘이면 쉬운 일과 어려운 일. */
+function workerModels(c) {
+  const ids = workersNow()[c.id] ?? [];
+  // 연결 안 된 회사는 "비활성화"로 보이므로 직접 고르는 순간부터 쓰지 않는 것으로 적는다
+  const set = (next) => { modelPick.workers = { ...Object.fromEntries(Object.entries(workersNow()).filter(([id]) => !companyOf(id)?.why)), [c.id]: next }; };
+  const note = (id) => (!ids.includes(id) ? '' : ids.length === 1 ? '모든 일' : ids[0] === ids[1] ? '모든 일' : id === ids[0] ? '쉬운 일' : '어려운 일');
+  const lines = c.models.map((m) => modelLine(`worker/${m.id}`, m.label, ids.includes(m.id), { disabled: ids.length === 2 && !ids.includes(m.id), note: note(m.id) },
+    (on) => set(on ? [...ids, m.id] : ids.filter((x) => x !== m.id))));
+  if (ids.length === 2) {
+    const swap = el('button', 'small', '쉬운 일 ↔ 어려운 일 바꾸기');
+    swap.dataset.key = `worker/${c.id}/swap`;
+    swap.addEventListener('click', () => changeModels(() => set([ids[1], ids[0]])));
+    lines.push(swap);
+  }
+  return lines;
+}
+
+/** [저장] 창에 보일 줄 */
+function modelChanges() {
+  if (!modelsDirty()) return [];
+  const before = JSON.parse(modelSaved);
+  const out = [];
+  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel('claude', modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜨고 대화는 이어집니다)`);
+  if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel('claude', modelPick.operator) : '기본값'} (다음 하달부터)`);
+  if (JSON.stringify(modelPick.workers) !== JSON.stringify(before.workers)) {
+    if (!modelPick.workers) out.push('워커 모델: 기본값 (다음 하달부터)');
+    else {
+      const on = modelState.companies.filter((c) => modelPick.workers[c.id]?.length);
+      const off = modelState.companies.filter((c) => !on.includes(c));
+      out.push(`워커 모델: ${on.map((c) => `${c.name}(${[...new Set(modelPick.workers[c.id])].map((id) => modelLabel(c.id, id)).join(', ')})`).join(', ') || '없음'} (다음 하달부터)`);
+      if (off.length) out.push(`워커로 쓰지 않음: ${off.map((c) => c.name).join(', ')}`);
+      if (on.length === 1 && on[0].id === 'muse') out.push('주의: Meta만 켜면 "공개 가능: 예"가 없는 이슈를 맡을 워커가 없습니다.');
+    }
+  }
+  return out;
+}
+/** 저장하지 못했으면 이유, 했으면 null */
+async function saveModels() {
+  if (!modelsDirty()) return null;
+  const r = await T.models.set(currentRun, modelsToSave());
+  if (!r.ok) return r.error;
+  modelSaved = JSON.stringify(modelPick);
+  return null;
+}

@@ -25,6 +25,10 @@ contextBridge.exposeInMainWorld('terrarium', {
     check: (name) => ipcRenderer.invoke('remote:check', { name }),
     clean: (name, run) => ipcRenderer.invoke('remote:clean', { name, run }),
   },
+  models: {
+    get: (run) => ipcRenderer.invoke('models:get', { run }),
+    set: (run, pick) => ipcRenderer.invoke('models:set', { run, pick }),
+  },
   pickProject: () => ipcRenderer.invoke('project:pick'),
   install: (input) => ipcRenderer.invoke('install', input),
   listRuns: () => ipcRenderer.invoke('runs:list'),

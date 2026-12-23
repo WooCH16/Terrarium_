@@ -126,6 +126,14 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <start time ISO>
 
 `--project` clones your repository into the run folder and cuts its `origin`, so the harness never writes to your original repository. Use a separate designated repository for each target project. Details (folder trust prompt, the Muse public-content gate, tests) are in [harness/README.md](harness/README.md).
 
+### Optional: choose the models
+
+Settings → 모델 (Models) has a tab each for the coordinator (코디네이터), operator (오퍼레이터) and workers (워커). Open a company, check the models you want, and press [저장] (Save). The choice applies to the selected run folder only.
+
+- A company that is not connected shows 비활성화 (disabled) with the reason. The coordinator and operator can use Claude only for now.
+- Workers can use up to two models per company: one does everything, two split easy and hard work. Companies you leave unchecked are not used. Jev still decides which company gets each issue.
+- Nothing is saved while a handoff is running. If you choose nothing, the defaults stay as they were ([ADR 0017](docs/adr/0017-models-per-role.md), Korean).
+
 ### 3. Optional: run the Gemini worker on your subscription (`agy`)
 
 The default is Pi with `GEMINI_API_KEY`. If you want, each run folder can switch to [Antigravity CLI](https://antigravity.google/docs/cli/reference/) (`agy`) and use your Antigravity subscription limits (ADR 0014).

@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopWindowTarget;
 use terrarium_harness::app::flow::FlowTracker;
+use terrarium_harness::app::models as choice;
 use terrarium_harness::app::services as svc;
 use terrarium_harness::app::{status, ui};
 #[cfg(feature = "testhooks")]
@@ -13,6 +14,7 @@ use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
+use terrarium_harness::port::models;
 use terrarium_harness::port::remote;
 use terrarium_harness::port::sys;
 
@@ -24,6 +26,8 @@ pub struct TermSpec {
     pub env: Vec<(String, String)>,
     pub size: (u16, u16),
     pub settings_file: String,
+    /// 이 실행 폴더에서 고른 코디네이터 모델
+    pub model: Option<String>,
 }
 
 type Reply = Box<dyn FnOnce(&mut App, Value) + Send>;
@@ -343,7 +347,7 @@ impl App {
         let generation = self.term_generation;
         let session = resume.clone().unwrap_or_else(win::uuid);
         let mut args = spec.pre_args.clone();
-        args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file));
+        args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref()));
         let data = self.proxy.clone();
         let exit = self.proxy.clone();
         let pty = term::spawn(
@@ -411,6 +415,10 @@ impl App {
             if app.term.is_some() {
                 return reply(app, json!({ "ok": true, "running": true }));
             }
+            let model = match models::role_model(&run, "coordinator") {
+                Ok(m) => m,
+                Err(e) => return reply(app, json!({ "ok": false, "error": e })),
+            };
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
             extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
@@ -431,7 +439,7 @@ impl App {
                 return reply(app, json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             }
             let number = |k: &str, d: u16| arg.get(k).and_then(Value::as_u64).filter(|n| *n > 0 && *n <= 500).map_or(d, |n| n as u16);
-            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file };
+            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file, model };
             let result = app.start_term(spec, resume).unwrap_or_else(|e| json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             reply(app, result);
         }));
@@ -758,6 +766,29 @@ impl App {
                     reply(app, v);
                 });
             }
+            "models:get" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "supported": true, "error": NO_RUN })) };
+                let (harness, env, keys) = (self.paths.harness.clone(), self.env.clone(), self.keys_env());
+                self.background(move || choice::state(&choice::Ask { run: &run, harness: &harness, env: &env, keys: &keys, exec: &svc::run }, &status::pid_alive), |app, _, v| reply(app, v));
+            }
+            "models:set" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let (harness, env, keys) = (self.paths.harness.clone(), self.env.clone(), self.keys_env());
+                let pick = field("pick").unwrap_or(Value::Null);
+                let folder = run.clone();
+                self.background(move || choice::save(&choice::Ask { run: &run, harness: &harness, env: &env, keys: &keys, exec: &svc::run }, &status::pid_alive, &pick), move |app, _, r| {
+                    if let Err(e) = r {
+                        return reply(app, json!({ "ok": false, "error": e }));
+                    }
+                    // 코디네이터의 모델이 바뀌었으면 터미널을 다시 띄운다. 대화는 이어 연다
+                    let now = models::role_model(&folder, "coordinator").unwrap_or_default();
+                    if app.term.as_ref().is_some_and(|t| t.spec.run == folder && t.spec.model != now) {
+                        app.stop_term();
+                        app.to_tower("term:retry", &json!({ "stopped": true }));
+                    }
+                    reply(app, json!({ "ok": true }));
+                });
+            }
             "workers:limit" => {
                 let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "error": NO_RUN })) };
                 let (total_mem, free_mem) = win::memory();
@@ -970,7 +1001,7 @@ impl App {
             "term:start" => self.term_start(arg.clone(), reply),
             "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["coordinator", "operator", "worker", "agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }

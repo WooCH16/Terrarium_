@@ -254,6 +254,20 @@ pub fn operator_model(env: &Env) -> String {
     env_get(env, "HARNESS_OPERATOR_MODEL").filter(|v| OPERATOR_MODEL.is_match(v)).cloned().unwrap_or_else(|| DEFAULT_OPERATOR_MODEL.into())
 }
 
+/// 세션에 붙일 모델. None이면 붙이지 않는다(사용자 기본 모델).
+/// 작업은 환경 변수, 실행 폴더에서 고른 모델, sonnet 순서다. 조사는 고른 때만 붙인다.
+pub fn session_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>, String> {
+    if !matches!(mode, "work" | "research") {
+        return Ok(None);
+    }
+    let chosen = super::models::role_model(run, "operator")?;
+    if mode == "research" {
+        return Ok(chosen);
+    }
+    let from_env = env_get(env, "HARNESS_OPERATOR_MODEL").is_some_and(|v| OPERATOR_MODEL.is_match(v));
+    Ok(Some(chosen.filter(|_| !from_env).unwrap_or_else(|| operator_model(env))))
+}
+
 fn write_pretty(file: &str, v: &Value) -> std::io::Result<()> {
     fs::write(file, serde_json::to_string_pretty(v)?)
 }
@@ -307,8 +321,8 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     };
     let tools = tool_list(s.mode).ok_or_else(|| format!("알 수 없는 모드입니다: {}", s.mode))?;
     args.extend(["-p", "--settings", &settings_file, "--setting-sources", "user", "--allowedTools", tools, "--no-session-persistence"].map(str::to_string));
-    if s.mode == "work" {
-        args.extend(["--model".to_string(), operator_model(env)]);
+    if let Some(model) = session_model(s.mode, s.run, env)? {
+        args.extend(["--model".to_string(), model]);
     }
     let (bin, args) = wrap_with_job(bin, args, env, std::process::id());
     let session_json = format!("{dir}/session.json");
@@ -614,4 +628,27 @@ pub fn cleanup_handoff(handoff: &str, run: &str, memo: &str, git: Git) -> Result
         return Err(format!("정리 실패: 브랜치가 남아 있습니다({}).", remaining.join(", ")));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::testing::Temp;
+    use crate::port::models::MODELS_FILE;
+
+    #[test]
+    fn the_operator_model_comes_from_the_environment_then_the_run_folder_then_the_default() {
+        let run = Temp::new("session-model");
+        let set: Env = [("HARNESS_OPERATOR_MODEL".to_string(), "haiku".to_string())].into();
+        let of = |mode: &str, env: &Env| session_model(mode, &run.0, env).unwrap();
+        let none = Env::new();
+        assert_eq!((of("work", &none).as_deref(), of("work", &set).as_deref()), (Some("sonnet"), Some("haiku")));
+        assert_eq!((of("research", &none), of("research", &set)), (None, None));
+        run.write(MODELS_FILE, r#"{"operator":"claude-opus-5-6"}"#);
+        assert_eq!((of("work", &none).as_deref(), of("work", &set).as_deref()), (Some("claude-opus-5-6"), Some("haiku")));
+        assert_eq!(of("research", &none).as_deref(), Some("claude-opus-5-6"));
+        assert_eq!(of("advise", &none), None, "어드바이저는 코디네이터를 따른다");
+        run.write(MODELS_FILE, "{");
+        assert!(session_model("work", &run.0, &none).unwrap_err().contains(MODELS_FILE));
+    }
 }

@@ -18,6 +18,10 @@
       <button role="tab" data-tab="agents" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v10H5zM12 9V5M9 13v2M15 13v2"/></svg>에이전트</button>
       <button role="tab" data-tab="accounts" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.500 2 8 6"/></svg>계정</button>
       <button role="tab" data-tab="computers" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>오퍼레이터 컴퓨터</button>
+      <p class="nav-group mo-nav">모델</p>
+      <button role="tab" class="mo-nav" data-tab="coordinator" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>코디네이터</button>
+      <button role="tab" class="mo-nav" data-tab="operator" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M6 20v-5h12v5M12 9v6M9 4h6"/></svg>오퍼레이터</button>
+      <button role="tab" class="mo-nav" data-tab="worker" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l4 4M4 20l9-9M12 5a4 4 0 0 1 6 6l-2-1-3-3z"/></svg>워커</button>
       <p class="nav-group">프로젝트</p>
       <button role="tab" data-tab="install" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.500 14.500h5"/></svg>실행 폴더 설치</button>
       <button role="tab" data-tab="progress" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>진행 기록</button>
@@ -66,7 +70,7 @@
               <dl>
                 <dt>역할</dt><dd>코디네이터, 워커(claude)</dd>
                 <dt>실행 파일</dt><dd><code class="path">—</code></dd>
-                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted">(하네스 기본값)</span></dd>
+                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted models-from">(하네스 기본값)</span></dd>
                 <dt>확인 없이 쓰는 도구</dt><dd id="ag-tools" class="chips">—</dd>
               </dl>
               <div class="row"><button data-login="claude">로그인 창 열기</button></div>
@@ -97,7 +101,7 @@
               <dl>
                 <dt>역할</dt><dd>Gemini 워커(기본), Muse 워커, OpenCode 워커(지정한 이슈만)</dd>
                 <dt>실행 파일</dt><dd><code class="path">—</code></dd>
-                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted">(하네스 기본값)</span></dd>
+                <dt>워커 모델</dt><dd><span class="models">—</span> <span class="muted models-from">(하네스 기본값)</span></dd>
               </dl>
               <div class="row"><button data-login="pi-meta">Meta 로그인 창 열기 (muse)</button></div>
             </div>
@@ -110,6 +114,27 @@
           <div id="wl-state" class="muted">—</div>
           <p class="hint">자동은 이 컴퓨터의 메모리·CPU와, 앱을 쓰면서 쌓이는 워커 1개당 사용량으로 정합니다. 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다. 고르는 즉시 적용됩니다.</p>
         </div>
+      </section>
+
+      <section id="tab-coordinator" class="tab">
+        <h2>코디네이터 모델</h2>
+        <p class="hint"><span class="mo-scope"></span></p>
+        <div class="panel"><p class="hint">회사를 눌러 펼치고 쓸 모델 하나를 체크합니다. [저장]하면 코디네이터 터미널이 다시 뜨고 대화는 이어집니다. 다른 회사는 위험한 동작을 막는 안전장치를 확인한 뒤에 엽니다.</p><p class="warn mo-busy" hidden>하달이 도는 중에는 저장할 수 없습니다. 끝난 뒤 저장하세요.</p></div>
+        <div class="panel agents mo-list"></div>
+      </section>
+
+      <section id="tab-operator" class="tab">
+        <h2>오퍼레이터 모델</h2>
+        <p class="hint"><span class="mo-scope"></span></p>
+        <div class="panel"><p class="hint">회사를 눌러 펼치고 쓸 모델 하나를 체크합니다. 다음 하달부터 작업과 조사에 적용됩니다. 다른 회사는 위험한 동작을 막는 안전장치를 확인한 뒤에 엽니다.</p><p class="warn mo-busy" hidden>하달이 도는 중에는 저장할 수 없습니다. 끝난 뒤 저장하세요.</p></div>
+        <div class="panel agents mo-list"></div>
+      </section>
+
+      <section id="tab-worker" class="tab">
+        <h2>워커 모델</h2>
+        <p class="hint"><span class="mo-scope"></span></p>
+        <div class="panel"><p class="hint">회사마다 두 개까지 체크합니다. 하나면 그 모델이 모든 일을 하고, 둘이면 쉬운 일과 어려운 일로 나눕니다. 이슈를 어느 회사에 맡길지는 Jev가 고릅니다. 체크하지 않은 회사는 쓰지 않습니다. 다음 하달부터 적용됩니다.</p><p class="warn mo-busy" hidden>하달이 도는 중에는 저장할 수 없습니다. 끝난 뒤 저장하세요.</p><button id="mo-reset" class="small" hidden>기본값으로 되돌리기</button></div>
+        <div class="panel agents mo-list"></div>
       </section>
 
       <section id="tab-accounts" class="tab active">
@@ -178,6 +203,7 @@
       </section>
     </main>
   </div>
+  <script src="models.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

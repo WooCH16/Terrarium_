@@ -200,7 +200,7 @@
 
 ## 영역, 워커 모델, 유형
 - 영역: {{PROJECT}}
-- 워커 모델: claude (Jev 라우팅, 확률 0.80, jev-1.14.0) (`route-issue.mjs` 출력의 줄을 그대로 옮긴다. 값은 `claude`, `gemini`, `muse`, `opencode` 중 하나. `opencode`는 `route-issue.mjs`가 고르지 않으므로 사용자가 이 일에 쓰라고 한 때만 적는다)
+- 워커 모델: claude (Jev 라우팅, 확률 0.80, jev-1.14.0) (`route-issue.mjs` 출력의 줄을 그대로 옮긴다. 값은 `claude`, `gemini`, `muse`, `opencode` 중 하나. `opencode`는 사용자가 설정에서 켠 때만 `route-issue.mjs`가 고른다. 고르지 않았으면 사용자가 이 일에 쓰라고 한 때만 적는다)
 - 공개 가능: 아니오 (이슈 내용을 공개해도 되면 `예`. `예`일 때만 `muse`로 넘어간다. 실행 폴더의 `operator.local.json`이 이 제한을 끄면 공개 여부와 상관없이 `muse`를 쓴다(ADR 0007). 애매하면 `아니오`)
 - 유형: 작업 (Jev 라우팅, 확률 0.80) (`route-issue.mjs` 출력의 줄을 그대로 옮긴다)
 - 난이도: 쉬움 (Jev 라우팅, 확률 0.80) (`route-issue.mjs` 출력의 줄을 그대로 옮긴다. `쉬움` 또는 `어려움`)
