@@ -2,7 +2,7 @@
 
 [English](code-signing-policy.md)
 
-**상태: 아직 릴리스에 서명하지 않습니다.** SignPath Foundation에 신청을 준비하고 있습니다. 이 문서는 승인된 뒤 릴리스에 어떻게 서명하는지를 적습니다.
+**상태: 아직 릴리스에 서명하지 않습니다.** SignPath Foundation에 처음 낸 신청은 프로젝트가 아직 널리 알려지지 않아 받아들여지지 않았습니다(2026-12-23). 나중에 다시 신청할 수 있습니다. 이 문서는 승인된다면 릴리스에 어떻게 서명하는지를 적습니다.
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
 

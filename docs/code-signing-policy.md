@@ -2,7 +2,7 @@
 
 [한국어](code-signing-policy.ko.md)
 
-**Status: releases are not signed yet.** Terrarium is preparing an application to the SignPath Foundation. This page describes how releases will be signed once the project is accepted:
+**Status: releases are not signed yet.** The SignPath Foundation did not accept Terrarium's first application (2026-12-23), because the project is not widely known yet. Terrarium may apply again later. This page describes how releases would be signed if the project is accepted:
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
 
