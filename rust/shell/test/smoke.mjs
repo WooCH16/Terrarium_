@@ -393,7 +393,7 @@ async function smoke() {
   const moPick = (tab, id) => sjs(`document.querySelector('#tab-${tab} [data-key="${tab}/${id}"]').click()`);
   await test('openSettings', 'worker');
   const workerRows = await until(async () => { const x = await moRows('worker'); return x.length === 4 ? x : null; }, 20000);
-  check('워커 탭: 회사 넷이 보이고, 연결 안 된 회사는 "비활성화"와 이유가 뜨며 펼쳐지지 않는다', workerRows && workerRows.map((r) => r.name).join() === 'Claude,Antigravity,Meta,OpenCode' && workerRows[0].open && workerRows[2].open && !workerRows[1].open && /agy 확인 필요.*비활성화/.test(workerRows[1].text) && !workerRows[3].open && /API 키 없음.*비활성화/.test(workerRows[3].text), workerRows);
+  check('워커 탭: 회사 넷이 모두 펼쳐지고, 연결 안 된 회사는 "비활성화"와 이유가 뜬다', workerRows && workerRows.map((r) => r.name).join() === 'Claude,Antigravity,Meta,OpenCode' && workerRows.every((r) => r.open) && /비활성화 · agy 확인 필요/.test(workerRows[1].text) && /Gemini Neon/.test(workerRows[1].text) && /비활성화 · API 키 없음/.test(workerRows[3].text) && !/비활성화/.test(workerRows[0].text + workerRows[2].text), workerRows);
   await sjs("document.querySelectorAll('#tab-worker details').forEach((d) => { d.open = true; })");
   await wait(200);
   await moPick('worker', 'claude-haiku-5-5');
@@ -409,6 +409,24 @@ async function smoke() {
   const workerText = await saveModels();
   await until(async () => ((await attached()) ? null : true), 20000);
   check('고른 워커 모델이 그 실행 폴더의 models.local.json에 적힌다', modelFile()?.workers?.claude?.쉬움 === 'claude-sonnet-5-5' && modelFile().workers.claude.어려움 === 'claude-opus-5-6' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && !modelFile().workers.opencode && !modelFile().workers.gemini && /쓰지 않음: Antigravity, OpenCode/.test(workerText), { workerText, file: modelFile() });
+  // OpenCode: 검색해서 고르고, 연결하기 전에도 저장된다
+  const openLines = () => sjs("({ shown: [...document.querySelectorAll('#tab-worker [data-company=opencode] .mo-model')].filter((l) => !l.hidden).map((l) => l.querySelector('span').textContent), count: document.querySelector('#tab-worker .mo-search span')?.textContent })");
+  const search = (q) => sjs(`{ const i = document.querySelector('#tab-worker [data-key="worker/opencode/search"]'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); }`);
+  await test('openSettings', 'worker');
+  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("document.getElementById('dirty').hidden")) ? true : null), 20000);
+  await sjs("document.querySelector('#tab-worker [data-company=opencode]').open = true");
+  await wait(200);
+  await search('KIMI pro');
+  const one = await openLines();
+  await moPick('worker', 'opencode-go/kimi-k3.1-pro');
+  await search('glm');
+  const kept = await openLines();
+  await sjs("document.querySelector('#tab-worker .mo-search').scrollIntoView({ block: 'center' })");
+  await wait(200);
+  writeFileSync(join(out, '17-settings-opencode-search.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const openText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('OpenCode는 검색해서 고르고, 체크한 것은 검색과 상관없이 보이며, 연결 전에도 저장된다', one.shown.join() === 'kimi-k3.1-pro' && one.count === '1개 찾음' && kept.shown.join() === 'glm-5.3,kimi-k3.1-pro' && modelFile()?.workers?.opencode?.모두 === 'opencode-go/kimi-k3.1-pro' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && /아직 연결 안 됨: OpenCode/.test(openText), { one, kept, openText, file: modelFile() });
   await test('openSettings', 'coordinator');
   const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
   check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /이 역할은 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);

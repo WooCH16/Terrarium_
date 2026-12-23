@@ -8,6 +8,7 @@ let modelState = null; // 마지막으로 읽은 것
 let modelPick = null; // { coordinator, operator, workers }. workers는 { 회사: [모든 일] 또는 [쉬운 일, 어려운 일] }, null이면 기본값
 let modelSaved = 'null';
 const modelOpen = new Set(); // 펼친 줄
+let modelQuery = ''; // OpenCode 검색창에 친 것. 다시 그려도 남는다
 
 const modelsDirty = () => JSON.stringify(modelPick) !== modelSaved;
 /** 화면의 모양을 파일의 모양으로 */
@@ -17,7 +18,9 @@ function modelsToSave() {
   return { coordinator, operator, workers: workers && Object.fromEntries(Object.entries(workers).filter(([, ids]) => ids.length).map(([c, ids]) => [c, slots(ids)])) };
 }
 const slotsToIds = (s) => (s.모두 ? [s.모두] : [s.쉬움, s.어려움]);
-const workersNow = () => modelPick.workers ?? Object.fromEntries(Object.entries(modelState.workers).map(([c, s]) => [c, slotsToIds(s)]));
+const workersRead = () => Object.fromEntries(Object.entries(modelState.workers).map(([c, s]) => [c, slotsToIds(s)]));
+/** 고르기 전에는 연결된 회사의 기본 모델만 켜진 것으로 보인다. 고른 뒤에는 연결 전이어도 고른 그대로다. */
+const workersNow = () => modelPick.workers ?? Object.fromEntries(Object.entries(workersRead()).filter(([id]) => !companyOf(id)?.why));
 const companyOf = (id) => modelState.companies.find((c) => c.id === id);
 const modelLabel = (company, id) => companyOf(company)?.models.find((m) => m.id === id)?.label ?? id;
 
@@ -26,6 +29,7 @@ async function loadModels() {
   const run = currentRun;
   modelState = null;
   modelPick = null;
+  modelQuery = '';
   modelSaved = 'null';
   drawModels(run ? '모델 목록을 읽는 중…' : '실행 폴더를 고르세요.');
   markDirty();
@@ -37,7 +41,7 @@ async function loadModels() {
   if (st.error) { drawModels(st.error, true); return; }
   modelState = st;
   modelPick = { coordinator: st.coordinator ?? null, operator: st.operator ?? null, workers: null };
-  if (st.chosen) modelPick.workers = workersNow();
+  if (st.chosen) modelPick.workers = workersRead();
   modelSaved = JSON.stringify(modelPick);
   drawModels();
   drawUsed();
@@ -98,27 +102,33 @@ function companyRow(role, c) {
   const name = el('span', 'agent-name');
   name.append(el('b', '', c.name));
   if (role === 'worker' && c.route) name.append(el('span', 'muted mo-route', c.route));
-  if (why) {
+  const connect = () => {
+    const go = el('button', 'small', c.tab === 'agents' ? '에이전트에서 보기' : '계정에서 연결');
+    go.addEventListener('click', () => showTab(c.tab));
+    return go;
+  };
+  if (why && (onlyClaude || !c.models.length)) {
     const row = el('div', 'agent mo-off');
     row.dataset.company = c.id;
     row.append(mark, name, el('span', 'muted', why), el('span', 'state', '비활성화'));
-    if (!onlyClaude) {
-      const go = el('button', 'small', c.tab === 'agents' ? '에이전트에서 보기' : '계정에서 연결');
-      go.addEventListener('click', () => showTab(c.tab));
-      row.append(go);
-    }
+    if (!onlyClaude) row.append(connect());
     return row;
   }
-  const box = el('details', 'agent');
+  const box = el('details', `agent ${why ? 'mo-wait' : ''}`);
   box.dataset.company = c.id;
   const key = `${role}/${c.id}`;
   box.open = modelOpen.has(key);
   box.addEventListener('toggle', () => { if (box.open) modelOpen.add(key); else modelOpen.delete(key); });
   const used = role === 'worker' ? (workersNow()[c.id] ?? []).length : 1;
   const summary = el('summary');
-  const state = el('span', `state ${used ? 'ok' : ''}`, role === 'worker' ? (used ? `연결됨 · ${used}개 사용 중` : '연결됨 · 사용 안 함') : `연결됨 · ${modelPick[role] ? modelLabel('claude', modelPick[role]) : '기본값'}`);
+  const state = why ? el('span', 'state', `비활성화 · ${why}${used ? ` · ${used}개 골라 둠` : ''}`) : el('span', `state ${used ? 'ok' : ''}`, role === 'worker' ? (used ? `연결됨 · ${used}개 사용 중` : '연결됨 · 사용 안 함') : `연결됨 · ${modelPick[role] ? modelLabel('claude', modelPick[role]) : '기본값'}`);
   summary.append(mark, name, state);
   const body = el('div', 'agent-body mo-models');
+  if (why) {
+    const note = el('div', 'mo-note', '미리 골라 두면 연결한 뒤의 하달부터 씁니다. 그전에는 체크해 둔 다른 회사가 대신합니다.');
+    note.append(connect());
+    body.append(note);
+  }
   body.append(...(role === 'worker' ? workerModels(c) : roleModels(role, c)));
   box.append(summary, body);
   return box;
@@ -147,11 +157,11 @@ function roleModels(role, c) {
 /** 워커: 회사마다 둘까지. 하나면 모든 일, 둘이면 쉬운 일과 어려운 일. */
 function workerModels(c) {
   const ids = workersNow()[c.id] ?? [];
-  // 연결 안 된 회사는 "비활성화"로 보이므로 직접 고르는 순간부터 쓰지 않는 것으로 적는다
-  const set = (next) => { modelPick.workers = { ...Object.fromEntries(Object.entries(workersNow()).filter(([id]) => !companyOf(id)?.why)), [c.id]: next }; };
+  const set = (next) => { modelPick.workers = { ...workersNow(), [c.id]: next }; };
   const note = (id) => (!ids.includes(id) ? '' : ids.length === 1 ? '모든 일' : ids[0] === ids[1] ? '모든 일' : id === ids[0] ? '쉬운 일' : '어려운 일');
   const lines = c.models.map((m) => modelLine(`worker/${m.id}`, m.label, ids.includes(m.id), { disabled: ids.length === 2 && !ids.includes(m.id), note: note(m.id) },
     (on) => set(on ? [...ids, m.id] : ids.filter((x) => x !== m.id))));
+  if (c.id === 'opencode') lines.unshift(modelSearch(c, lines.slice()));
   if (ids.length === 2) {
     const swap = el('button', 'small', '쉬운 일 ↔ 어려운 일 바꾸기');
     swap.dataset.key = `worker/${c.id}/swap`;
@@ -159,6 +169,35 @@ function workerModels(c) {
     lines.push(swap);
   }
   return lines;
+}
+
+/** 목록이 긴 회사의 검색창. 띄어 쓴 낱말이 모두 든 모델만 남기고, 체크한 것은 늘 보인다. 고른 것은 바꾸지 않는다. */
+function modelSearch(c, lines) {
+  const row = el('div', 'mo-search');
+  const input = el('input');
+  input.type = 'search';
+  input.placeholder = '모델 이름으로 찾기 (예: kimi)';
+  input.setAttribute('aria-label', `${c.name} 모델 찾기`);
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.value = modelQuery;
+  input.dataset.key = `worker/${c.id}/search`;
+  const count = el('span', 'muted');
+  count.setAttribute('role', 'status');
+  const filter = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const line of lines) {
+      const hit = words.every((w) => line.textContent.toLowerCase().includes(w));
+      if (hit) found += 1;
+      line.hidden = !hit && !line.querySelector('input').checked;
+    }
+    count.textContent = !words.length ? `모두 ${lines.length}개` : found ? `${found}개 찾음` : '맞는 모델이 없습니다';
+  };
+  input.addEventListener('input', () => { modelQuery = input.value; filter(); });
+  filter();
+  row.append(input, count);
+  return row;
 }
 
 /** [저장] 창에 보일 줄 */
@@ -174,6 +213,9 @@ function modelChanges() {
       const on = modelState.companies.filter((c) => modelPick.workers[c.id]?.length);
       const off = modelState.companies.filter((c) => !on.includes(c));
       out.push(`워커 모델: ${on.map((c) => `${c.name}(${[...new Set(modelPick.workers[c.id])].map((id) => modelLabel(c.id, id)).join(', ')})`).join(', ') || '없음'} (다음 하달부터)`);
+      const wait = on.filter((c) => c.why);
+      if (wait.length === on.length) out.push('주의: 고른 회사가 모두 아직 연결되지 않아, 연결하기 전에는 하달이 돌지 않습니다.');
+      else if (wait.length) out.push(`아직 연결 안 됨: ${wait.map((c) => c.name).join(', ')} (연결하기 전에는 다른 회사가 대신합니다)`);
       if (off.length) out.push(`워커로 쓰지 않음: ${off.map((c) => c.name).join(', ')}`);
       if (on.length === 1 && on[0].id === 'muse') out.push('주의: Meta만 켜면 "공개 가능: 예"가 없는 이슈를 맡을 워커가 없습니다.');
     }

@@ -142,6 +142,8 @@ dialog.confirm #confirm-detail { margin: 0 0 16px; white-space: pre-line; font-s
 /* 역할마다 모델 고르기 */
 .mo-off { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
 .mo-off .agent-mark, .mo-off .agent-name { opacity: .55; }
+.mo-wait > summary .agent-mark, .mo-wait > summary .agent-name { opacity: .55; }
+.mo-search { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
 .panel:has(> .mo-busy) > .hint { margin-bottom: 0; }
 .mo-busy { margin: 10px 0 0; }
 #mo-reset { margin-top: 12px; }

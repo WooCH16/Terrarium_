@@ -15,8 +15,45 @@ use serde_json::{json, Map, Value};
 use std::time::Duration;
 
 /// 계정이 쓸 수 있는 Claude 모델을 목록으로 주는 명령이 없어 하네스가 갖고 있는 목록이다.
-const CLAUDE: [(&str, &str); 5] =
-    [("claude-fable-5-2", "Fable 5.2"), ("claude-opus-5-6", "Opus 5.6"), ("claude-sonnet-5-6", "Sonnet 5.6"), ("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5")];
+/// Claude Code로 하나씩 불러 답한 것만 넣는다(2026-12-23, 구독 계정). Sonnet 4.5는 거절돼 뺐다.
+const CLAUDE: [(&str, &str); 16] = [
+    ("claude-fable-5-2", "Fable 5.2"),
+    ("claude-fable-5-1", "Fable 5.1"),
+    ("claude-fable-5", "Fable 5"),
+    ("claude-opus-5-6", "Opus 5.6"),
+    ("claude-opus-5-5", "Opus 5.5"),
+    ("claude-opus-5", "Opus 5"),
+    ("claude-opus-4-8", "Opus 4.8"),
+    ("claude-opus-4-7", "Opus 4.7"),
+    ("claude-opus-4-6", "Opus 4.6"),
+    ("claude-opus-4-5", "Opus 4.5"),
+    ("claude-sonnet-5-6", "Sonnet 5.6"),
+    ("claude-sonnet-5-5", "Sonnet 5.5"),
+    ("claude-sonnet-5", "Sonnet 5"),
+    ("claude-sonnet-4-6", "Sonnet 4.6"),
+    ("claude-haiku-5-5", "Haiku 5.5"),
+    ("claude-haiku-4-5", "Haiku 4.5"),
+];
+/// agy를 아직 확인하지 않았거나 로그인하지 않아 물을 수 없을 때 보일 목록(agy 1.6.3이 낸 것, 2026-12-23)
+const AGY: [(&str, &str); 15] = [
+    ("gemini-4-neon-xhigh", "Gemini Neon (XHigh)"),
+    ("gemini-4-neon-high", "Gemini Neon (High)"),
+    ("gemini-4-neon-medium", "Gemini Neon (Medium)"),
+    ("gemini-4-neon-low", "Gemini Neon (Low)"),
+    ("gemini-4-carbon-high", "Gemini Carbon (High)"),
+    ("gemini-4-carbon-medium", "Gemini Carbon (Medium)"),
+    ("gemini-4-carbon-low", "Gemini Carbon (Low)"),
+    ("gemini-helium-xhigh", "Gemini Helium (XHigh)"),
+    ("gemini-helium-high", "Gemini Helium (High)"),
+    ("gemini-helium-medium", "Gemini Helium (Medium)"),
+    ("gemini-helium-low", "Gemini Helium (Low)"),
+    ("gemini-4-hydrogen-xhigh", "Gemini Hydrogen (XHigh)"),
+    ("gemini-4-hydrogen-high", "Gemini Hydrogen (High)"),
+    ("gemini-4-hydrogen-medium", "Gemini Hydrogen (Medium)"),
+    ("gemini-4-hydrogen-low", "Gemini Hydrogen (Low)"),
+];
+/// Pi는 키가 없는 회사의 모델을 숨긴다. 이 값을 주면 Pi에 든 모델 표를 모두 낸다. 표를 읽을 때만 쓰고 모델은 부르지 않는다.
+const ANY_KEY: &str = "list-only";
 const NAMES: [(&str, &str, &str); 4] = [("claude", "Claude", ""), ("gemini", "Antigravity", "google"), ("muse", "Meta", "meta"), ("opencode", "OpenCode", "opencode-go")];
 
 pub struct Ask<'a> {
@@ -28,10 +65,12 @@ pub struct Ask<'a> {
     pub exec: &'a (dyn Fn(Call) -> Out + Sync),
 }
 struct Company {
-    /// 쓸 수 없는 까닭과, 고칠 수 있는 설정 탭
+    /// 아직 쓸 수 없는 까닭과, 고칠 수 있는 설정 탭
     why: Option<(String, &'static str)>,
+    /// why가 있어도 목록을 알면 담는다: 연결하기 전에 미리 골라 둘 수 있다
     models: Vec<(String, String)>,
 }
+type Listed = Option<Vec<(String, String)>>;
 fn off(why: impl Into<String>, tab: &'static str) -> Company {
     Company { why: Some((why.into(), tab)), models: Vec::new() }
 }
@@ -65,17 +104,25 @@ impl Ask<'_> {
         }
     }
     /// Pi는 연결된 회사의 모델만 낸다: "provider model context …" 표
-    fn pi(&self, cfg: &Value) -> Option<Vec<(String, String)>> {
-        let env: Vec<(String, String)> = COMPANIES.iter().flat_map(|c| self.secrets(cfg, c)).collect();
-        let out = self.call("pi", &["--list-models"], &env, 30)?;
+    fn pi(&self, cfg: &Value) -> Listed {
+        self.pi_list(&COMPANIES.iter().flat_map(|c| self.secrets(cfg, c)).collect::<Vec<_>>())
+    }
+    /// 연결과 상관없이 Pi가 아는 모델 모두
+    fn pi_known(&self) -> Listed {
+        self.pi_list(&["GEMINI_API_KEY", "META_API_KEY", "OPENCODE_API_KEY"].map(|k| (k.to_string(), ANY_KEY.to_string())))
+    }
+    fn pi_list(&self, env: &[(String, String)]) -> Listed {
+        let out = self.call("pi", &["--list-models"], env, 30)?;
         Some(out.stdout.lines().skip(1).filter_map(|l| { let mut w = l.split_whitespace(); Some((w.next()?.to_string(), w.next()?.to_string())) }).collect())
     }
     fn agy(&self) -> Company {
+        let wait = |why: &str| Company { models: AGY.map(|(id, label)| (id.to_string(), label.to_string())).into(), ..off(why, "agents") };
         if launcher("agy", self.env).is_none() {
-            return off("프로그램 없음", "agents");
+            return wait("프로그램 없음");
         }
+        // 확인하지 않은 agy는 목록을 묻는 데도 부르지 않는다
         if agy_refusal(self.run, &|| agy_version(self.env, self.env)).is_some() {
-            return off("agy 확인 필요", "agents");
+            return wait("agy 확인 필요");
         }
         // "<ID>\t<이름>". Claude 모델과, 다른 에이전트를 부리는 orchestrator도 섞여 나온다
         let out = self.call("agy", &["models"], &[], 30).map(|r| r.stdout).unwrap_or_default();
@@ -85,24 +132,34 @@ impl Ask<'_> {
             .map(|(id, name)| (js_trim(id).to_string(), js_trim(name).to_string()))
             .filter(|(id, _)| models::fits("gemini", "agy", id) && !id.contains("orchestrator"))
             .collect();
-        if models.is_empty() { off("로그인 안 됨", "agents") } else { Company { why: None, models } }
+        if models.is_empty() { wait("로그인 안 됨") } else { Company { why: None, models } }
     }
-    fn via_pi(&self, cfg: &Value, company: &str, provider: &str, listed: &Option<Vec<(String, String)>>) -> Company {
+    fn via_pi(&self, cfg: &Value, company: &str, provider: &str, listed: &Listed, known: &Listed) -> Company {
         let Some(listed) = listed else { return off("프로그램 없음", "agents") };
         // 기본 모델에는 생각하는 정도(":medium")가 붙어 있다. 같은 모델이면 그 이름을 쓴다
         let default = cfg.pointer(&format!("/runners/{company}/modelId")).and_then(Value::as_str).unwrap_or("").to_string();
-        let models: Vec<(String, String)> = listed
-            .iter()
-            .filter(|(p, _)| p == provider)
-            .map(|(p, m)| (format!("{p}/{m}"), m.clone()))
-            .map(|(id, m)| if default.split(':').next() == Some(id.as_str()) { (default.clone(), m) } else { (id, m) })
-            .filter(|(id, _)| models::fits(company, "pi", id))
-            .collect();
+        // Google에는 조사·화면 조작·로봇 전용 모델도 섞여 있다. 코드를 고치는 워커로 쓸 것만 남긴다
+        let works = |m: &str| company != "gemini" || (m.starts_with("gemini-") && !m.contains("computer-use") && !m.contains("robotics"));
+        let models_of = |list: &[(String, String)]| -> Vec<(String, String)> {
+            list.iter()
+                .filter(|(p, m)| p == provider && works(m))
+                .map(|(p, m)| (format!("{p}/{m}"), m.clone()))
+                .map(|(id, m)| if default.split(':').next() == Some(id.as_str()) { (default.clone(), m) } else { (id, m) })
+                .filter(|(id, _)| models::fits(company, "pi", id))
+                .collect()
+        };
+        let models = models_of(listed);
         if !models.is_empty() {
             return Company { why: None, models };
         }
+        let models = models_of(known.as_deref().unwrap_or_default());
         let needs_key = cfg.pointer(&format!("/runners/{company}/secretEnv")).is_some();
-        off(if !needs_key { "로그인 안 됨" } else if self.secrets(cfg, company).is_empty() { "API 키 없음" } else { "모델 목록을 받지 못함" }, "accounts")
+        // agy가 깔려 있으면 키를 만들지 않고 구독으로 바꿀 수 있다
+        if company == "gemini" && self.secrets(cfg, company).is_empty() && launcher("agy", self.env).is_some() {
+            return Company { models, ..off("API 키 없음, agy 구독은 에이전트 탭에서 켬", "agents") };
+        }
+        let why = off(if !needs_key { "로그인 안 됨" } else if self.secrets(cfg, company).is_empty() { "API 키 없음" } else { "모델 목록을 받지 못함" }, "accounts");
+        Company { models, ..why }
     }
 }
 
@@ -119,7 +176,7 @@ fn current(cfg: &Value) -> Map<String, Value> {
         .collect()
 }
 
-/// 탭이 그릴 것. 바깥 프로그램 셋은 함께 부른다.
+/// 탭이 그릴 것. 바깥 프로그램은 함께 부른다.
 pub fn state(ask: &Ask, alive: Alive) -> Value {
     let read = || -> Result<(Value, Value), String> { Ok((models::read(ask.run)?.unwrap_or_else(|| json!({})), ask.config()?)) };
     let (file, cfg) = match read() {
@@ -127,11 +184,12 @@ pub fn state(ask: &Ask, alive: Alive) -> Value {
         Err(e) => return json!({ "supported": true, "error": e }),
     };
     let on_agy = cfg.pointer("/runners/gemini/cli").and_then(Value::as_str) == Some("agy");
-    let (claude, listed, agy) = std::thread::scope(|s| {
+    let (claude, listed, known, agy) = std::thread::scope(|s| {
         let claude = s.spawn(|| ask.claude());
         let agy = on_agy.then(|| s.spawn(|| ask.agy()));
+        let known = s.spawn(|| ask.pi_known());
         let listed = ask.pi(&cfg);
-        (claude.join().unwrap_or_else(|_| off("확인하지 못함", "accounts")), listed, agy.map(|a| a.join().unwrap_or_else(|_| off("확인하지 못함", "agents"))))
+        (claude.join().unwrap_or_else(|_| off("확인하지 못함", "accounts")), listed, known.join().unwrap_or(None), agy.map(|a| a.join().unwrap_or_else(|_| off("확인하지 못함", "agents"))))
     });
     let (mut claude, mut agy) = (Some(claude), agy);
     let chosen = file.get("workers").is_some();
@@ -147,10 +205,10 @@ pub fn state(ask: &Ask, alive: Alive) -> Value {
                 "gemini" => agy.take(),
                 _ => None,
             }
-            .unwrap_or_else(|| ask.via_pi(&cfg, id, provider, &listed));
+            .unwrap_or_else(|| ask.via_pi(&cfg, id, provider, &listed, &known));
             let mut models: Vec<Value> = c.models.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect();
             // 고른 모델이 목록에서 사라져도 무엇을 쓰는지 보이게 한다
-            if c.why.is_none() {
+            if !models.is_empty() {
                 for used in workers.get(*id).and_then(Value::as_object).into_iter().flatten().map(|(_, v)| v) {
                     if !models.iter().any(|m| m["id"] == *used) {
                         models.push(json!({ "id": used, "label": format!("{} (목록에 없음)", used.as_str().unwrap_or("")) }));
@@ -179,6 +237,7 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
     let cfg = if models::read(ask.run).is_ok() { ask.config()? } else { load_operator_config(&format!("{}/operator/operator.config.json", ask.harness), None)? };
     let used = current(&cfg);
     let mut refused = Vec::new();
+    let mut listed: Listed = None;
     for (company, slots) in next.get("workers").and_then(Value::as_object).into_iter().flatten() {
         let cli = cfg.pointer(&format!("/runners/{company}/cli")).and_then(Value::as_str).unwrap_or("pi");
         let before: Vec<&Value> = used.get(company).and_then(Value::as_object).into_iter().flatten().map(|(_, v)| v).collect();
@@ -190,6 +249,13 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
             }
             // 로그인이 있어도 그 모델을 쓸 권한은 없을 수 있다. 분명한 거절만 막는다(네트워크 오류로는 막지 않는다)
             if cli == "pi" {
+                if listed.is_none() {
+                    listed = Some(ask.pi(&cfg).ok_or("Pi(pi)를 찾지 못했습니다.")?);
+                }
+                // 아직 연결하지 않은 회사는 미리 골라 두는 것이라 물어볼 수 없다. 연결한 뒤에는 사전 점검이 본다
+                if !listed.iter().flatten().any(|(p, _)| id.split('/').next() == Some(p.as_str())) {
+                    continue;
+                }
                 let r = ask.call("pi", &ask_args(id), &ask.secrets(&cfg, company), 60).ok_or("Pi(pi)를 찾지 못했습니다.")?;
                 if !r.ok() && is_denied(&format!("{}\n{}", r.stdout, r.stderr)) {
                     refused.push(id.to_string());
@@ -221,6 +287,8 @@ mod tests {
 
     const PI: &str = "provider   model   context\nmeta   muse-spark-1.3   1.0M\nmeta   muse-ember-1.0   1.0M\ngoogle   gemini-4-hydrogen   1M\ngoogle   gemini-4-neon   1M\n";
 
+    const KNOWN: &str = "opencode-go   kimi-k3   1.0M\nopencode-go   glm-5.3   1M\ngoogle   gemini-2.5-computer-use-preview   128K\ngoogle   gemma-4-31b-it   262K\n";
+
     struct World {
         run: Temp,
         env: Env,
@@ -242,7 +310,9 @@ mod tests {
     }
     impl World {
         fn with<T>(&self, keys: &[(String, String)], then: impl FnOnce(&Ask) -> T) -> T {
-            let harness = format!("{}/harness", repo());
+            // 개발하는 PC의 .env(하네스 옆)에 든 키를 읽지 않게 설정만 베껴 쓴다
+            self.run.write("kit/harness/operator/operator.config.json", &std::fs::read_to_string(format!("{}/harness/operator/operator.config.json", repo())).unwrap());
+            let harness = self.run.path("kit/harness");
             let exec = |c: Call| {
                 let line = c.args.join(" ");
                 self.calls.lock().unwrap().push(line.clone());
@@ -250,7 +320,8 @@ mod tests {
                 if line == "auth status" {
                     out(&format!("{{\"loggedIn\":{}}}", self.logged_in))
                 } else if line == "--list-models" {
-                    out(self.listed)
+                    let all = c.env.iter().any(|(_, v)| v == ANY_KEY);
+                    out(&if all { format!("{PI}{KNOWN}") } else { self.listed.to_string() })
                 } else if line == "models" {
                     out("Fetching available models...\ngemini-4-neon-high\tGemini Neon (High)\ngemini-pro-orchestrator\tOrchestrator\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\n")
                 } else {
@@ -280,21 +351,30 @@ mod tests {
         assert_eq!((&s["chosen"], &s["coordinator"], &s["operator"]), (&json!(false), &Value::Null, &Value::Null));
         assert_eq!(s["workers"]["claude"], json!({ "쉬움": "claude-haiku-5-5", "어려움": "claude-sonnet-5-5" }));
         assert!(s["workers"].get("opencode").is_none());
-        assert!(ids(company(&s, "claude")).contains(&"claude-opus-5-6"));
+        // 목록의 이름은 모두 저장할 수 있는 모양이어야 한다
+        let claude = ids(company(&s, "claude"));
+        assert!(claude.contains(&"claude-opus-5-6") && claude.contains(&"claude-haiku-4-5"));
+        assert!(claude.iter().all(|id| models::is_claude_id(id)), "{claude:?}");
         assert_eq!(ids(company(&s, "muse")), ["meta/muse-spark-1.3", "meta/muse-ember-1.0"]);
         let google = company(&s, "gemini");
         assert_eq!((&google["name"], ids(google)), (&json!("Antigravity"), vec!["google/gemini-4-hydrogen:medium", "google/gemini-4-neon"]));
         let open = company(&s, "opencode");
-        assert_eq!((&open["why"], &open["tab"], ids(open).len()), (&json!("API 키 없음"), &json!("accounts"), 0));
+        // 연결하지 않은 회사도 목록은 보인다
+        assert_eq!((&open["why"], &open["tab"], ids(open)), (&json!("API 키 없음"), &json!("accounts"), vec!["opencode-go/kimi-k3", "opencode-go/glm-5.3"]));
+        let no_key = World { listed: "provider model\nmeta muse-spark-1.3\n", ..world() }.with(&[], |a| state(a, &|_| false));
+        let google = company(&no_key, "gemini");
+        assert_eq!((&google["tab"], ids(google)), (&json!("agents"), vec!["google/gemini-4-hydrogen:medium", "google/gemini-4-neon"]));
+        assert!(google["why"].as_str().unwrap().contains("agy 구독"), "{google}");
 
         let out = World { logged_in: false, listed: "provider model\n", ..world() };
         let s = out.state();
         assert_eq!(company(&s, "claude")["why"], "로그인 안 됨");
-        assert_eq!(company(&s, "muse")["why"], "로그인 안 됨");
+        assert_eq!((&company(&s, "muse")["why"], ids(company(&s, "muse")).len()), (&json!("로그인 안 됨"), 2));
         assert_eq!(company(&s, "gemini")["why"], "모델 목록을 받지 못함");
         let mut gone = world();
         gone.env.insert("HARNESS_PI_BIN".into(), "C:/none/pi.exe".into());
-        assert_eq!(company(&gone.state(), "muse")["why"], "프로그램 없음");
+        let s = gone.state();
+        assert_eq!((&company(&s, "muse")["why"], ids(company(&s, "muse")).len()), (&json!("프로그램 없음"), 0));
     }
 
     #[test]
@@ -303,6 +383,10 @@ mod tests {
         w.run.write("operator.local.json", r#"{"runners":{"gemini":{"cli":"agy"}}}"#);
         let s = w.state();
         assert_eq!((&company(&s, "gemini")["why"], &company(&s, "gemini")["tab"]), (&json!("agy 확인 필요"), &json!("agents")));
+        let offered = ids(company(&s, "gemini"));
+        assert!(offered.contains(&"gemini-4-neon-high") && offered.iter().all(|id| models::fits("gemini", "agy", id)), "{offered:?}");
+        assert!(!w.calls.lock().unwrap().contains(&"models".to_string()), "확인하지 않은 agy를 불렀다");
+        w.save(json!({ "workers": { "gemini": { "모두": "gemini-4-neon-high" } } })).unwrap();
         w.with(&[], |a| assert_eq!(a.call("agy", &["models"], &[], 1).unwrap().status, Some(0)));
     }
 
@@ -322,6 +406,19 @@ mod tests {
         // 모두 기본값이면 파일을 남기지 않는다
         w.save(json!({ "coordinator": null, "operator": null, "workers": null })).unwrap();
         assert!(!std::path::Path::new(&w.run.path(MODELS_FILE)).exists());
+    }
+
+    #[test]
+    fn a_company_can_be_chosen_before_it_is_connected() {
+        let mut w = world();
+        // 부르면 거절당하는 상태여도, 연결 전에는 묻지 않으므로 저장된다
+        w.answer = Out { status: Some(1), stderr: "Error (401): invalid_api_key".into(), ..Default::default() };
+        let pick = json!({ "workers": { "opencode": { "모두": "opencode-go/kimi-k3" } } });
+        w.save(pick.clone()).unwrap();
+        assert_eq!(w.run.json(MODELS_FILE), pick);
+        assert!(!w.calls.lock().unwrap().iter().any(|c| c.contains("Reply with OK.")));
+        let s = w.state();
+        assert_eq!((&s["workers"], &company(&s, "opencode")["why"]), (&pick["workers"], &json!("API 키 없음")));
     }
 
     #[test]

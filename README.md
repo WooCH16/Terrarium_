@@ -130,7 +130,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <start time ISO>
 
 Settings → 모델 (Models) has a tab each for the coordinator (코디네이터), operator (오퍼레이터) and workers (워커). Open a company, check the models you want, and press [저장] (Save). The choice applies to the selected run folder only.
 
-- A company that is not connected shows 비활성화 (disabled) with the reason. The coordinator and operator can use Claude only for now.
+- A company that is not connected shows 비활성화 (disabled) with the reason. You can still open it and choose models ahead of time; they are used once it is connected, and another checked company does the work until then. OpenCode has a search box. The coordinator and operator can use Claude only for now.
 - Workers can use up to two models per company: one does everything, two split easy and hard work. Companies you leave unchecked are not used. Jev still decides which company gets each issue.
 - Nothing is saved while a handoff is running. If you choose nothing, the defaults stay as they were ([ADR 0017](docs/adr/0017-models-per-role.md), Korean).
 
