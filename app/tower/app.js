@@ -1,5 +1,6 @@
 'use strict';
 const WIN_W = 720, WIN_H = 460; // 코디네이터 창 기본 크기(터미널이 들어간다)
+const nameOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
 // 한도 줄의 아이콘 이름(lib/limits.mjs의 icon)을 템플릿의 켜짐 표시로 바꾼다. 아이콘 그림은 index.html에 있다.
 const iconFlags = (n) => ({ isClaude: n === 'claude', isGemini: n === 'gemini', isGithub: n === 'github', isPi: n === 'pi', isJev: n === 'jev' });
 /**
@@ -172,7 +173,6 @@ class Component extends DCLogic {
     this.wsSeq = 0;
     this.folderList = [];
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
-    const nameOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
     this.saveTabs = () => store.set('terrarium.tabs', JSON.stringify(this.state.ws.map((w) => w.path)));
     this.tabFor = (path) => {
       const ws = this.state.ws;
@@ -211,7 +211,52 @@ class Component extends DCLogic {
       const t = this.tabFor(r.current);
       this.setState({ folder: r.current, ws: t.ws, activeWs: t.id, folderNote: '' }, this.saveTabs);
     });
-    this.addWs = () => this.setState({ pop: 'folder' });
+    // 새 프로젝트 창: 실행 폴더 하나를 만들고 그 폴더로 바꾼다(설정의 "실행 폴더 설치"와 같은 통로, 묻는 창도 같다).
+    this.state.np = null;
+    this.npModels = [];
+    const setNp = (patch) => { if (this.state.np) this.setState({ np: Object.assign({}, this.state.np, patch) }); };
+    const nameFrom = (path) => String(nameOf(path) || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').replace(/-+$/, '').slice(0, 64);
+    this.openNew = () => {
+      this.setState({ pop: null, np: { project: '', name: '', named: false, repo: '', coordinator: '', operator: '', list: '', more: false, busy: false, error: '', output: '' } });
+      Promise.resolve(this.backend.getSettings()).then((r) => { const repo = (r && r.designatedRepo) || (/^[\w.-]+\/[\w.-]+$/.test(this.account.repo) ? this.account.repo : ''); if (repo && this.state.np && !this.state.np.repo) setNp({ repo }); }).catch(() => {});
+      // 모델 목록은 실행 폴더마다 읽는다. 새 폴더는 아직 없으니 지금 폴더의 것을 보인다(없으면 기본값만)
+      if (this.state.folder) Promise.resolve(this.backend.models.get(this.state.folder)).then((r) => { this.npModels = ((r && r.companies || []).find((c) => c.id === 'claude') || {}).models || []; this.refresh(); }).catch(() => {});
+    };
+    this.addWs = this.openNew;
+    this.closeNew = () => { if (this.state.np && !this.state.np.busy) this.setState({ np: null }); };
+    this.npDialog = (el) => {
+      if (!el) return;
+      el.addEventListener('cancel', (e) => { e.preventDefault(); this.closeNew(); });
+      el.showModal();
+      el.querySelector('.row button').focus();
+    };
+    this.npPick = () => Promise.resolve(this.backend.pickProject()).then((p) => { const n = this.state.np; if (p && n) setNp(n.named ? { project: p } : { project: p, name: nameFrom(p) }); });
+    this.npClear = () => setNp(this.state.np.named ? { project: '' } : { project: '', name: '' });
+    this.npName = (e) => setNp({ name: e.target.value, named: e.target.value !== '' });
+    this.npRepo = (e) => setNp({ repo: e.target.value });
+    this.npMore = () => setNp({ more: !this.state.np.more, list: '' });
+    this.npList = (role) => () => setNp({ list: this.state.np.list === role ? '' : role });
+    this.npModel = (role, id) => () => setNp({ [role]: id, list: '' });
+    this.npReady = () => { const n = this.state.np; return Boolean(n && !n.busy && n.name.trim() && n.repo.trim()); };
+    this.npKey = (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); this.create(); } };
+    this.create = async () => {
+      if (!this.npReady()) return;
+      const n = this.state.np;
+      setNp({ busy: true, list: '', error: '', output: '' });
+      try {
+        const r = await this.backend.install({ repo: n.repo.trim(), runName: n.name.trim(), project: n.project || undefined });
+        if (!r.ok) { setNp({ busy: false, error: r.error || '만들지 못했습니다.', output: r.output || '' }); return; }
+        let note = '';
+        if (n.coordinator || n.operator) {
+          const m = await this.backend.models.set(r.run, { coordinator: n.coordinator || null, operator: n.operator || null, workers: null });
+          if (!(m && m.ok)) note = '프로젝트는 만들었지만 고른 모델을 저장하지 못했습니다. 설정에서 다시 고르세요.' + (m && m.error ? ' ' + m.error : '');
+        }
+        const l = await this.backend.folders.list();
+        if (l) this.folderList = l.folders || [];
+        this.setState({ np: null });
+        this.pickFolder({ path: r.run }, () => { if (note) this.setState({ pop: 'folder', folderNote: note }); });
+      } catch (e) { setNp({ busy: false, error: '만들지 못했습니다: ' + e.message }); }
+    };
     this.selectWs = (id) => { const w = this.state.ws.find((x) => x.id === id); if (w) this.pickFolder(w); };
     this.closeWs = (id) => {
       const ws = this.state.ws;
@@ -683,7 +728,7 @@ class Component extends DCLogic {
       if (r.current && !paths.includes(r.current)) paths.unshift(r.current);
       const ws = paths.map((p) => { this.wsSeq += 1; return { id: this.wsSeq, name: String(p).split(/[\\/]/).filter(Boolean).pop() || p, path: p }; });
       const active = ws.find((w) => w.path === r.current);
-      this.setState({ ws, activeWs: active ? active.id : 0, folder: r.current || '', folderNote: r.current ? '' : '실행 폴더가 없습니다. 설정의 설치 탭에서 설치하거나 [다른 폴더 열기…]로 고르세요.' });
+      this.setState({ ws, activeWs: active ? active.id : 0, folder: r.current || '', folderNote: r.current ? '' : '실행 폴더가 없습니다. [새 프로젝트 만들기]로 만들거나 [다른 폴더 열기…]로 고르세요.' });
     });
   }
   componentWillUnmount() { window.removeEventListener('resize', this.onWinResize); if (this.unsubscribe) this.unsubscribe(); clearInterval(this.clockTimer); clearInterval(this.pullTimer); clearInterval(this.usageTimer); this.timers.forEach(clearTimeout); this.timers = []; this.detach(); this.canvas = null; }
@@ -902,7 +947,30 @@ class Component extends DCLogic {
         bg: f.path === s.folder ? 'rgba(217,119,87,0.12)' : 'transparent',
         pick: () => this.pickFolder(f)
       })),
-      browseFolder: this.browseFolder,
+      browseFolder: this.browseFolder, openNew: this.openNew,
+      np: (() => {
+        const n = s.np;
+        if (!n) return { show: false };
+        const ready = this.npReady();
+        const label = (id) => (this.npModels.find((m) => m.id === id) || { label: id }).label || id;
+        const role = (key, title, fallback) => ({
+          title, value: n[key] ? label(n[key]) : fallback, open: n.list === key, toggle: this.npList(key), expanded: n.list === key ? 'true' : 'false',
+          options: [{ id: '', label: fallback }].concat(this.npModels).map((m) => ({
+            label: m.label || m.id, pick: this.npModel(key, m.id), on: m.id === n[key], bg: m.id === n[key] ? 'rgba(217,119,87,0.12)' : 'transparent'
+          }))
+        });
+        return {
+          show: true, name: n.name, repo: n.repo, busy: n.busy,
+          project: n.project ? nameOf(n.project) : '폴더 고르기', projectPath: n.project || '비우면 시험용 메모 프로그램으로 만듭니다', hasProject: Boolean(n.project),
+          projectColor: n.project ? '#e8e6e1' : '#a8a59c',
+          main: [role('coordinator', '코디네이터', '기본값 (Claude Code가 정한 모델)')],
+          extra: n.more ? [role('operator', '오퍼레이터', '기본값 (작업은 최신 Sonnet)')] : [],
+          more: n.more, moreExpanded: n.more ? 'true' : 'false', moreDeg: n.more ? 180 : 0,
+          error: n.error, output: n.output, hasOutput: Boolean(n.output),
+          notReady: !ready, createBg: ready ? '#d97757' : '#3a3935', createColor: ready ? '#1a0f0a' : '#8a877f', createText: n.busy ? '만드는 중…' : '생성'
+        };
+      })(),
+      npDialog: this.npDialog, npKey: this.npKey, npPick: this.npPick, npClear: this.npClear, npName: this.npName, npRepo: this.npRepo, npMore: this.npMore, npClose: this.closeNew, npCreate: this.create,
       co: this.co, account: this.account, appVersion: this.appVersion,
       // 한 줄 요약(위쪽 단추, 설정 팝업): 아이콘 + 대표 %. 대표 %를 못 읽은 계정은 "–%" 대신 "–".
       limitsTop: (() => {

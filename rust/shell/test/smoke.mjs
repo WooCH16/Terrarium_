@@ -170,6 +170,16 @@ async function smoke() {
   const folders = await js(`[...document.querySelectorAll('[role="dialog"][aria-label="실행 폴더"] button')].map((b) => b.textContent)`);
   check('실행 폴더 목록에 실제 실행 폴더가 있다', folders.some((t) => t.includes('smoke-run')), folders);
   await click(folderBtn.x, folderBtn.y);
+  // 새 프로젝트 창: 만들지는 않는다(gh와 네트워크를 쓴다)
+  const plus = await rectOf('button[aria-label="새 프로젝트 만들기"]');
+  await click(plus.x, plus.y);
+  await wait(400);
+  const np = await js(`(() => { const d = document.querySelector('dialog.np'); return d && { open: d.open, text: d.innerText, inputs: [...d.querySelectorAll('input')].map((i) => i.name), focused: d.contains(document.activeElement), create: [...d.querySelectorAll('button')].find((b) => b.textContent.startsWith('생성')).disabled }; })()`);
+  check('[+]를 누르면 새 프로젝트 창(프로젝트·저장소·이름·코디네이터 모델)이 뜨고, 이름이 비면 만들 수 없다', np && np.open && np.focused && np.create === true && np.inputs.join() === 'repo,name' && ['프로젝트', '이름', '코디네이터', '고급'].every((t) => np.text.includes(t)), np);
+  await shot('01b-new-project');
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await wait(200);
+  check('Esc를 누르면 새 프로젝트 창이 닫힌다', !(await js(`Boolean(document.querySelector('dialog.np'))`)));
   const gear = await rectOf('button[aria-label="Settings"]');
   await click(gear.x, gear.y);
   await wait(200);

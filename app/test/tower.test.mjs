@@ -175,3 +175,91 @@ test('배치: 오퍼레이터 줄과 그 연결선은 어드바이저 아래에 
     assert.deepEqual(crossed(pOps, boxesOf(pos)), [], `창 높이 ${h}`);
   }
 });
+
+// ---- 새 프로젝트 창 ----
+function newProject(over = {}) {
+  const calls = [];
+  const c = tower({
+    getSettings: async () => ({ designatedRepo: 'me/issues' }),
+    pickProject: async () => 'C:/work/내 앱 my_shop',
+    models: { get: async () => ({ companies: [{ id: 'claude', models: [{ id: 'claude-sonnet-5-6', label: 'Sonnet 5.6' }] }] }), set: async (run, pick) => { calls.push(['models', run, pick]); return over.models ?? { ok: true }; } },
+    install: async (input) => { calls.push(['install', input]); return over.install ?? { ok: true, run: 'C:/runs/my_shop' }; },
+    folders: { list: async () => ({ folders: [{ name: 'my_shop', path: 'C:/runs/my_shop' }], current: 'C:/runs/old' }), select: async (path) => { calls.push(['select', path]); return { ok: true }; } },
+  });
+  c.refresh = () => {};
+  Object.assign(c.state, { folder: 'C:/runs/old', ws: [{ id: 1, name: 'old', path: 'C:/runs/old' }], activeWs: 1 });
+  return { c, calls };
+}
+const settle = () => new Promise((done) => setTimeout(done, 5));
+
+test('새 프로젝트: 저장소를 채워 두고, 폴더를 고르면 이름을 채우며, 만든 뒤 고른 모델을 적고 그 폴더로 바꾼다', async () => {
+  const { c, calls } = newProject();
+  c.addWs();
+  await settle();
+  assert.equal(c.state.np.repo, 'me/issues');
+  assert.equal(c.npReady(), false, '이름이 비면 만들 수 없다');
+  await c.npPick();
+  assert.equal(c.state.np.name, 'my_shop');
+  c.npModel('coordinator', 'claude-sonnet-5-6')();
+  await c.create();
+  await settle();
+  assert.deepEqual(calls, [
+    ['install', { repo: 'me/issues', runName: 'my_shop', project: 'C:/work/내 앱 my_shop' }],
+    ['models', 'C:/runs/my_shop', { coordinator: 'claude-sonnet-5-6', operator: null, workers: null }],
+    ['select', 'C:/runs/my_shop'],
+  ]);
+  assert.equal(c.state.np, null);
+  assert.equal(c.state.folder, 'C:/runs/my_shop');
+  assert.deepEqual(c.state.ws.map((w) => w.name), ['old', 'my_shop']);
+});
+
+test('새 프로젝트: 기억한 저장소가 없으면 지금 실행 폴더의 저장소를 채운다', async () => {
+  for (const [now, filled] of [['me/now', 'me/now'], ['읽지 못함', '']]) {
+    const { c } = newProject();
+    c.backend.getSettings = async () => ({ designatedRepo: '' });
+    c.account.repo = now;
+    c.openNew();
+    await settle();
+    assert.equal(c.state.np.repo, filled);
+  }
+});
+
+test('새 프로젝트: 직접 친 이름은 폴더를 골라도 그대로이고, 모델을 고르지 않으면 적지 않는다', async () => {
+  const { c, calls } = newProject();
+  c.openNew();
+  await settle();
+  c.npName({ target: { value: 'shop' } });
+  await c.npPick();
+  assert.equal(c.state.np.name, 'shop');
+  await c.create();
+  await settle();
+  assert.deepEqual(calls.map((x) => x[0]), ['install', 'select']);
+});
+
+test('새 프로젝트: 만들지 못하면 창과 입력이 남고 이유가 보인다. 만드는 동안에는 두 번 만들거나 닫지 못한다', async () => {
+  const { c, calls } = newProject({ install: { ok: false, error: '지정 저장소가 비공개가 아닙니다.', output: 'x' } });
+  c.openNew();
+  await settle();
+  c.npName({ target: { value: 'shop' } });
+  const first = c.create();
+  c.create();
+  c.closeNew();
+  assert.equal(c.state.np.busy, true);
+  await first;
+  assert.equal(calls.length, 1);
+  assert.deepEqual([c.state.np.busy, c.state.np.name, c.state.np.error, c.state.np.output], [false, 'shop', '지정 저장소가 비공개가 아닙니다.', 'x']);
+  c.closeNew();
+  assert.equal(c.state.np, null);
+});
+
+test('새 프로젝트: 만들었지만 모델을 적지 못하면 폴더는 바꾸고 알린다', async () => {
+  const { c } = newProject({ models: { ok: false, error: '이유' } });
+  c.openNew();
+  await settle();
+  c.npName({ target: { value: 'shop' } });
+  c.npModel('operator', 'claude-sonnet-5-6')();
+  await c.create();
+  await settle();
+  assert.equal(c.state.folder, 'C:/runs/my_shop');
+  assert.match(c.state.folderNote, /모델을 저장하지 못했습니다.*이유/);
+});
