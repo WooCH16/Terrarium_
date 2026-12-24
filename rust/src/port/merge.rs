@@ -1303,7 +1303,7 @@ fn remove_if_token(path: &str, expected: &Value) -> Result<(), Error> {
 fn lock_body(token: &str) -> String {
     json!({ "pid": std::process::id(), "token": token, "createdAt": sys::iso_from_ms(sys::now_ms()) }).to_string()
 }
-fn with_mutex<T>(file: &str, f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+pub fn with_mutex<T>(file: &str, f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
     let mutex = format!("{file}.mutex");
     let token = unique();
     let deadline = Instant::now() + Duration::from_millis(5000);

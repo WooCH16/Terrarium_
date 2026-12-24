@@ -159,6 +159,10 @@ fn only_the_dispatched_operator_and_issue_workers_appear() {
     r.tick();
     assert_eq!(r.f.status(), "DELEGATING");
     assert_eq!(r.f.busy_count(), 4, "오퍼레이터 1 + 워커 2 + 일하는 코디네이터 1");
+    // 코디네이터가 하달을 백그라운드로 기다리며 차례를 끝내 조용해도(결정 8-80) 도는 하달은 끝난 것으로 보지 않는다
+    r.t += 60_000.0;
+    r.tick();
+    assert_eq!((r.f.status(), r.f.busy_count()), ("DELEGATING", 4));
     r.worker("h1", json!({ "event": "end", "issue": 11, "status": "완료", "attempts": 1, "model": "claude" }));
     r.worker("h1", json!({ "event": "end", "issue": 12, "status": "결정필요", "attempts": 1, "model": "gemini" }));
     r.tick();

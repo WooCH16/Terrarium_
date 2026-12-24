@@ -160,7 +160,7 @@ impl Agent {
         let entry = Entry { exe: format!("{harness}/{EXE}"), command: "run-operator".into(), script: "run-operator.mjs".into() };
         let env = self.child_env(&run, head);
         let mut said = Vec::new();
-        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true }, &mut |l| said.push(l.to_string()))?;
+        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true, alone: false }, &mut |l| said.push(l.to_string()))?;
         let token = std::fs::read(last_wait_file(&run, "last-wait")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| text(&v, "token")).unwrap_or_default();
         if token.is_empty() {
             return Err("원격에서 하달을 시작하지 못했습니다.".into());

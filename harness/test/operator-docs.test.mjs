@@ -125,6 +125,19 @@ test('coordinator lists the four script shapes and sends research through run-re
   assert.match(c, /이슈를 올리고[^\n]*run-research/);
 });
 
+test('결정 8-80: 코디네이터는 하달을 백그라운드로 부르고 차례를 끝내며, 알림·8·9를 다루는 법이 규칙과 스킬에 있다', () => {
+  const c = read('coordinator/AGENT.md');
+  const skill = read('coordinator/skills/coordinator-handoff/SKILL.md');
+  assert.match(c, /^### 기다리는 동안 \(결정 8-80\)$/m);
+  assert.match(c, /`run_in_background: true`와 `timeout: 600000`/);
+  assert.match(c, /^\| 9 \| 다른 작업 하달이 돌고 있어 시작하지 않음/m);
+  assert.match(skill, /`run_in_background`는 `true`/);
+  for (const [name, doc] of [['AGENT.md', c], ['coordinator-handoff', skill]]) {
+    assert.doesNotMatch(doc, /백그라운드로 돌리지 않는다/, name);
+    assert.match(doc, /사용자가 말을 걸면 바로 답한다/, name);
+  }
+});
+
 test('coordinator spawns only advisor (ADR 0004: reviewer is not a subagent); operator agent file is gone', () => {
   const c = read('coordinator/AGENT.md');
   assert.match(c, /advisor만 부를 수 있다/);

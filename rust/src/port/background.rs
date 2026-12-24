@@ -2,6 +2,7 @@
 //! 분리 실행의 명령줄은 [실행 파일, 명령 이름, --bg-…, 번호, 인자…]이다(원본은 [node, 진입 파일, …]).
 use super::exec::{block_handle_inheritance, env_get, spawn_detached, spawn_hidden, spawn_outside_job, Env};
 use super::launch::fwd;
+use super::merge::with_mutex;
 use super::sys;
 use crate::job::process_alive;
 use crate::jsx::{get, js_str, truthy};
@@ -13,6 +14,12 @@ use std::time::Duration;
 pub const WAITING: i32 = 8;
 /// 분리 실행한 워커가 오퍼레이터의 답을 기다리는 중
 pub const ASKING: i32 = 5;
+/// 다른 작업 하달이 돌고 있어 시작하지 않음(결정 8-80)
+pub const OCCUPIED: i32 = 9;
+/// 작업 하달의 대기 기록 이름. 이 이름으로 띄우는 실행은 한 번에 하나다
+pub const HANDOFF_RECORD: &str = "last-wait";
+/// 띄운 뒤 pid가 적히기까지 기다려 주는 시간
+const STARTING_MS: i64 = 60 * 1000;
 const DEFAULT_WAIT_MS: f64 = 9.0 * 60.0 * 1000.0;
 const MAX_LIFE_MS: i64 = 8 * 60 * 60 * 1000;
 
@@ -59,6 +66,20 @@ pub fn write_last_wait(run: &str, record: &str, data: &Value) -> Result<(), Stri
     fs::create_dir_all(format!("{}/handoffs", fwd(run))).map_err(|e| e.to_string())?;
     fs::write(format!("{f}.tmp"), data.to_string()).map_err(|e| e.to_string())?;
     fs::rename(format!("{f}.tmp"), &f).map_err(|e| e.to_string())
+}
+
+/// 아직 도는 작업 하달의 (대기 번호, 인자). 끝났거나 프로세스가 죽었으면 None.
+fn live_handoff(run: &str) -> Option<(String, String)> {
+    let last: Value = serde_json::from_slice(&fs::read(last_wait_file(run, HANDOFF_RECORD)).ok()?).ok()?;
+    let token = get(&last, "token").and_then(Value::as_str).filter(|t| is_token(t))?;
+    let d = read_bg(run, token).filter(|d| !truthy(get(d, "done")))?;
+    let age = sys::now_ms() - get(&d, "startedAt").and_then(Value::as_str).and_then(ms_from_iso)?;
+    let live = match get(&d, "pid").and_then(Value::as_u64) {
+        Some(pid) => age <= MAX_LIFE_MS && process_alive(pid as u32),
+        None => age <= STARTING_MS,
+    };
+    let args = get(&last, "args").and_then(Value::as_array).map(|a| a.iter().map(|x| js_str(Some(x))).collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    live.then(|| (token.to_string(), args))
 }
 
 pub fn read_bg(run: &str, token: &str) -> Option<Value> {
@@ -203,12 +224,35 @@ pub struct Start<'a> {
     pub wait_ms: Option<f64>,
     /// 참이면 부르는 쪽의 작업 개체 밖에서 띄우고, 못 띄우면 오류로 끝낸다(원격 하달)
     pub outside_job: bool,
+    /// 참이면 다른 작업 하달이 도는 동안 띄우지 않는다
+    pub alone: bool,
 }
 
 pub fn start_and_wait(s: Start, write: &mut dyn FnMut(&str)) -> Result<i32, String> {
     let token = new_token();
     let started = sys::iso_from_ms(sys::now_ms());
-    write_bg(s.run, &token, &json!({ "done": false, "pid": null, "startedAt": started }))?;
+    let last_wait = |record: &str| write_last_wait(s.run, record, &json!({ "token": token, "script": s.entry.script, "args": s.args, "startedAt": started }));
+    let begin = || write_bg(s.run, &token, &json!({ "done": false, "pid": null, "startedAt": started }));
+    if s.alone {
+        // 살피기와 자리 잡기를 한 잠금 안에서 한다: 같은 순간에 부른 둘 가운데 하나만 시작한다
+        fs::create_dir_all(format!("{}/handoffs", fwd(s.run))).map_err(|e| e.to_string())?;
+        let other = with_mutex(&last_wait_file(s.run, HANDOFF_RECORD), || {
+            Ok(match live_handoff(s.run) {
+                None => begin().and_then(|()| last_wait(HANDOFF_RECORD)).map(|()| None),
+                other => Ok(other),
+            })
+        })
+        .map_err(|_| "다른 하달이 시작하는 중인지 확인하지 못했습니다. 잠시 뒤 다시 부르세요.".to_string())??;
+        if let Some((token, args)) = other {
+            write(&format!(
+                "시작하지 않음: 다른 하달({args})이 아직 돕니다. 하달은 한 번에 하나입니다. 그 하달이 끝난 뒤 다시 부르세요 | 도는 하달 기다리기: node {}/operator/wait-operator.mjs --wait {token}",
+                fwd(s.harness_dir)
+            ));
+            return Ok(OCCUPIED);
+        }
+    } else {
+        begin()?;
+    }
     // 분리된 프로세스가 이 명령의 출력 파이프를 물려받으면 부르는 쪽이 끝을 못 본다
     block_handle_inheritance();
     let argv = s.entry.argv("--bg-launch", &token, s.args);
@@ -217,8 +261,8 @@ pub fn start_and_wait(s: Start, write: &mut dyn FnMut(&str)) -> Result<i32, Stri
     } else {
         spawn_detached(&s.entry.exe, &argv, s.env).ok()
     };
-    if let Some(record) = s.record {
-        write_last_wait(s.run, record, &json!({ "token": token, "script": s.entry.script, "args": s.args, "startedAt": started }))?;
+    if let Some(record) = s.record.filter(|_| !s.alone) {
+        last_wait(record)?;
     }
     let pid = launcher.as_ref().map(std::process::Child::id);
     let waited = wait_for(s.run, &token, s.wait_ms.unwrap_or_else(|| wait_ms_of(s.env)), 1000, pid);
@@ -341,5 +385,5 @@ pub fn cli_entry(entry: &Entry, argv: &[String], env: &Env, options: CliOptions,
         let mut io = Io::console();
         return main(&argv, env, &mut io);
     };
-    start_and_wait(Start { run: &run, harness_dir: &harness_dir, entry, args: &argv, env, record: options.record, wait_ms: detach.then_some(0.0), outside_job: false }, &mut |l| println!("{l}"))
+    start_and_wait(Start { run: &run, harness_dir: &harness_dir, entry, args: &argv, env, record: options.record, wait_ms: detach.then_some(0.0), outside_job: false, alone: options.record == Some(HANDOFF_RECORD) }, &mut |l| println!("{l}"))
 }
