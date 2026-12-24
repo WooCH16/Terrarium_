@@ -28,6 +28,10 @@
     "remote.get:function",
     "remote.set:function",
     "remote.token:function",
+    "reports.clear:function",
+    "reports.get:function",
+    "reports.open:function",
+    "reports.set:function",
     "rules.apply:function",
     "rules.onChanged:function",
     "rules.status:function",
@@ -272,6 +276,35 @@
         "arg": {
           "value": {
             "sample": "remote.token"
+          }
+        }
+      }
+    ],
+    "reports.clear": [
+      {
+        "kind": "invoke",
+        "channel": "reports:clear"
+      }
+    ],
+    "reports.get": [
+      {
+        "kind": "invoke",
+        "channel": "reports:get"
+      }
+    ],
+    "reports.open": [
+      {
+        "kind": "invoke",
+        "channel": "reports:open"
+      }
+    ],
+    "reports.set": [
+      {
+        "kind": "invoke",
+        "channel": "reports:set",
+        "arg": {
+          "on": {
+            "sample": "reports.set"
           }
         }
       }

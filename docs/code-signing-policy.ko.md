@@ -36,7 +36,7 @@
 
 ## 개인정보
 
-Terrarium은 사용 정보를 모으지 않고, 데이터를 받는 서버도 운영하지 않습니다. 다른 곳에 연결하는 것은 다음 경우뿐입니다.
+Terrarium은 사용 정보를 모으지 않고, 데이터를 받는 서버도 운영하지 않습니다. 오류 보고는 직접 켜기 전에는 꺼져 있습니다. 다른 곳에 연결하는 것은 다음 경우뿐입니다.
 
 | 연결하는 곳 | 언제 | 보내는 것 |
 |---|---|---|
@@ -45,8 +45,9 @@ Terrarium은 사용 정보를 모으지 않고, 데이터를 받는 서버도 �
 | 연결한 AI 제공사(Anthropic, Google, Meta, OpenCode) | 코디네이터·오퍼레이터·워커가 돌 때 | 지시와, 에이전트가 읽은 대상 프로젝트의 내용 |
 | TypeSafe(Jev) | 제안문·보고서를 판정하거나 이슈를 배정할 때 | 이슈 글과 판정할 보고서나 제안문 |
 | 직접 등록한 컴퓨터(SSH) | 원격 오퍼레이터를 켰을 때만 | 대상 프로젝트의 `main`, 하네스 파일, 그 하달에 쓰는 토큰 |
+| Sentry(오류 보고) | **설정 → 오류 기록 → 오류를 개발자에게 보내기**를 켰을 때만. 보낼 주소 없이 만든 앱은 보낼 수 없음 | 앱 버전, Windows 버전, 오류 종류, 오류가 난 소스 파일과 줄, 횟수와 시각, 건마다 새로 만드는 번호. 오류 메시지, 대화, 프로젝트 내용, 폴더 경로, 이름, 키는 보내지 않음 |
 
-각 서비스의 개인정보 정책은 그 서비스를 따릅니다: [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Anthropic](https://www.anthropic.com/legal/privacy), [Google](https://policies.google.com/privacy), [Meta](https://www.facebook.com/privacy/policy/). 그 밖의 제공사는 해당 사이트를 보세요.
+각 서비스의 개인정보 정책은 그 서비스를 따릅니다: [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Anthropic](https://www.anthropic.com/legal/privacy), [Google](https://policies.google.com/privacy), [Meta](https://www.facebook.com/privacy/policy/), [Sentry](https://sentry.io/privacy/). 그 밖의 제공사는 해당 사이트를 보세요.
 
 앱은 API 키를 이 컴퓨터에 Windows 암호화로 보관합니다. 앱 없이 하네스만 쓰면 키는 직접 만든 `.env` 파일에 있습니다.
 

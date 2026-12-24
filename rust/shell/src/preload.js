@@ -22,6 +22,17 @@
     else if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')) { e.preventDefault(); send('menu:devtools'); }
   }, true);
 
+  // 화면에서 난 오류를 이 PC의 기록에 남긴다. 무엇을 남기고 가릴지는 Rust가 정한다(report.rs).
+  const report = (error, at) => {
+    try {
+      const stack = /(http:\/\/app\.localhost\/[^\s)]*?):(\d+):(\d+)/.exec(String(error?.stack ?? ''));
+      send('reports:error', { message: String(error?.message ?? error ?? '').slice(0, 500), file: at?.filename || stack?.[1] || '', line: at?.lineno || Number(stack?.[2] ?? 0), col: at?.colno || Number(stack?.[3] ?? 0) });
+    } catch { /* 기록하지 못해도 화면은 그대로 돈다 */ }
+  };
+  // "ResizeObserver loop"은 브라우저가 다음 그리기로 미뤘다는 알림이지 오류가 아니다
+  addEventListener('error', (e) => { if (e.message && !e.message.startsWith('ResizeObserver loop')) report(e.error ?? e.message, e); });
+  addEventListener('unhandledrejection', (e) => report(e.reason));
+
   const api = {
     preflight: (repo) => invoke('preflight', { repo }),
     keyStatus: () => invoke('keys:status'),
@@ -47,6 +58,13 @@
       token: (value) => invoke('remote:token', { value }),
       check: (name) => invoke('remote:check', { name }),
       clean: (name, run) => invoke('remote:clean', { name, run }),
+    },
+    // 앱 오류 기록(이 PC)과 개발자에게 보내기(켠 때만)
+    reports: {
+      get: () => invoke('reports:get'),
+      set: (on) => invoke('reports:set', { on }),
+      clear: () => invoke('reports:clear'),
+      open: () => invoke('reports:open'),
     },
     install: (input) => invoke('install', input),
     listRuns: () => invoke('runs:list'),

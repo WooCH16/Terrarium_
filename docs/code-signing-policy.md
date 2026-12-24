@@ -36,7 +36,7 @@ Changes proposed by anyone else are reviewed by a reviewer before they are merge
 
 ## Privacy policy
 
-Terrarium has no telemetry, and the project runs no server that receives your data. The program connects to other systems only for these purposes:
+Terrarium collects no usage data, and the project runs no server that receives your data. Error reports are off until you turn them on. The program connects to other systems only for these purposes:
 
 | Connects to | When | What is sent |
 |---|---|---|
@@ -45,8 +45,9 @@ Terrarium has no telemetry, and the project runs no server that receives your da
 | The AI providers you connect (Anthropic, Google, Meta, OpenCode) | When a coordinator, operator, or worker runs | Your instructions and the parts of the target project the agent reads |
 | TypeSafe (Jev) | When a proposal or report is reviewed, or an issue is routed | The issue text and the report or proposal being judged |
 | A computer you register yourself (over SSH) | Only if you turn on the remote operator | The target project's `main` branch, the harness files, and the access tokens for that handoff |
+| Sentry (error reports) | Only if you turn on **Settings → 오류 기록 (Error log) → 오류를 개발자에게 보내기 (Send errors to the developer)**. Builds without a reporting address cannot send at all | App version, Windows version, the kind of error, the source file and line, how many times and when it happened, and a random number for each report. No error messages, conversations, project content, folder paths, names, or keys |
 
-These services have their own privacy policies: [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Anthropic](https://www.anthropic.com/legal/privacy), [Google](https://policies.google.com/privacy), [Meta](https://www.facebook.com/privacy/policy/). For other providers, see the provider's site.
+These services have their own privacy policies: [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Anthropic](https://www.anthropic.com/legal/privacy), [Google](https://policies.google.com/privacy), [Meta](https://www.facebook.com/privacy/policy/), [Sentry](https://sentry.io/privacy/). For other providers, see the provider's site.
 
 The app keeps API keys on your computer in Windows-encrypted storage. If you use the harness without the app, keys stay in the `.env` file you create.
 

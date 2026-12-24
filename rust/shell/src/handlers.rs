@@ -1,4 +1,5 @@
 //! 화면이 부르는 통로(app/main.js의 ipcMain)와 관제탑 흐름·미리보기·터미널.
+use crate::report::{note, or_if_broken, Answer, BROKEN};
 use crate::{fwd, term, win, App, Remembered, Term, UserEvent, View};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowHandle, WindowsDisplayHandle};
 use serde_json::{json, Value};
@@ -7,6 +8,7 @@ use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopWindowTarget;
 use terrarium_harness::app::flow::FlowTracker;
 use terrarium_harness::app::models as choice;
+use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
 use terrarium_harness::app::{status, ui};
 #[cfg(feature = "testhooks")]
@@ -132,7 +134,7 @@ impl App {
             let _ = proxy.send_event(UserEvent::Do(Box::new(move |app, target| done(app, target, result))));
         });
     }
-    fn prefs_file(&self) -> String {
+    pub(crate) fn prefs_file(&self) -> String {
         format!("{}/prefs.json", self.paths.data)
     }
     pub fn prefs(&self) -> Value {
@@ -140,7 +142,7 @@ impl App {
     }
     fn write_prefs(&self, patch: Value) {
         if let Err(e) = svc::write_prefs(&self.prefs_file(), &patch) {
-            eprintln!("설정을 적지 못함: {e}");
+            note(Kind::Settings, &format!("설정을 적지 못함: {e}"));
         }
     }
     fn known_runs(&self) -> Vec<String> {
@@ -235,7 +237,7 @@ impl App {
         entry.at = Some(Instant::now());
         entry.value = None;
         entry.waiting.push(then);
-        self.background(work, move |app, _, value| {
+        self.background(move || or_if_broken(work, Value::Null), move |app, _, value| {
             let entry = app.remembered.entry(key).or_insert_with(Remembered::default);
             entry.value = Some(value.clone());
             for waiting in std::mem::take(&mut entry.waiting) {
@@ -490,7 +492,7 @@ impl App {
         }
         let saved = self.prefs().get("designatedRepo").and_then(Value::as_str).filter(|r| svc::is_repo_name(r)).map(str::to_string);
         let job = self.preflight_job(saved);
-        self.background(job, |app, _, r| {
+        self.background(move || or_if_broken(job, json!({ "ok": false, "error": BROKEN })), |app, _, r| {
             let (passed, failed) = recheck_outcome(&r);
             if let Some(ok) = passed {
                 app.write_prefs(svc::preflight_record(ok, &app.version));
@@ -643,13 +645,17 @@ impl App {
             return;
         }
         match message.get("id").and_then(Value::as_u64) {
-            Some(id) => self.invoke(&channel, arg, Box::new(move |app, value| app.reply(view, id, Ok(value)))),
+            Some(id) => {
+                let answer = Answer::new(self, view, id);
+                self.invoke(&channel, arg, Box::new(move |app, value| answer.give(app, value)));
+            }
             None => self.send(&channel, arg),
         }
     }
 
     fn send(&mut self, channel: &str, arg: Value) {
         match channel {
+            "reports:error" => self.screen_error(&arg),
             "term:input" => {
                 let Some(data) = arg.as_str().filter(|d| d.encode_utf16().count() <= 100_000) else { return };
                 let (line, forward, fire) = ui::scan_testgo(&self.test_line, data);
@@ -761,7 +767,7 @@ impl App {
                 }
                 self.verifying = true;
                 let harness = self.paths.harness.clone();
-                self.background(move || svc::verify_agy(&run, &harness, &status::pid_alive, &svc::run), |app, _, v| {
+                self.background(move || or_if_broken(|| svc::verify_agy(&run, &harness, &status::pid_alive, &svc::run), json!({ "ok": false, "output": BROKEN })), |app, _, v| {
                     app.verifying = false;
                     reply(app, v);
                 });
@@ -1001,12 +1007,30 @@ impl App {
             "term:start" => self.term_start(arg.clone(), reply),
             "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["coordinator", "operator", "worker", "agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["coordinator", "operator", "worker", "agents", "accounts", "computers", "install", "progress", "errors"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }
             "settings:close" => {
                 self.close_settings();
+                reply(self, json!({ "ok": true }));
+            }
+            "reports:get" => {
+                let state = self.reports_state();
+                reply(self, state);
+            }
+            "reports:set" => {
+                let result = self.reports_set(field("on") == Some(Value::Bool(true)));
+                reply(self, result);
+            }
+            "reports:clear" => {
+                self.reports_clear();
+                reply(self, json!({ "ok": true }));
+            }
+            "reports:open" => {
+                if let Some(dir) = self.reports_dir() {
+                    self.open_url(&dir);
+                }
                 reply(self, json!({ "ok": true }));
             }
             "computers:get" => {
@@ -1164,6 +1188,8 @@ impl App {
                 }
                 reply(self, Value::Null);
             }
+            // 뒤에서 도는 일이 죽는 것을 흉내 낸다
+            "test:panic" => self.background(|| panic!("시험용 panic"), |app, _, ()| reply(app, Value::Null)),
             "test:openSettings" => {
                 self.open_settings(arg.as_str().unwrap_or("accounts"), None);
                 reply(self, Value::Null);

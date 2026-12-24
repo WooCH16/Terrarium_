@@ -163,3 +163,12 @@ dialog.confirm #confirm-detail { margin: 0 0 16px; white-space: pre-line; font-s
   .computer button { grid-column: 2; justify-self: end; }
   input { min-width: 200px; }
 }
+
+/* 오류 기록 */
+.er-switch { cursor: pointer; }
+.er-switch input { min-width: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+#tab-errors summary { cursor: pointer; }
+#tab-errors details .muted { margin: 8px 0 0; }
+.report { padding: 10px 0; overflow-wrap: anywhere; }
+.report + .report { border-top: 1px solid var(--line); }
+.report-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }

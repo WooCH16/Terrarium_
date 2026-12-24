@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
@@ -32,6 +33,11 @@ const fakeSsh = join(userData, 'fake-ssh.mjs');
 writeFileSync(fakeSsh, "console.error('ssh: connect to host x port 22: Connection timed out'); process.exit(255);");
 const readPrefs = () => JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8'));
 
+// 가짜 Sentry: 받은 것을 모으기만 한다
+const reported = [];
+const sentry = createServer((req, res) => { let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => { reported.push({ url: req.url, auth: req.headers['x-sentry-auth'], body }); res.end('{}'); }); });
+await new Promise((ok) => sentry.listen(0, '127.0.0.1', ok));
+
 const port = 9300 + (process.pid % 500);
 const child = spawn(exe, [], {
   cwd: root,
@@ -50,6 +56,8 @@ const child = spawn(exe, [], {
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
     TERRARIUM_TESTGO_MS: '15000',
+    TERRARIUM_SENTRY_DSN: `http://smoke@127.0.0.1:${sentry.address().port}/7`,
+    TERRARIUM_REPORT_MS: '700',
   },
 });
 
@@ -388,7 +396,40 @@ async function smoke() {
   await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
   writeFileSync(join(out, '10-settings-agents.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
-  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 8, found);
+  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 9, found);
+  // ---- 설정 화면: 오류 기록 ----
+  await sjs("document.querySelector('[data-tab=errors]').click()");
+  const er = () => sjs("({ on: document.getElementById('er-send').checked, can: !document.getElementById('er-send').disabled, none: document.getElementById('er-none').hidden, rows: [...document.querySelectorAll('.report')].map((r) => r.textContent) })");
+  const erFirst = await until(async () => { const x = await er(); return x.can ? x : null; }, 10000);
+  check('오류 기록 탭: 보내기는 처음에 꺼져 있다', erFirst && !erFirst.on && erFirst.none, erFirst ?? await er());
+  const SECRET = '시험용 화면 오류 비밀값';
+  const throwInPage = () => sjs(`setTimeout(() => { throw new Error(${JSON.stringify(SECRET)}); }, 0); Promise.reject(new Error(${JSON.stringify(SECRET)})); 0`);
+  await throwInPage();
+  const broken = await sjs("window.__terrariumBridge.invoke('test:panic').then(() => '답함', (e) => e.message)");
+  const brokenTold = await until(async () => (await state()).asked.find((a) => /오류가 나 끝내지 못했습니다/.test(a.message)), 5000);
+  check('뒤에서 돌던 일이 죽으면 화면이 기다리지 않고 실패를 받고, 사용자에게 알린다', /오류가 나 끝내지 못했습니다/.test(broken) && Boolean(brokenTold), { broken, brokenTold });
+  const erRows = await until(async () => { await sjs("document.getElementById('er-refresh').click()"); await wait(200); const x = await er(); return x.rows.length >= 2 ? x.rows : null; }, 5000);
+  check('화면 오류와 panic이 기록에 남고 난 자리가 보인다', erRows?.some((t) => t.includes('화면 오류') && t.includes(SECRET)) && erRows.some((t) => /하던 일이 끊김.*rust\/shell\/src\/handlers\.rs:\d+/.test(t)), erRows);
+  await wait(1500);
+  check('꺼져 있으면 아무것도 보내지 않는다', reported.length === 0, reported.length);
+  await sjs("document.getElementById('er-send').click()");
+  await until(async () => (readPrefs().sendErrors === true ? true : null), 5000);
+  await wait(1500);
+  check('켜기 전의 기록은 보내지 않는다', reported.length === 0, reported.length);
+  await throwInPage();
+  await until(async () => (reported.length ? true : null), 8000);
+  const sentEvent = reported[0] && JSON.parse(reported[0].body.split('\n')[2]);
+  check('켠 뒤에 난 오류는 메시지 없이 보낸다', reported.length === 1 && reported[0].url === '/api/7/envelope/' && /sentry_key=smoke/.test(reported[0].auth) && sentEvent.tags.kind === 'screen' && !reported[0].body.includes('비밀값'), reported);
+  await sjs("document.querySelector('#tab-errors details').open = true; document.querySelector('main').scrollTop = 0");
+  await wait(300);
+  writeFileSync(join(out, '18-settings-errors.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs("document.getElementById('er-send').click()");
+  await until(async () => (readPrefs().sendErrors === false ? true : null), 5000);
+  await sjs("document.getElementById('er-clear').click()");
+  const erEmpty = await until(async () => { const x = await er(); return x.rows.length === 0 && !x.on ? x : null; }, 5000);
+  check('끄고 [모두 지우기]를 누르면 기록이 없어진다', Boolean(erEmpty), erEmpty ?? await er());
+  // 일부러 낸 오류는 아래의 "화면 오류 없음" 검사에서 뺀다
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes(SECRET)) errors.splice(i, 1);
   await sjs("document.querySelector('[data-tab=agents]').click()");
   await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
   await wait(300);
@@ -438,6 +479,7 @@ async function smoke() {
   await until(async () => ((await attached()) ? null : true), 20000);
   check('OpenCode는 검색해서 고르고, 체크한 것은 검색과 상관없이 보이며, 연결 전에도 저장된다', one.shown.join() === 'kimi-k3.1-pro' && one.count === '1개 찾음' && kept.shown.join() === 'glm-5.3,kimi-k3.1-pro' && modelFile()?.workers?.opencode?.모두 === 'opencode-go/kimi-k3.1-pro' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && /아직 연결 안 됨: OpenCode/.test(openText), { one, kept, openText, file: modelFile() });
   await test('openSettings', 'coordinator');
+  await wait(900); // 앞에서 그린 목록이 아니라 다시 읽은 목록을 보게
   const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
   check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /이 역할은 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);
   await sjs("document.querySelector('#tab-coordinator details').open = true");

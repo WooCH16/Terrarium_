@@ -41,6 +41,9 @@ jobs:
           "version=$version" | Add-Content -Path $env:GITHUB_OUTPUT
 
       - name: Build the app folder
+        env:
+          # 사용자가 켰을 때 오류를 보낼 Sentry 주소(ADR 0018). 저장소 변수가 없으면 보내는 기능 없이 만든다
+          TERRARIUM_SENTRY_DSN: ${{ vars.TERRARIUM_SENTRY_DSN }}
         run: node scripts/build-release.mjs --prepare stage
       - name: Collect the executables
         run: |

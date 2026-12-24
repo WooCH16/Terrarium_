@@ -586,6 +586,9 @@ ipcMain.handle('computers:get', () => ({ computers: readPrefs().computers ?? [] 
 // 원격 오퍼레이터는 Rust 판에만 있다: 화면이 칸을 숨기게 답한다.
 ipcMain.handle('remote:get', () => ({ supported: false, name: '', hasToken: false }));
 for (const c of ['set', 'token', 'check', 'clean']) ipcMain.handle(`remote:${c}`, () => ({ ok: false, error: '이 판에서는 쓸 수 없습니다.' }));
+// 오류 기록도 Rust 판에만 있다(ADR 0018): 화면이 탭을 숨긴다.
+ipcMain.handle('reports:get', () => ({ supported: false }));
+for (const c of ['set', 'clear', 'open']) ipcMain.handle(`reports:${c}`, () => ({ ok: false, error: '이 판에서는 쓸 수 없습니다.' }));
 // 역할마다 모델 고르기도 Rust 판에만 있다: 화면이 탭을 숨긴다.
 ipcMain.handle('models:get', () => ({ supported: false }));
 ipcMain.handle('models:set', () => ({ ok: false, error: '이 판에서는 쓸 수 없습니다.' }));

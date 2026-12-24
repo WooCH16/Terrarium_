@@ -2,6 +2,7 @@
 //! 설치판에서만 켠다(실행 파일 옆에 제거 프로그램이 있을 때). 그냥 모은 배포 폴더와 개발 빌드는 확인하지 않는다.
 //! 받은 파일은 latest.yml의 크기와 SHA-512가 맞을 때만 실행한다. 설치 파일에 코드 서명이 없어 믿는 근거는 electron-updater와 같이
 //! GitHub 릴리스와 TLS다.
+use crate::report::{note, or_if_broken, BROKEN};
 use crate::{App, UserEvent};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
@@ -12,11 +13,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::updater::{self, Latest, Notifier, Step, UPDATE_EVERY, UPDATE_FIRST};
 
 /// 설치 파일의 상한. latest.yml의 size가 이보다 크면 받지 않는다.
 const MAX_SIZE: u64 = 500 * 1024 * 1024;
 const MAX_TEXT: u64 = 4 * 1024 * 1024;
+/// 인터넷이 끊긴 것은 앱의 오류가 아니라 기록하지 않는다. 이 말로 시작하는 실패가 그것이다.
+const OFFLINE: &str = "연결하지 못함: ";
 
 pub struct Updates {
     pub notifier: Notifier,
@@ -56,16 +60,30 @@ impl Updates {
     }
 }
 
-fn get(url: &str, accept: &str) -> Result<ureq::Response, String> {
+/// 바깥으로 나가는 요청의 공통 설정(업데이트, 오류 보내기)
+pub fn agent(url: &str) -> Result<ureq::Agent, String> {
     let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
-    let agent = ureq::AgentBuilder::new()
+    Ok(ureq::AgentBuilder::new()
         .tls_connector(Arc::new(tls))
-        // 시험용 로컬 서버(testhooks)만 http다
-        .https_only(!(cfg!(feature = "testhooks") && url.starts_with("http://127.0.0.1:")))
+        // 시험용 로컬 서버(시험과 testhooks 빌드)만 http다
+        .https_only(!(cfg!(any(test, feature = "testhooks")) && url.starts_with("http://127.0.0.1:")))
         .timeout_connect(Duration::from_secs(30))
         .timeout_read(Duration::from_secs(60))
-        .build();
-    agent.get(url).set("accept", accept).set("user-agent", "terrarium-updater").call().map_err(|e| e.to_string())
+        .build())
+}
+
+fn get(url: &str, accept: &str) -> Result<ureq::Response, String> {
+    agent(url)?.get(url).set("accept", accept).set("user-agent", "terrarium-updater").call().map_err(|e| match e {
+        ureq::Error::Transport(e) => format!("{OFFLINE}{e}"),
+        e => e.to_string(),
+    })
+}
+/// 업데이트가 안 된 까닭을 남긴다.
+#[track_caller]
+fn note_failure(kind: Kind, e: &str) {
+    if !e.starts_with(OFFLINE) && e != BROKEN {
+        note(kind, e);
+    }
 }
 
 fn text(url: &str, accept: &str) -> Result<String, String> {
@@ -178,7 +196,7 @@ impl App {
         }
         u.checking = true;
         let (base, current) = (u.base.clone(), u.current.clone());
-        self.background(move || check(&base, &current), |app, _, result| {
+        self.background(move || or_if_broken(|| check(&base, &current), Err(BROKEN.into())), |app, _, result| {
             let Some(u) = app.updates.as_mut() else { return };
             u.checking = false;
             match result {
@@ -190,7 +208,7 @@ impl App {
                     app.send_update(sent);
                 }
                 Ok(None) => {}
-                Err(e) => eprintln!("업데이트 확인 실패: {e}"),
+                Err(e) => note_failure(Kind::UpdateCheck, &e),
             }
         });
     }
@@ -244,7 +262,7 @@ impl App {
                 }
             })
         };
-        self.background(work, move |app, _, result| {
+        self.background(move || or_if_broken(work, Err(BROKEN.into())), move |app, _, result| {
             let Some(u) = app.updates.as_mut() else { return };
             match result {
                 Ok(file) => {
@@ -256,7 +274,7 @@ impl App {
                     }
                 }
                 Err(e) => {
-                    eprintln!("업데이트 받기 실패: {e}");
+                    note_failure(Kind::UpdateDownload, &e);
                     let sent = u.notifier.error(&e);
                     app.send_update(sent);
                 }

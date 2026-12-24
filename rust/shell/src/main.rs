@@ -4,6 +4,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod handlers;
+mod report;
 mod term;
 mod update;
 mod win;
@@ -20,6 +21,7 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWi
 use tao::platform::windows::{WindowBuilderExtWindows, WindowExtWindows};
 use tao::window::{Icon, Window, WindowBuilder};
 use terrarium_harness::app::flow::{FlowTracker, LineCache};
+use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
 use terrarium_harness::port::exec::Env;
 use wry::http::Response;
@@ -113,6 +115,7 @@ pub struct App {
     pub flow_log: Option<Vec<Value>>,
     pub closing: bool,
     updates: Option<update::Updates>,
+    reporter: report::Sender,
 }
 
 pub fn fwd(p: &str) -> String {
@@ -271,7 +274,7 @@ impl App {
             let url = format!("app://localhost/renderer/index.html?{}", query.finish());
             match self.webview(View::Settings, &url, Self::bounds(0.0, TITLE_H, w, (h - TITLE_H).max(0.0))) {
                 Ok(v) => self.settings = Some(v),
-                Err(e) => return eprintln!("설정 화면을 띄우지 못함: {e}"),
+                Err(e) => return report::note(Kind::Window, &format!("설정 화면을 띄우지 못함: {e}")),
             }
             // 창 단추가 설정 화면 위에 남도록 다시 올린다(32px 위라 겹치지 않는다)
         } else {
@@ -448,6 +451,8 @@ fn main() {
     }
     let manifest = package(Path::new(&paths.app)).unwrap_or_default();
     let version = manifest["version"].as_str().unwrap_or(env!("CARGO_PKG_VERSION")).to_string();
+    report::init(&paths.data, &version, &env);
+    let reporter = report::Sender::new(&paths, &env);
     // 업데이트 확인은 설치판만(update.rs). 주소를 바꾸는 것은 testhooks 빌드의 설치 연습뿐이다.
     let url = env_var(&env, "TERRARIUM_UPDATE_URL").filter(|_| cfg!(feature = "testhooks"));
     let updates = std::env::current_exe().ok().and_then(|exe| update::Updates::new(&exe, &manifest, env_var(&env, "LOCALAPPDATA")?, url));
@@ -506,11 +511,13 @@ fn main() {
         verifying: false,
         closing: false,
         updates,
+        reporter,
     };
     let (w, h) = app.logical_size();
     match app.webview(View::Tower, "app://localhost/tower/index.html", App::bounds(0.0, 0.0, w, h)) {
         Ok(v) => app.tower = Some(v),
         Err(e) => {
+            report::note(Kind::Window, &format!("관제탑을 띄우지 못함: {e}"));
             win::message_box(0, &json!({ "type": "warning", "buttons": ["확인"], "message": "화면(WebView2)을 띄우지 못했습니다.", "detail": e.to_string() }));
             return;
         }
@@ -538,6 +545,7 @@ fn main() {
         let now = Instant::now();
         app.play_testgo(now);
         app.poll_update(now);
+        app.poll_reports(now);
         if now >= next_poll {
             app.poll_flow();
             next_poll = now + POLL;

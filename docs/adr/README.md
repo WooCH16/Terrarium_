@@ -21,6 +21,7 @@
 | [0015](0015-claude-worker-claude-code.md) | claude 워커는 Claude Code로 띄운다(요금제 한도, 하네스 훅). Claude Code 역할의 가드는 고장 나면 막고, 2.1.295 이상을 요구한다 | 채택됨 | 0009의 claude 부분 | - |
 | [0016](0016-pi-worker-guard.md) | Pi 워커(muse, opencode, gemini 기본)의 도구 호출도 claude 워커와 같은 가드가 막는다. 읽기도 작업 폴더 안만, 판정하지 못하면 막음 | 채택됨 | 0009의 "Pi 워커에는 훅이 없다" | - |
 | [0017](0017-models-per-role.md) | 역할마다 쓸 모델을 실행 폴더의 `models.local.json`에서 고른다. 코디네이터·오퍼레이터는 Claude 하나, 워커는 회사마다 둘까지. 없으면 전과 같다 | 채택됨 | - | - |
+| [0018](0018-error-reports.md) | 앱의 오류를 이 PC에 남기고, 사용자가 설정에서 켠 때만 정해 둔 칸을 Sentry로 보낸다. 메시지의 글은 보내지 않고, 보낼 주소는 빌드할 때 넣는다 | 채택됨 | - | - |
 | [workflow](workflow.md) | 작업 흐름: `coordinator-issue-flow`(시작·끝 두 번만 묻기), 이슈 PR·하달 PR·머지 트레인은 대상 저장소의 GitHub Actions, 하네스는 브랜치 두 모양 push와 승인 뒤 트레인 시작만(결정 8-32) | 채택됨 | - | - |
 
 ## 규칙

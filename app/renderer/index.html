@@ -25,6 +25,8 @@
       <p class="nav-group">프로젝트</p>
       <button role="tab" data-tab="install" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3zM12 12v5M9.500 14.500h5"/></svg>실행 폴더 설치</button>
       <button role="tab" data-tab="progress" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>진행 기록</button>
+      <p class="nav-group er-nav">앱</p>
+      <button role="tab" class="er-nav" data-tab="errors" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5"/></svg>오류 기록</button>
     </nav>
   </aside>
 
@@ -201,9 +203,26 @@
           <div class="card"><h3>훅 거부</h3><div id="pg-guard" class="muted">—</div></div>
         </div>
       </section>
+
+      <section id="tab-errors" class="tab er-nav">
+        <h2>오류 기록</h2>
+        <div class="panel">
+          <p class="hint">앱에서 오류가 나면 이 컴퓨터에 남깁니다. 30일이 지난 것과 20가지를 넘는 것은 오래된 것부터 지웁니다. 하달과 워커의 결과는 여기가 아니라 <b>진행 기록</b>에 있습니다.</p>
+          <label class="set er-switch"><span>오류를 개발자에게 보내기</span><input id="er-send" type="checkbox" disabled></label>
+          <p id="er-none" class="warn" hidden>이 빌드에는 보낼 곳이 들어 있지 않습니다. 아무것도 보내지 않습니다.</p>
+          <p class="hint">켜면 앱 버전, Windows 버전, 오류 종류, 오류가 난 파일과 줄, 횟수와 시각만 Sentry로 보냅니다. 메시지, 대화, 프로젝트 내용, 폴더 경로, 이름, 키는 보내지 않습니다. 켜기 전의 기록도 보내지 않습니다. 바꾸면 바로 적용됩니다.</p>
+          <details><summary>보낼 내용 보기</summary><p id="er-sample-note" class="muted"></p><pre id="er-sample" class="card"></pre></details>
+        </div>
+        <div class="list-head">
+          <h2>남은 기록 <span id="er-count" class="pill">0가지</span></h2>
+          <div class="row"><button id="er-refresh" class="ghost">새로 고침</button><button id="er-open" class="ghost">폴더 열기</button><button id="er-clear" class="ghost" disabled>모두 지우기</button></div>
+        </div>
+        <div id="er-list" class="panel"></div>
+      </section>
     </main>
   </div>
   <script src="models.js"></script>
   <script src="app.js"></script>
+  <script src="reports.js"></script>
 </body>
 </html>
