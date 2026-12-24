@@ -18,7 +18,7 @@ Do not put real secrets in a report.
 ## Supported versions
 
 - Fixes go into the latest commits of the `beta` and `main` branches. Old installs are not patched separately.
-- The harness safeguards (the hooks `harness/policy.mjs` and `harness/guard.mjs`) and their limits are described in [docs/known-limitations.md](docs/known-limitations.md) (Korean). You may still report a limit already listed there, but please check that document first.
+- The harness safeguards (the hook `harness/guard.mjs`, whose rules are in `rust/src/guard.rs` and `rust/src/policy.rs`) and their limits are described in [docs/known-limitations.md](docs/known-limitations.md) (Korean). You may still report a limit already listed there, but please check that document first.
 
 ## What users should do
 

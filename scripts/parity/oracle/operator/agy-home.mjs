@@ -1,4 +1,4 @@
-// agy 워커 하나의 가짜 홈(docs/plan-agy-worker.md): 훅·묻기 서버·권한 설정을 만들고, agy에 줄 환경 변수를 돌려준다.
+// agy 워커 하나의 가짜 홈(docs/plans/plan-agy-worker.md): 훅·묻기 서버·권한 설정을 만들고, agy에 줄 환경 변수를 돌려준다.
 // 가짜 홈은 워크트리 밖에 둔다. USERPROFILE·HOME만 바꾸므로 사용자의 전역 agy 설정(훅·MCP·플러그인)은 들어오지 않고 로그인은 유지된다(T8 2차).
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

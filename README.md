@@ -16,11 +16,11 @@ Terrarium is a personal harness that splits work across layered Claude Code agen
 | Worker | Does the actual change, one git worktree per task | Claude Code for claude; Pi for gemini and muse. Gemini can [optionally use `agy`](#3-optional-run-the-gemini-worker-on-your-subscription-agy) |
 | Reviewer | Allows or rejects proposals and result reports. Also routes each issue to a worker model, type, and difficulty | Jev (TypeSafe System One API). Jev judges; the scripts decide |
 
-Results flow upward: operator report → reviewer verdict → coordinator check against the criteria → report to you. The target project's `main` changes only after you decide to apply the results. If the target project has a GitHub remote and the harness workflows, its GitHub Actions run the issue PRs, handoff PRs, CI, and the merge train (the harness only pushes branches and reads the results, and starts the train only after you approve); without a remote the harness keeps the local flow (`run-reflect`) (decision 8-32, [docs/adr/workflow.md](docs/adr/workflow.md), Korean). See [docs/00-definition.md](docs/00-definition.md) (Korean) for the full definition.
+Results flow upward: operator report → reviewer verdict → coordinator check against the criteria → report to you. The target project's `main` changes only after you decide to apply the results. If the target project has a GitHub remote and the harness workflows, its GitHub Actions run the issue PRs, handoff PRs, CI, and the merge train (the harness only pushes branches and reads the results, and starts the train only after you approve); without a remote the harness keeps the local flow (`run-reflect`) (decision 8-32, [docs/adr/workflow.md](docs/adr/workflow.md), Korean). See [docs/design/00-definition.md](docs/design/00-definition.md) (Korean) for the full definition.
 
 ## Scope (v0)
 
-- **The protocol is Korean.** Role documents, issue templates, and verdict comments are in Korean, and the scripts parse that text (`harness/operator/protocol.mjs`). The coordinator answers in Korean.
+- **The protocol is Korean.** Role documents, issue templates, and verdict comments are in Korean, and the scripts parse that text (`rust/src/port/protocol.rs`). The coordinator answers in Korean.
 - **Tested on Windows only.** Other operating systems are untested.
 - **Accounts you need:** GitHub (`gh` logged in, a private designated repository), Claude Code (logged in), at least one worker model provider (your Claude Code login already gives you the claude worker; add a Gemini API key or similar to have a fallback model), and a TypeSafe Jev key (`TYPESAFE_API_KEY`).
 - Read the [known limitations](docs/known-limitations.md) (Korean) first. Pi workers have no OS sandbox, and anyone using the same `gh` account can forge a verdict.
@@ -157,10 +157,10 @@ When `agy` updates itself, or an app update changes what the check looks at, ano
 
 | Path | Contents |
 |---|---|
-| `harness/` | Harness code and role documents. Each role (coordinator, advisor, operator, worker, reviewer) has `harness/<role>/AGENT.md` and a design document `docs/<role>.md` (Korean). The coordinator document becomes the run folder's `CLAUDE.md` |
+| `harness/` | Harness code and role documents. Each role (coordinator, advisor, operator, worker, reviewer) has `harness/<role>/AGENT.md` and a design document `docs/design/<role>.md` (Korean). The coordinator document becomes the run folder's `CLAUDE.md` |
 | `app/` | Desktop app screens: the control tower is `app/tower/`, the settings screen `app/renderer/`. Also the old Electron shell (`main.js`, `lib/`) |
 | `rust/` | The app shell (`rust/shell/`) and the harness executable, in Rust |
-| `docs/` | Definition, designs, ADRs, checks and run records (`docs/checks/`) |
+| `docs/` | Designs (`design/`), decisions (`adr/`), plans (`plans/`), check and run records (`checks/`), release notes (`releases/`). Index: [docs/README.md](docs/README.md) |
 | `scripts/` | Test runner (`test.mjs`) and CI checks (`check.js`) |
 
 ## Tests
@@ -188,11 +188,17 @@ Releases are not signed yet. How they will be signed, who approves them, and the
 
 ## Documentation
 
-These documents are in Korean.
+The full list is in [docs/README.md](docs/README.md), which also says which documents describe the current state and which are past records. Unless a document has an English version, it is in Korean.
 
-- [docs/00-definition.md](docs/00-definition.md): definition
-- [docs/01-overview.md](docs/01-overview.md): coordinator design
-- [docs/operator.md](docs/operator.md): operator design
-- [docs/adr/README.md](docs/adr/README.md): index of decision records (ADRs)
-- [docs/known-limitations.md](docs/known-limitations.md): known limitations
-- [docs/checks/runs.md](docs/checks/runs.md): records of real runs
+| Looking for | Document |
+|---|---|
+| Known limitations | [docs/known-limitations.md](docs/known-limitations.md) |
+| Definition and design of each role | [docs/design/](docs/design/): [definition](docs/design/00-definition.md), [overview](docs/design/01-overview.md), [coordinator](docs/design/coordinator.md), [advisor](docs/design/advisor.md), [operator](docs/design/operator.md), [worker](docs/design/worker.md), [reviewer](docs/design/reviewer.md) |
+| Control tower screen | [docs/app-screen.md](docs/app-screen.md) |
+| Decisions and reasons | [ADR index](docs/adr/README.md), [owner decisions](docs/checks/owner-decisions.md) |
+| Plans and their status | [docs/plans/](docs/plans/) |
+| Problems and fixes | [docs/checks/problem-log.md](docs/checks/problem-log.md) |
+| Test and run records | [docs/checks/](docs/checks/); Rust port records are in [docs/checks/rust/](docs/checks/rust/) |
+| Changes by version | [CHANGELOG.md](CHANGELOG.md), [docs/releases/](docs/releases/) |
+| Using the harness | [harness/README.md](harness/README.md) |
+| Rules agents follow | [AGENT.md](AGENT.md) (working on this repository), `harness/<role>/AGENT.md` (each harness role) |

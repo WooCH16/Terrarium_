@@ -16,7 +16,7 @@ fn main() {
         terrarium_harness::guard::main_with(argv);
     }
     let env: Env = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
-    // 원격 오퍼레이터(docs/plan-remote-operator.md): 설정이 꺼져 있으면 아래 명령들은 전과 똑같이 이 PC에서 돈다
+    // 원격 오퍼레이터(docs/plans/plan-remote-operator.md): 설정이 꺼져 있으면 아래 명령들은 전과 똑같이 이 PC에서 돈다
     if name == "remote-agent" {
         std::process::exit(remote::agent::main(&env));
     }

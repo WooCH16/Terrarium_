@@ -2,7 +2,7 @@
 
 **상태: 승인(2026-11-26).** 소유자: "설치할 때 알아서 만들게 하고, 두번째 프로젝트에서도 이름을 알아서만들어줘", "좋아 승인할게 계획에 넣어줘 자잘한건 알아서 채우고 계획을 크게 바꿀 문제들만 보고해". 바뀐 부분만 CI 작업(`plan-ci-merge-queue.md`) 뒤에 한다.
 
-**진행(2026-12 코드 확인):** 하네스 쪽(`setup.mjs`가 `--repo` 없이 `<계정>/harness-issues-<대상 프로젝트 이름>`을 묻지 않고 비공개로 만듦, 결정 8-46)과 README 두 벌·`harness/README.md`는 구현됐다. **앱의 설치 화면은 아직이다**: `app/lib/install.mjs`의 `checkInstallInput`이 지정 저장소(`<소유자>/<이름>`)를 여전히 필수로 받는다. `docs/operator.md`에 안내 문구를 넣는 일은 반영하지 않았다.
+**진행(2026-12 코드 확인):** 하네스 쪽(`setup.mjs`가 `--repo` 없이 `<계정>/harness-issues-<대상 프로젝트 이름>`을 묻지 않고 비공개로 만듦, 결정 8-46)과 README 두 벌·`harness/README.md`는 구현됐다. **앱의 설치 화면은 아직이다**: `app/lib/install.mjs`의 `checkInstallInput`이 지정 저장소(`<소유자>/<이름>`)를 여전히 필수로 받는다. `docs/design/operator.md`에 안내 문구를 넣는 일은 반영하지 않았다.
 
 ## 바라는 모습
 
@@ -40,7 +40,7 @@ README의 "비공개 지정 저장소" 안내를 "설치하면 알아서 만듭�
 
 1. `setup.mjs`: 이름 짓기, 묻지 않고 만들기, `--refresh`에서 저장된 값 읽기. 가짜 `gh` 시험 먼저.
 2. 앱: `lib/install.mjs`, 설치 입력 검사, 안내 문구. 앱 논리 시험.
-3. `preflight`와 README, `docs/operator.md`의 안내 문구.
+3. `preflight`와 README, `docs/design/operator.md`의 안내 문구.
 4. 결정 기록과 변경 기록. beta 대상 PR로 올린다.
 
 ## 넣지 않은 것

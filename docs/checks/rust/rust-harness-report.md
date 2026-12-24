@@ -1,6 +1,6 @@
 # Rust 하네스·서버 방식 시험: 비교 보고서와 권고
 
-날짜: 2026-12-16. 계획: [plan-rust-harness.md](../plan-rust-harness.md). 결정: 8-63~8-67.
+날짜: 2026-12-16. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md). 결정: 8-63~8-67.
 브랜치 `WooCH16/rust-harness`(beta `f31f9a3`에서 갈라짐). 푸시·병합·릴리스는 하지 않았다. 모델 호출은 **2 / 5**회 썼다(실제 Claude Code 훅 시험 1회, 실제 워커 한 점 측정 1회).
 **채택 여부는 소유자가 정한다. 아래 권고는 결정이 아니다.**
 

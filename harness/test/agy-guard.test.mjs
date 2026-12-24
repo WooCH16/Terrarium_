@@ -1,4 +1,4 @@
-// agy 워커의 안전장치(docs/plan-agy-worker.md 2단계): PreToolUse 훅 판정, ask_operator MCP 서버, 워커마다 만드는 가짜 홈.
+// agy 워커의 안전장치(docs/plans/plan-agy-worker.md 2단계): PreToolUse 훅 판정, ask_operator MCP 서버, 워커마다 만드는 가짜 홈.
 // 훅 입력의 모양(toolCall.name·args)은 agy 1.5.24에서 받은 그대로다(docs/checks/T8-agy-worker-guard.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

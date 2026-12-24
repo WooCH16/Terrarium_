@@ -1,4 +1,4 @@
-// agy를 써도 되는지(docs/plan-agy-worker.md 결정 3): 이 컴퓨터에서 확인한 버전일 때만 쓴다.
+// agy를 써도 되는지(docs/plans/plan-agy-worker.md 결정 3): 이 컴퓨터에서 확인한 버전일 때만 쓴다.
 // 확인 기록은 harness/agy-verify.mjs가 실행 폴더에 쓴다. agy는 스스로 업데이트하므로 띄울 때마다 버전을 다시 본다.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';

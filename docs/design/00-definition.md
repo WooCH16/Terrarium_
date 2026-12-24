@@ -9,12 +9,12 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 | 코디네이터 | 사용자와 대화하고, 요구를 정리해 승인받고, 작업을 이슈로 쪼개 하달하고, 결과를 대조해 보고합니다. |
 | 어드바이저 | 영역 지식으로 작업 분해 제안문을 씁니다. 조언만 합니다. |
 | 오퍼레이터 | 이슈를 받아 팀을 운영하고 보고서를 씁니다. 별도 세션입니다. |
-| 워커 | 실제 작업을 합니다. 기본은 Pi로 돌리고(gemini만 설정으로 `agy`를 고를 수 있습니다, ADR 0014), 작업마다 워크트리 하나를 씁니다. 모델은 이슈의 `워커 모델` 칸에 적힌 값을 따르고, 동시에 도는 워커 수는 한도(자동 또는 사용자 값)가 지킵니다. |
+| 워커 | 실제 작업을 합니다. claude는 Claude Code(ADR 0015), 다른 모델은 Pi로 돌리고(gemini만 설정으로 `agy`를 고를 수 있습니다, ADR 0014), 작업마다 워크트리 하나를 씁니다. 모델은 이슈의 `워커 모델` 칸에 적힌 값을 따르고, 동시에 도는 워커 수는 한도(자동 또는 사용자 값)가 지킵니다. |
 | 리뷰어 | 보고서를 허용/거부합니다. TypeSafe의 Jev(HTTP API)가 맡고, 스크립트가 코드 검사 뒤 완료 기준마다 Jev에 물어 모두 "예"일 때만 허용합니다(ADR 0008). 읽기 전용이고 판정 형식이 고정되어 있습니다. |
 
 ## 모델
 
-워커가 쓰는 모델 값은 `claude`, `gemini`, `muse` 세 가지입니다. `codex`는 쓰지 않습니다. 어느 모델을 쓸지는 Jev 라우팅이 이슈마다 정합니다(ADR 0008).
+워커가 쓰는 모델 값은 `claude`, `gemini`, `muse`, `opencode` 네 가지입니다(`opencode`는 Pi로 `opencode-go/deepseek-v4.1-flash`를 부르며, 기본 설정에서는 이슈에 적은 때만 씁니다). `codex`는 쓰지 않습니다. 어느 모델을 쓸지는 Jev 라우팅이 이슈마다 정합니다(ADR 0008).
 
 | 모델 값 | 모델 |
 |---|---|
@@ -40,10 +40,10 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 3. `agy --sandbox`의 읽기 전용 범위 시험
 4. 판정 형식 시험
 5. 워커와 리뷰어 타입 분리와 순환 확인(리뷰어가 Jev로 바뀌어 순환은 없어졌습니다)
-6. 판정자 식별(공유 gh 계정) 결정(남는 위험은 [known-limitations.md](known-limitations.md) 1절)
+6. 판정자 식별(공유 gh 계정) 결정(남는 위험은 [known-limitations.md](../known-limitations.md) 1절)
 
 ## 관련 문서
 
 - [01-overview.md](01-overview.md): 코디네이터 전체 설계
-- [adr/0004-pi-worker-reviewer.md](adr/0004-pi-worker-reviewer.md): 워커의 Pi 실행과 모델 구성(Claude, Gemini, Muse). **채택됨**(2026-11-18)이지만 리뷰어 부분(순환)은 ADR 0008이, gemini·claude의 실행 경로는 ADR 0009·0014가 대체했습니다. 시험 결과는 `docs/checks/`(T5, T6-T7)에 있고, 그때 실행하지 못한 것은 `docs/checks/failures.md`에 있습니다.
-- [pi-워커-리뷰어.md](pi-워커-리뷰어.md): Pi 결정의 근거와 시험 계획 원문
+- [adr/0004-pi-worker-reviewer.md](../adr/0004-pi-worker-reviewer.md): 워커의 Pi 실행과 모델 구성(Claude, Gemini, Muse). **채택됨**(2026-11-18)이지만 리뷰어 부분(순환)은 ADR 0008이, gemini·claude의 실행 경로는 ADR 0009·0014가 대체했습니다. 시험 결과는 `docs/checks/`(T5, T6-T7)에 있고, 그때 실행하지 못한 것은 `docs/checks/failures.md`에 있습니다.
+- [pi-워커-리뷰어.md](../plans/pi-워커-리뷰어.md): Pi 결정의 근거와 시험 계획 원문

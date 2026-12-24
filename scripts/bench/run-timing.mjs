@@ -1,5 +1,5 @@
 // 실행 폴더의 하달 한 건이 남긴 기록(읽기만 한다)에서 시간을 구간으로 나눈다.
-// 쓰임: 하네스를 바꾸기 전후를 같은 방법으로 비교하는 기준선(docs/plan-rust-harness.md 1단계).
+// 쓰임: 하네스를 바꾸기 전후를 같은 방법으로 비교하는 기준선(docs/plans/plan-rust-harness.md 1단계).
 //   node scripts/bench/run-timing.mjs <실행 폴더> <h번호> [--json]
 // 읽는 파일(없으면 그 값만 null): handoffs/<h>/dispatch.json · session.json · workers.jsonl · ci.jsonl · train.json,
 //   logs/<h>/guard.log. 아무것도 쓰거나 지우지 않는다.

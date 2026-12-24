@@ -1,4 +1,4 @@
-// docs/checks/node-removal-inventory.md의 파일 표가 저장소의 JavaScript 파일과 정확히 같은지 본다(결정 8-77, 8-78).
+// docs/checks/rust/node-removal-inventory.md의 파일 표가 저장소의 JavaScript 파일과 정확히 같은지 본다(결정 8-77, 8-78).
 // 대상: harness/ 아래 전부(시험·시험 자료는 글롭 행)와 scripts/parity/oracle/ 전부. 모든 파일이 정확히 한 행에 들어가야 하고 모든 행이 한 파일 이상을 가리켜야 한다.
 // 파일을 더하거나 지우면 그 표(분류와 이유)를 같이 고쳐야 통과한다. 진입 파일이 실행 파일 없이 Node로 도는 길을 몰래 되살리는 일,
 // 기준 구현이 harness/로 되돌아오는 일, 설치 파일에 실리는 파일이 실리지 않는 파일을 불러 쓰는 일을 막는 그물이기도 하다.
@@ -10,7 +10,7 @@ import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const doc = readFileSync(join(repo, 'docs', 'checks', 'node-removal-inventory.md'), 'utf8').replace(/\r\n/g, '\n');
+const doc = readFileSync(join(repo, 'docs', 'checks', 'rust', 'node-removal-inventory.md'), 'utf8').replace(/\r\n/g, '\n');
 const CLASSES = new Set(['진입', '앱 사용', '기준', '연결', '시험 도구', '시험', 'Pi']);
 const ORACLE = 'scripts/parity/oracle/';
 const isJs = (f) => /\.(mjs|js|cjs)$/.test(f);
@@ -33,7 +33,7 @@ test('인벤토리 표는 harness/ 아래와 scripts/parity/oracle/ 아래 JavaS
   const rows = tableRows();
   const files = tracked();
   const uncovered = files.filter((f) => !rows.some((r) => matches(r, f)));
-  assert.deepEqual(uncovered, [], '저장소에는 있는데 표에 없는 파일(docs/checks/node-removal-inventory.md에 분류와 이유를 적는다)');
+  assert.deepEqual(uncovered, [], '저장소에는 있는데 표에 없는 파일(docs/checks/rust/node-removal-inventory.md에 분류와 이유를 적는다)');
   const doubled = files.filter((f) => rows.filter((r) => matches(r, f)).length > 1);
   assert.deepEqual(doubled, [], '표의 두 행 이상에 걸리는 파일');
   const empty = rows.filter((r) => !files.some((f) => matches(r, f))).map((r) => r.file);

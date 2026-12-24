@@ -16,11 +16,11 @@ Terrarium은 Claude Code 에이전트를 계층으로 나눠 일을 맡기는 �
 | 워커 | 실제 작업을 합니다. 작업마다 워크트리 하나를 씁니다 | claude는 Claude Code, gemini·muse는 Pi. gemini는 [설정으로 `agy`](#3-선택-gemini-워커를-구독-한도로-agy)도 가능 |
 | 리뷰어 | 제안문과 보고서를 허용/거부합니다. 이슈마다 워커 모델·유형·난이도도 고릅니다(라우팅) | Jev(TypeSafe System One API). 판단은 Jev, 결정은 스크립트 |
 
-결과는 오퍼레이터 보고서 → 리뷰어 허용/거부 → 코디네이터 완료 기준 대조 → 사용자 보고 순서로 올라옵니다. 사용자가 반영을 결정해야만 대상 프로젝트의 `main`이 바뀝니다. 대상 프로젝트에 GitHub 원격과 하네스 워크플로가 있으면 이슈 PR·하달 PR·CI·머지 트레인은 그 저장소의 GitHub Actions가 하고(하네스는 브랜치를 올리고 결과를 읽기만, 트레인은 승인 뒤에만), 원격이 없으면 지금처럼 로컬 흐름(`run-reflect`)으로 돕니다(결정 8-32, [docs/adr/workflow.md](docs/adr/workflow.md)). 자세한 정의는 [docs/00-definition.md](docs/00-definition.md)를 봅니다.
+결과는 오퍼레이터 보고서 → 리뷰어 허용/거부 → 코디네이터 완료 기준 대조 → 사용자 보고 순서로 올라옵니다. 사용자가 반영을 결정해야만 대상 프로젝트의 `main`이 바뀝니다. 대상 프로젝트에 GitHub 원격과 하네스 워크플로가 있으면 이슈 PR·하달 PR·CI·머지 트레인은 그 저장소의 GitHub Actions가 하고(하네스는 브랜치를 올리고 결과를 읽기만, 트레인은 승인 뒤에만), 원격이 없으면 지금처럼 로컬 흐름(`run-reflect`)으로 돕니다(결정 8-32, [docs/adr/workflow.md](docs/adr/workflow.md)). 자세한 정의는 [docs/design/00-definition.md](docs/design/00-definition.md)를 봅니다.
 
 ## 범위 (v0)
 
-- **프로토콜이 한국어입니다.** 역할 문서, 이슈 양식, 판정 댓글이 한국어이고 스크립트가 그 글자를 읽습니다(`harness/operator/protocol.mjs`).
+- **프로토콜이 한국어입니다.** 역할 문서, 이슈 양식, 판정 댓글이 한국어이고 스크립트가 그 글자를 읽습니다(`rust/src/port/protocol.rs`).
 - **Windows에서 시험했습니다.** 다른 운영체제는 시험하지 않았습니다.
 - **필요한 계정:** GitHub(`gh` 로그인, 비공개 지정 저장소), Claude Code 로그인, 워커 모델 1곳 이상(Claude Code 로그인만으로 claude 워커가 됩니다. Gemini API 키 등을 더하면 대체 모델이 생깁니다), TypeSafe Jev 키(`TYPESAFE_API_KEY`).
 - 받기 전에 [알려진 한계](docs/known-limitations.md)를 읽으세요. Pi 워커에는 OS 샌드박스가 없고, 같은 `gh` 계정으로 판정을 꾸밀 수 있습니다.
@@ -157,10 +157,10 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 
 | 경로 | 내용 |
 |---|---|
-| `harness/` | 하네스 코드와 역할 문서(기준). 역할마다 `harness/<역할>/AGENT.md`(코디네이터, 어드바이저, 오퍼레이터, 워커, 리뷰어)가 있고 설계는 `docs/<역할>.md`입니다. 코디네이터 문서는 실행 폴더의 `CLAUDE.md`가 됩니다 |
+| `harness/` | 하네스 코드와 역할 문서(기준). 역할마다 `harness/<역할>/AGENT.md`(코디네이터, 어드바이저, 오퍼레이터, 워커, 리뷰어)가 있고 설계는 `docs/design/<역할>.md`입니다. 코디네이터 문서는 실행 폴더의 `CLAUDE.md`가 됩니다 |
 | `app/` | 데스크톱 앱의 화면: 관제탑은 `app/tower/`, 설정 화면은 `app/renderer/`. 예전 Electron 껍데기(`main.js`, `lib/`)도 있음 |
 | `rust/` | 앱 껍데기(`rust/shell/`)와 하네스 실행 파일(Rust) |
-| `docs/` | 정의, 설계, ADR, 확인과 실행 기록(`docs/checks/`) |
+| `docs/` | 설계(`design/`), 결정(`adr/`), 계획(`plans/`), 확인과 실행 기록(`checks/`), 릴리스 노트(`releases/`). 목록은 [docs/README.md](docs/README.md) |
 | `scripts/` | 시험 실행(`test.mjs`), CI 검사(`check.js`) |
 
 ## 시험
@@ -188,9 +188,17 @@ node scripts/check.js          # CI 검사
 
 ## 문서
 
-- [docs/00-definition.md](docs/00-definition.md): 정의
-- [docs/01-overview.md](docs/01-overview.md): 코디네이터 설계
-- [docs/operator.md](docs/operator.md): 오퍼레이터 설계
-- [docs/adr/README.md](docs/adr/README.md): 결정 기록(ADR) 색인
-- [docs/known-limitations.md](docs/known-limitations.md): 알려진 한계
-- [docs/checks/runs.md](docs/checks/runs.md): 실제 실행 기록
+전체 목록은 [docs/README.md](docs/README.md)에 있습니다. 어떤 문서가 지금 기준이고 어떤 것이 지난 기록인지도 거기에 적혀 있습니다.
+
+| 찾는 것 | 문서 |
+|---|---|
+| 알려진 한계 | [docs/known-limitations.md](docs/known-limitations.md) |
+| 정의와 역할별 설계 | [docs/design/](docs/design/): [정의](docs/design/00-definition.md), [전체 설계](docs/design/01-overview.md), [코디네이터](docs/design/coordinator.md), [어드바이저](docs/design/advisor.md), [오퍼레이터](docs/design/operator.md), [워커](docs/design/worker.md), [리뷰어](docs/design/reviewer.md) |
+| 관제탑 화면 | [docs/app-screen.md](docs/app-screen.md) |
+| 결정과 그 까닭 | [ADR 색인](docs/adr/README.md), [소유자 결정](docs/checks/owner-decisions.md) |
+| 계획과 진행 상태 | [docs/plans/](docs/plans/) |
+| 생긴 문제와 해결 | [docs/checks/problem-log.md](docs/checks/problem-log.md) |
+| 시험·실행 기록 | [docs/checks/](docs/checks/), Rust 이식 기록은 [docs/checks/rust/](docs/checks/rust/) |
+| 버전별 변경 | [CHANGELOG.md](CHANGELOG.md), [docs/releases/](docs/releases/) |
+| 하네스 사용법 | [harness/README.ko.md](harness/README.ko.md) |
+| 에이전트가 따르는 규칙 | [AGENT.md](AGENT.md)(이 저장소에서 일할 때), `harness/<역할>/AGENT.md`(하네스의 각 역할) |

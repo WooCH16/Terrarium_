@@ -1,6 +1,6 @@
 ---
 name: operator-research
-description: 조사 모드 오퍼레이터가 조사 이슈 하나에 답하는 순서. 대상 프로젝트를 읽기만 하고 답·근거 위치·못 찾은 것·기준 커밋을 댓글로 올린다. launch.mjs가 조사 모드 세션의 지침에 오퍼레이터 규칙(AGENT.md) 뒤로 이 글을 붙인다.
+description: 조사 모드 오퍼레이터가 조사 이슈 하나에 답하는 순서. 대상 프로젝트를 읽기만 하고 답·근거 위치·못 찾은 것·기준 커밋을 댓글로 올린다. 하네스(`rust/src/port/launch.rs`)가 조사 모드 세션의 지침에 오퍼레이터 규칙(AGENT.md) 뒤로 이 글을 붙인다.
 user-invocable: false
 ---
 

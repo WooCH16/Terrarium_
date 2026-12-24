@@ -1,6 +1,6 @@
 ﻿# Rust 하네스 시험 대응표 (2단계 2-a)
 
-날짜: 2026-12-15. 계획: [plan-rust-harness.md](../plan-rust-harness.md). 이 표는 `node scripts/parity/test-map.mjs`가 만든다(시험 파일이 바뀌면 다시 만든다).
+날짜: 2026-12-15. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md). 이 표는 `node scripts/parity/test-map.mjs`가 만든다(시험 파일이 바뀌면 다시 만든다).
 "통과 기준: 시험 대응표 100%"의 분모가 되는 목록이다. 아래 상태 열은 옮길 때마다 갱신한다.
 
 ## 어떻게 대응시키나

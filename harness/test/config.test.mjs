@@ -10,7 +10,7 @@ const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (p) => JSON.parse(readFileSync(join(harnessDir, p), 'utf8'));
 const config = () => readJson('coordinator.config.json');
 
-// docs/01-overview.md 8절의 시작값(측정하지 않은 값). 코디네이터가 쓰는 것만 이 파일에 있다.
+// docs/design/01-overview.md 8절의 시작값(측정하지 않은 값). 코디네이터가 쓰는 것만 이 파일에 있다.
 test('8절 수치(코디네이터가 쓰는 값)가 설정 파일 한 곳에 있다', () => {
   const c = config();
   assert.equal(c.reworkLimitPerIssue, 5); // 결정 8-44

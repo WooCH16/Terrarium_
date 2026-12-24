@@ -1,4 +1,4 @@
-// 바뀐 파일에 닿는 시험 고르기(scripts/changed-tests.mjs). docs/plan-ci-merge-queue.md의 대응 규칙을 지킨다.
+// 바뀐 파일에 닿는 시험 고르기(scripts/changed-tests.mjs). docs/plans/plan-ci-merge-queue.md의 대응 규칙을 지킨다.
 // 가릴 수 없으면 전체다. 사례는 실제로 깨졌던 조합을 넣는다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,9 +23,9 @@ test('문서는 건너뛰지 않는다: 읽는 시험을 고른다', () => {
   has(pick('harness/worker/AGENT.md'), 'skills', 'worker-doc');
   has(pick('harness/reviewer/AGENT.md'), 'reviewer-doc', 'run-reviewer');
   has(pick('harness/coordinator/AGENT.md'), 'rules', 'config', 'skills');
-  has(pick('docs/01-overview.md'), 'rules');
-  has(pick('docs/operator.md'), 'operator-docs');
-  assert.equal(pick('docs/operator.md').all, false);
+  has(pick('docs/design/01-overview.md'), 'rules');
+  has(pick('docs/design/operator.md'), 'operator-docs');
+  assert.equal(pick('docs/design/operator.md').all, false);
 });
 
 test('공용 파일, 설정, 시험 도우미, 스크립트, CI, 모르는 경로는 전체', () => {
@@ -33,7 +33,7 @@ test('공용 파일, 설정, 시험 도우미, 스크립트, CI, 모르는 경�
     'harness/test/helpers/cli-trap.mjs', 'scripts/test.mjs', '.github/workflows/ci.yml', 'package.json', 'app/package.json', 'harness/fixtures/memo/cli.mjs', 'something/new.bin', 'harness/operator/removed-module.mjs']) {
     assert.equal(pick(p).all, true, p);
   }
-  assert.equal(pick('docs/operator.md', 'scripts/parity/oracle/operator/protocol.mjs').all, true, '하나라도 전체면 전체');
+  assert.equal(pick('docs/design/operator.md', 'scripts/parity/oracle/operator/protocol.mjs').all, true, '하나라도 전체면 전체');
 });
 
 test('시험 파일 하나는 그 파일만, 지운 시험 파일과 루트 문서는 시험이 없고, 앱은 앱 시험', () => {

@@ -1,4 +1,4 @@
-//! 3단계 시험용 서버 시제품(제품 코드가 아니다, docs/plan-rust-harness.md 3단계).
+//! 3단계 시험용 서버 시제품(제품 코드가 아니다, docs/plans/plan-rust-harness.md 3단계).
 //! 서버 하나가 오퍼레이터·워커 세션을 Job 개체로 묶어 맡고, 세션별 역할 판정(policy)을 한곳에서 낸다.
 //!   trial-server serve --config <harness.json>   로컬(127.0.0.1) JSON 줄 서버. 시작하면 stdout에 {"port":..,"control":".."} 한 줄.
 //!   trial-server check                           훅 클라이언트: 표준입력의 훅 입력을 서버에 묻고 종료 0/2. 서버를 못 찾으면 2(닫힘).

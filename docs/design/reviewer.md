@@ -1,8 +1,8 @@
 # 리뷰어 설계
 
-- 규칙 문서: [`harness/reviewer/AGENT.md`](../harness/reviewer/AGENT.md). 그 문서의 `## Jev 질문` 절을 `jev-review.mjs`가 읽어 판정 질문을 만든다.
+- 규칙 문서: [`harness/reviewer/AGENT.md`](../../harness/reviewer/AGENT.md). 그 문서의 `## Jev 질문` 절을 `rust/src/port/jev_review.rs`가 읽어 판정 질문을 만든다.
 - 스킬: `harness/reviewer/skills/reviewer-verdict`(판정 순서). Jev는 프롬프트를 읽지 않으므로 주입되지 않는 절차 문서다. 질문 문장은 옮겨 적지 않는다(`test/skills.test.mjs`가 막음).
-- 실행 코드: `harness/operator/run-reviewer.mjs`(실행, 기록, 댓글), `jev-review.mjs`(코드 검사, 질문, 결정), `jev.mjs`(API 호출)
+- 실행 코드: `rust/src/port/cmd/run_reviewer.rs`(실행, 기록, 댓글), `rust/src/port/jev_review.rs`(코드 검사, 질문, 결정), `rust/src/port/jev.rs`(API 호출). `harness/operator/run-reviewer.mjs`는 하네스 실행 파일을 부르는 진입 파일이다
 - 결정: ADR 0002(리뷰어가 두 곳을 거른다), ADR 0006(조언 판정), ADR 0008(Jev와 라우팅). ADR 0004의 모델 순환은 0008로 대체됐다. `pi-워커-리뷰어.md`는 그 전의 계획(안)이다.
 
 ## 1. 개요
@@ -44,7 +44,7 @@
 
 - 질문 문장의 기준은 규칙 문서의 `## Jev 질문` 절이다. 줄이 빠지면 판정하지 않고 오류다.
 - 모든 질문이 예(`yes` 이상)일 때만 허용이다. 아니오(`no` 이하)나 애매(그 사이)가 하나라도 있으면 거부이고, 그 질문과 확률이 거부 이유가 된다. 판정 댓글에는 질문마다의 확률 표가 붙는다.
-- 리뷰어는 늘 워커(claude, gemini, muse)와 다른 제공사이므로 "워커와 다른 리뷰어" 규칙(ADR 0004)은 저절로 지켜진다.
+- 리뷰어는 늘 워커(claude, gemini, muse, opencode)와 다른 제공사이므로 "워커와 다른 리뷰어" 규칙(ADR 0004)은 저절로 지켜진다.
 
 ## 6. 한도와 실패
 

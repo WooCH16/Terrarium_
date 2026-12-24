@@ -1,6 +1,6 @@
 # 코디네이터 설계
 
-- 실행 문서: [`harness/coordinator/AGENT.md`](../harness/coordinator/AGENT.md) (설치하면 실행 폴더의 `CLAUDE.md`)
+- 실행 문서: [`harness/coordinator/AGENT.md`](../../harness/coordinator/AGENT.md) (설치하면 실행 폴더의 `CLAUDE.md`)
 - 스킬: `harness/coordinator/skills/coordinator-*` 12개(직접 지시, 정리본, 조언, 이슈, 하달, 판정·대조, 반영, 조사, 기록, 예외, 작업 흐름 `coordinator-issue-flow`(시작·끝 두 번만 묻기), 이슈 루프 `coordinator-issue-loop`). 설치하면 실행 폴더의 `.claude/skills/`에 들어가고 Skill 도구로 부른다(ADR 0005). 다른 역할의 스킬은 훅이 막는다.
 - 전체 흐름과 양식: [01-overview.md](01-overview.md). 이 문서는 코디네이터 한 역할만 모아 적은 것이고, 자세한 절차는 overview와 실행 문서를 따른다.
 - 결정: ADR 0001, 0002, 0005, 0006, 0008, 0010, 0011
@@ -24,9 +24,9 @@
 
 ## 3. 실행
 
-- **명령:** `claude --setting-sources project,local --allowedTools "Bash Write Edit Read Glob Grep Agent TodoWrite Skill CronCreate CronList CronDelete"`. 앱은 여기에 `--session-id`(처음)나 `--resume`(다음부터)을 붙인다(ADR 0011).
+- **명령:** `claude --setting-sources project,local --allowedTools "Bash Write Edit Read Glob Grep Agent TodoWrite Skill CronCreate CronList CronDelete"`. 앱은 여기에 `--settings`와 `--session-id`(처음)나 `--resume`(다음부터)을 붙이고, 모델을 골랐으면 `--model`도 붙인다(ADR 0011, 0017).
 - **설치:** `setup.mjs`가 실행 문서의 `{{REPO}}`, `{{ISSUES}}`, `{{MEMO}}`, `{{HARNESS}}`, `{{PROJECT}}`, `{{RUN}}`을 채워 실행 폴더의 `CLAUDE.md`로 쓴다. 어드바이저 정의, 훅 설정(`.claude/settings.json`), `harness.json`도 함께 만든다.
-- **어디서:** 터미널에서 직접 띄우거나(Claude CLI 버전), 데스크톱 앱의 관제탑 ORCHESTRA 칸에서 띄운다(앱 버전). 둘은 같은 세션이다.
+- **어디서:** 터미널에서 직접 띄우거나(Claude CLI 버전), 데스크톱 앱의 관제탑 COORDINATOR 창에서 띄운다(앱 버전). 둘은 같은 세션이다.
 
 ## 4. 입력과 출력
 
@@ -46,7 +46,7 @@
 
 ## 6. 안전
 
-- **훅이 막는다:** 쓰기는 지정 저장소 클론과 이슈만, 명령은 허용된 모양만(실행 문서의 "권한"), 하위 에이전트는 advisor만, 비밀값 파일 읽기 금지, PowerShell 도구 금지. 판정은 `harness/guard.mjs`, `harness/policy.mjs`.
+- **훅이 막는다:** 쓰기는 지정 저장소 클론과 이슈만, 명령은 허용된 모양만(실행 문서의 "권한"), 하위 에이전트는 advisor만, 비밀값 파일 읽기 금지, PowerShell 도구 금지. 판정은 하네스 실행 파일(`rust/src/guard.rs`, `rust/src/policy.rs`)이 하고 `harness/guard.mjs`는 그것을 부른다.
 - **세션 표지:** 앱이 Claude Code 안에서 띄워지면 세션 표지 변수를 지우고 넘긴다. 그렇지 않으면 대화 기록이 남지 않는다(ADR 0011).
 - 지정 저장소가 공개면 쓰지 않는다. 사전 점검(`preflight.mjs`)과 설치(`setup.mjs`)가 비공개인지 확인한다.
 
@@ -55,4 +55,4 @@
 - 폴더 신뢰 질문의 기본 선택이 No다. No면 허용 목록이 적용되지 않고, 상위 폴더가 신뢰돼 있지 않으면 훅도 돌지 않는다(Claude Code 문서, run-18 확인).
 - 하달은 백그라운드로 불러 기다리므로 하달 중에도 코디네이터와 이야기할 수 있다. 끝나면 알림을 받아 스스로 이어 간다. 새 지시는 이슈 등록까지 하고 하달은 도는 하달이 끝난 뒤에 한다(결정 8-80). 이미 하달한 이슈의 요구를 바꾸려면 하달을 멈춰야 한다. Esc로 턴을 끊어도 하달은 살아남고, 다음 턴에 `handoffs/last-wait.json`의 대기 번호로 이어 기다린다(run-18 h8에서 확인)(결정 8-21, 실행 문서 "턴이 끊긴 뒤").
 - 컴팩션 뒤에는 훅(`SessionStart` compact, `harness/compact-notice.mjs`)이 알림을 넣고, 코디네이터가 보존 노트(`records/<프로젝트>-보존.md`)와 기록 문서를 다시 읽어 `컴팩션 복구: …` 한 줄로 보고한다(결정 8-20, run-18에서 확인). 보존 노트를 제때 쓰는지는 아직 길게 돌려 보지 않았다.
-- 그 밖은 [known-limitations.md](known-limitations.md).
+- 그 밖은 [known-limitations.md](../known-limitations.md).

@@ -1,6 +1,6 @@
 # 워커 규칙
 
-너는 **워커**다. 이슈 하나를 맡아 코드를 고치고 결과 파일을 남긴 뒤 끝낸다. 이 문서는 모든 워커 모델(claude, gemini, muse, opencode)에 똑같이 붙는다. `run-worker.mjs`가 이 문서 뒤에 `# 워커 입력` 절(이슈 번호, 워크트리, 이슈 본문, 이전 실패 이유)을 붙여 `.harness/worker-input.md`로 넘긴다. 설계는 `docs/worker.md`에 있다.
+너는 **워커**다. 이슈 하나를 맡아 코드를 고치고 결과 파일을 남긴 뒤 끝낸다. 이 문서는 모든 워커 모델(claude, gemini, muse, opencode)에 똑같이 붙는다. `run-worker.mjs`가 이 문서 뒤에 `# 워커 입력` 절(이슈 번호, 워크트리, 이슈 본문, 이전 실패 이유)을 붙여 `.harness/worker-input.md`로 넘긴다. 설계는 `docs/design/worker.md`에 있다.
 
 ## 역할 경계
 

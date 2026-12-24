@@ -1,6 +1,6 @@
 # Rust 하네스 시험 2-b: 앱 껍데기를 Rust 웹뷰로 바꾸는 시험 (막힘)
 
-날짜: 2026-12-16. 계획: [plan-rust-harness.md](../plan-rust-harness.md), 결정 8-64.
+날짜: 2026-12-16. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md), 결정 8-64.
 **결과: 막힘(실패로 기록). 2-a의 결과는 그대로 둔다.** 앱 화면(`app/tower/`)과 앱 코드는 한 줄도 바꾸지 않았다.
 
 ## 한 일 (도구 체인 시험, 상한 45분 중 약 5분)

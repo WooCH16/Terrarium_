@@ -1,6 +1,6 @@
 # Rust 하네스 시험 2단계 2-a 중간 결과 (안전장치 이식)
 
-날짜: 2026-12-15. 계획: [plan-rust-harness.md](../plan-rust-harness.md), 기준선: [rust-harness-baseline.md](rust-harness-baseline.md), 시험 대응표: [rust-test-map.md](rust-test-map.md).
+날짜: 2026-12-15. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md), 기준선: [rust-harness-baseline.md](rust-harness-baseline.md), 시험 대응표: [rust-test-map.md](rust-test-map.md).
 **범위: 안전장치 판정(`policy.mjs`·`profiles.mjs`)과 훅 진입점(`guard.mjs`)만 Rust로 옮겼다.** 하달 준비·워커 실행·합치기·설치·사전 점검(약 6,000줄)은 아직 Node다. 아래 수치는 이 범위의 것이다.
 실제 모델 호출은 2회 썼다(2 / 5): 실제 Claude Code 훅 시험 1회, 실제 워커 호출 수·메모리 측정 1회.
 

@@ -1,4 +1,4 @@
-// 설정 화면의 Gemini 워커(docs/plan-agy-worker.md 5단계). 설정은 실행 폴더의 operator.local.json에 둔다.
+// 설정 화면의 Gemini 워커(docs/plans/plan-agy-worker.md 5단계). 설정은 실행 폴더의 operator.local.json에 둔다.
 // agy는 비동기로만 부른다(동기로 부르면 창이 "응답 없음"이 된다). 상태와 한도 읽기는 모델을 부르지 않는다.
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

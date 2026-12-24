@@ -40,7 +40,7 @@
     // 오퍼레이터 컴퓨터 목록(이름과 주소)
     computers: () => invoke('computers:get'),
     saveComputers: (computers) => invoke('computers:set', { computers }),
-    // 오퍼레이터를 돌릴 곳(docs/plan-remote-operator.md). 토큰은 넣기만 하고 읽지 못한다
+    // 오퍼레이터를 돌릴 곳(docs/plans/plan-remote-operator.md). 토큰은 넣기만 하고 읽지 못한다
     remote: {
       get: () => invoke('remote:get'),
       set: (name) => invoke('remote:set', { name }),

@@ -261,7 +261,7 @@ ustc 1.100.1(GNU 호스트)이 MSVC 없이 순수 Rust 코드를 링크하는 �
 ### 40. Rust 웹뷰 껍데기(2-b)가 이 PC의 도구로 빌드되지 않음 (남음, 2026-12-16)
 - **문제 내용:** `wry`+`tao`로 만든 최소 웹뷰 창이 `error calling dlltool 'dlltool.exe': program not found`로 빌드되지 않는다.
 - **원인:** GNU 호스트의 Windows 바인딩 크레이트가 MinGW의 `dlltool`을 요구한다. 이 PC에는 MinGW도 Visual Studio C++ 구성 요소도 없다.
-- **해결방안:** 정하지 않음. 후보: llvm-mingw를 사용자 범위로 설치하거나 Visual Studio C++ 도구를 설치한다. 둘 다 결정 8-66의 허용 범위 밖이라 하지 않았다. 도구가 풀려도 `window.terrarium` 약 40개, ConPTY, 자동 업데이트 이식이 남는다([rust-shell-2b.md](rust-shell-2b.md)).
+- **해결방안:** 정하지 않음. 후보: llvm-mingw를 사용자 범위로 설치하거나 Visual Studio C++ 도구를 설치한다. 둘 다 결정 8-66의 허용 범위 밖이라 하지 않았다. 도구가 풀려도 `window.terrarium` 약 40개, ConPTY, 자동 업데이트 이식이 남는다([rust-shell-2b.md](rust/rust-shell-2b.md)).
 - **이유:** `cargo build` 오류 출력, 그리고 Rust 도구 폴더·Git·MSYS2·LLVM에서 `dlltool`을 찾아 없음을 확인했다.
 ### 41. 함수 호출 기록 훅이 실제 환경 변수를 기록함 (해결, 2026-12-16)
 - **문제 내용:** Rust 대조용 코퍼스를 만들려고 함수 인자를 기록했더니, `workerEnv`를 부르는 시험이 실제 `process.env`를 넘겨 사용자 이름이 든 환경 변수 전체가 기록 원본(임시 폴더)과 첫 코퍼스에 들어갔다. 커밋 전에 개인 문자열 검사(139건)로 발견했다. 커밋·전송된 것은 없다.

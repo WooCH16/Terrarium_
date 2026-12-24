@@ -1,4 +1,4 @@
-// 설정의 코디네이터·오퍼레이터·워커 탭(docs/plan-multi-model.md). 고른 실행 폴더에만 적용되고 [저장] 때 적는다.
+// 설정의 코디네이터·오퍼레이터·워커 탭(docs/plans/plan-multi-model.md). 고른 실행 폴더에만 적용되고 [저장] 때 적는다.
 // app.js보다 먼저 읽힌다: 여기서는 이름만 만들고, app.js의 $·el·T·markDirty는 불릴 때 쓴다.
 const MODEL_ROLES = ['coordinator', 'operator', 'worker'];
 const MODEL_ICONS = { claude: 'claude', gemini: 'antigravity', muse: 'meta' }; // 없는 회사는 글자로

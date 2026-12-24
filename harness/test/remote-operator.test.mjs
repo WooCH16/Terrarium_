@@ -1,4 +1,4 @@
-// 원격 오퍼레이터(docs/plan-remote-operator.md): 가짜 ssh·scp로 이 PC의 다른 폴더를 원격 컴퓨터처럼 쓴다.
+// 원격 오퍼레이터(docs/plans/plan-remote-operator.md): 가짜 ssh·scp로 이 PC의 다른 폴더를 원격 컴퓨터처럼 쓴다.
 // run-operator·wait-operator·stop-operator의 모양은 그대로이고, 설정 파일(HARNESS_OPERATOR_REMOTE)만 다르다.
 import { nativeTest as test, nativeExe } from './helpers/native-exe.mjs';
 import assert from 'node:assert/strict';

@@ -1,6 +1,6 @@
 # Pi 사용 결정 (워커·리뷰어)
 
-> 이 문서는 근거 기록이다. 결정은 [ADR 0004](adr/0004-pi-worker-reviewer.md)(채택됨, 2026-11-18)를 따른다. 아래 "아직 정하지 않은 것"의 "Pi냐 Gemini냐"는 ADR 0004가 "Pi 하네스 + 모델(Claude, Gemini, Muse)"로 정리했다. "열린 항목 2.9"(`open-issues.md`)는 이 저장소에 없다.
+> 이 문서는 근거 기록이다. 결정은 [ADR 0004](../adr/0004-pi-worker-reviewer.md)(채택됨, 2026-11-18)를 따르되, 리뷰어 실행은 [ADR 0008](../adr/0008-jev-reviewer-routing.md)(Jev)이, claude 워커 실행은 [ADR 0015](../adr/0015-claude-worker-claude-code.md)(Claude Code)가 대체했다. 아래 "아직 정하지 않은 것"의 "Pi냐 Gemini냐"는 ADR 0004가 "Pi 하네스 + 모델(Claude, Gemini, Muse)"로 정리했다. "열린 항목 2.9"(`open-issues.md`)는 이 저장소에 없다.
 
 이 문서는 저장소 문서에서 확인되지 않은 내용을 프로젝트 소유자의 결정으로 보충한 것입니다. 저장소 `docs/`와 `docs/adr/`에는 "Pi"라는 말이 없었습니다(2026-11-18 검색 기준).
 

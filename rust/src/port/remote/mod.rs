@@ -1,4 +1,4 @@
-//! 오퍼레이터를 다른 컴퓨터에서 돌린다(docs/plan-remote-operator.md). 이 파일은 이 PC 쪽이다.
+//! 오퍼레이터를 다른 컴퓨터에서 돌린다(docs/plans/plan-remote-operator.md). 이 파일은 이 PC 쪽이다.
 //! 앱의 설정(HARNESS_OPERATOR_REMOTE가 가리키는 파일)이 켜져 있을 때만 끼어들고, 아니면 명령은 전과 똑같이 이 PC에서 돈다.
 pub mod agent;
 pub mod files;

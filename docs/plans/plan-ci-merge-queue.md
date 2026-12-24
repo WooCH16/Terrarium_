@@ -63,7 +63,7 @@ GitHub의 머지 큐 기능은 쓰지 않는다.
 | 역할 문서(`harness/**/*.md`) | 역할 문서를 읽는 시험 전부와, 실행 중에 그 문서를 읽는 모듈에 닿는 시험 |
 | 저장소 루트의 `*.md`, `.claude/` 문서 | `check`만(읽는 시험이 없다) |
 | `app/` | 앱 논리 시험 |
-| 공용 모듈(`protocol.mjs`, `report.mjs`, `policy.mjs`), 설정 JSON, 시험 도우미, `scripts/`, `.github/` | 전체 |
+| 공용 모듈(`scripts/parity/oracle/`의 `operator/protocol.mjs`, `operator/report.mjs`, `policy.mjs`), 설정 JSON, 시험 도우미, `scripts/`(`scripts/parity/oracle/` 제외), `.github/` | 전체 |
 | 위에 없는 경로 | 전체 |
 
 공용 모듈과 설정을 전체로 두는 이유: 결정 8-44에서 라벨과 재작업 한도를 바꿨을 때, 직접 관련 없어 보이는 시험 파일들이 느린 시험에서야 깨졌다.
@@ -84,7 +84,7 @@ GitHub의 머지 큐 기능은 쓰지 않는다.
 | 바뀐 파일 | 고르는 시험 | 느린 시험 |
 |---|---|---|
 | `CHANGELOG.md`, `app/` 화면 | 0 (앱은 앱 논리 시험) | 0 |
-| `docs/operator.md` | 7 | 0 |
+| `docs/design/operator.md` | 7 | 0 |
 | `result-draft.mjs` | 2 | 0 |
 | `setup.mjs` | 6 | 1 |
 | `jev-review.mjs` | 9 | 1 |

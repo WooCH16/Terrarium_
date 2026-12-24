@@ -24,7 +24,7 @@
 
 | 세션 | 생기는 때 | 상태 |
 |---|---|---|
-| 어드바이저 `adv-<k>` | 코디네이터(`agent_type` 없음)의 `Agent` 도구 줄. 코디네이터는 advisor만 부를 수 있다(policy.mjs) | 어드바이저 줄이 오면 WORKING, `run-reviewer --advice`면 REVIEWING. Jev 조언 판정이 `허용`이거나 코디네이터가 Agent 아닌 도구를 다시 쓰면 DONE |
+| 어드바이저 `adv-<k>` | 코디네이터(`agent_type` 없음)의 `Agent` 도구 줄. 코디네이터는 advisor만 부를 수 있다(rust/src/policy.rs) | 어드바이저 줄이 오면 WORKING, `run-reviewer --advice`면 REVIEWING. Jev 조언 판정이 `허용`이거나 코디네이터가 Agent 아닌 도구를 다시 쓰면 DONE |
 | 오퍼레이터 `op-h<N>` | 앱을 켠 뒤(또는 새 실행 뒤) 새로 생긴 하달 폴더, 또는 앱을 켤 때 도는 하달 | 세션 프로세스가 살아 있으면 WORKING, 끝난 시각이 있으면 DONE(`sessionOk: false`면 ERROR), 멈춤(`stopped.json`)·끊김(프로세스 없음)은 ERROR |
 | 워커 `wk-h<N>-<이슈>` | `workers.jsonl`의 `start` 줄. 모델을 못 골라 `end`만 있는 이슈는 워커가 아니다 | `end`가 없으면 WORKING, `end`의 상태가 `완료`면 DONE, 그 밖(막힘, 실패)은 ERROR |
 
@@ -64,10 +64,10 @@
 - **한 줄 요약(위쪽 사용량 단추, 설정 팝업의 사용량 구역):** Claude와, `agy`를 켠 실행 폴더의 Antigravity를 아이콘과 대표 %로 한 줄에 보입니다. 대표 %는 컨텍스트를 뺀 한도 창 중 쓴 양이 가장 큰 값이고, 못 읽으면 "–"입니다. 30초마다 읽고 ↻로 바로 다시 읽습니다.
 - **계정별 한도(사용량 단추를 누름):** 창에 **간략**(기본)과 **상세** 탭이 있습니다. 간략은 계정마다 한 줄(이름, 초기화까지 남은 시간, 대표 %)이고, 못 읽는 계정은 % 대신 짧은 이유("한도를 알려 주지 않음", "첫 답 뒤 표시" 등)를 흐리게 적습니다. 줄을 누르면 그 계정의 막대와 안내가 펼쳐지고, 상세 탭은 모든 계정을 펼친 채로 보입니다. 맨 아래 "계정 관리…"는 설정의 계정 탭을 엽니다. 연결된 계정마다 읽을 수 있는 한도만 보입니다(`app/lib/limits.mjs`, `limits:get`). Claude는 위 statusline 값(5시간·주간·컨텍스트), GitHub는 `gh api rate_limit`의 REST API 남은 횟수(1분 기억)를 막대로 보입니다. Antigravity(Gemini API 키)·Jev는 키 보관 여부만 보입니다. Pi(anthropic·meta)는 한도를 알려 주는 길이 없어 이 창에 넣지 않습니다(0.3.10부터. Pi 로그인 상태는 설정 → 계정과 사전 점검이 보입니다). 이 둘은 제공사가 남은 한도를 알려 주는 길이 없어 막대를 그리지 않고 그렇게 적습니다. 다만 지금 실행 폴더가 gemini 워커를 `agy`로 켰으면(ADR 0014) Antigravity 줄은 `agy usage`(모델 호출 없음, 1분 기억)의 5시간·주간 한도를 Claude처럼 쓴 양 막대로 보입니다. 키 값과 자격 증명은 읽지 않습니다.
 - **계정:** GitHub 로그인 이름(`gh api user`, 5분 기억), 실행 폴더의 지정 저장소, 사전 점검 통과 여부.
-- **워커 모델:** 하네스가 이슈마다 정합니다(Jev 라우팅). 화면에서는 보기만 합니다.
-- **설정 화면:** 왼쪽 메뉴(검색, 에이전트, 계정, 오퍼레이터 컴퓨터, 실행 폴더 설치, 진행 기록)와 오른쪽 카드로 되어 있습니다. 에이전트 화면은 Claude Code·Antigravity CLI·Pi를 이 컴퓨터에서 찾았는지, 실행 파일 경로, 하네스 설정의 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 보입니다(`app/lib/agents.mjs`, Rust 껍데기는 `agents:list`). 회사 로고는 `app/renderer/icons/`에 있습니다. 여기서 바꿀 수 있는 것은 Gemini 워커를 부르는 방법과 동시 워커 수뿐입니다.
-- **오퍼레이터 컴퓨터:** 오퍼레이터를 띄울 다른 컴퓨터를 `+`로 더해 적어 둡니다(이름과 주소, 사용자와 포트는 선택, 32대까지). [저장]을 눌러야 `prefs.json`의 `computers`에 적힙니다. 암호는 저장하지 않습니다. 그 아래 "오퍼레이터를 돌릴 곳"에서 등록한 컴퓨터를 고르면 다음 하달부터 오퍼레이터와 워커가 그쪽에서 돕니다([plan-remote-operator.md](plan-remote-operator.md)). 고른 값은 앱 데이터의 `operator-remote.json`에, Claude 토큰은 Windows 암호화로 잠근 `operator-remote-token.bin`에 있습니다. Rust 판에만 있습니다.
-- **동시 워커 수(설정 → 에이전트):** 실행 폴더마다 **자동**(기본) 또는 1~6개를 고르고, 고르면 바로 저장합니다(`worker-limit.json`). 자동은 처음에 보수적으로 2개 이하이고, 워커가 돌 때 이 컴퓨터의 메모리·CPU 변화를 재서 워커 1개당 비용(최근 20회의 중앙값)을 학습해 한도를 맞춥니다(`worker-resources.json`, 5회 모이기 전에는 2개 이하). 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다(`run-worker`의 자리 받기, `harness/operator/worker-slots.mjs`). 칸 아래 한 줄이 지금 한도와 학습 상황을 보입니다.
+- **워커 모델:** 이슈마다의 배정은 하네스가 정합니다(Jev 라우팅). 쓸 회사와 모델은 설정 → 모델 → 워커에서 고릅니다(ADR 0017, Rust 판).
+- **설정 화면:** 왼쪽 메뉴(검색, 에이전트, 계정, 오퍼레이터 컴퓨터, 모델(코디네이터·오퍼레이터·워커, Rust 판에만), 실행 폴더 설치, 진행 기록)와 오른쪽 카드로 되어 있습니다. 에이전트 화면은 Claude Code·Antigravity CLI·Pi를 이 컴퓨터에서 찾았는지, 실행 파일 경로, 하네스 설정의 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 보입니다(`app/lib/agents.mjs`, Rust 껍데기는 `agents:list`). 회사 로고는 `app/renderer/icons/`에 있습니다. 여기서 바꿀 수 있는 것은 Gemini 워커를 부르는 방법과 동시 워커 수뿐입니다.
+- **오퍼레이터 컴퓨터:** 오퍼레이터를 띄울 다른 컴퓨터를 `+`로 더해 적어 둡니다(이름과 주소, 사용자와 포트는 선택, 32대까지). [저장]을 눌러야 `prefs.json`의 `computers`에 적힙니다. 암호는 저장하지 않습니다. 그 아래 "오퍼레이터를 돌릴 곳"에서 등록한 컴퓨터를 고르면 다음 하달부터 오퍼레이터와 워커가 그쪽에서 돕니다([plan-remote-operator.md](plans/plan-remote-operator.md)). 고른 값은 앱 데이터의 `operator-remote.json`에, Claude 토큰은 Windows 암호화로 잠근 `operator-remote-token.bin`에 있습니다. Rust 판에만 있습니다.
+- **동시 워커 수(설정 → 에이전트):** 실행 폴더마다 **자동**(기본) 또는 1~6개를 고르고, 고르면 바로 저장합니다(`worker-limit.json`). 자동은 처음에 보수적으로 2개 이하이고, 워커가 돌 때 이 컴퓨터의 메모리·CPU 변화를 재서 워커 1개당 비용(최근 20회의 중앙값)을 학습해 한도를 맞춥니다(`worker-resources.json`, 5회 모이기 전에는 2개 이하). 한도에 닿으면 새 워커는 실패하지 않고 자리가 날 때까지 기다립니다(`run-worker`의 자리 받기, `rust/src/port/worker_slots.rs`). 칸 아래 한 줄이 지금 한도와 학습 상황을 보입니다.
 
 ## 6. 화면 다루기
 
@@ -102,7 +102,7 @@
 
 ## 8. 시험
 
-- `cd app && npm test`: `test/` 아래 시험 12개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, `agents`, `tower`, `computers`)를 돕니다. `tower`(화면 JS)를 뺀 11개는 Electron 판의 `app/lib`를 보며, 같은 시험이 Rust에도 있습니다([대응표](checks/app-test-port.md)). 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
+- `cd app && npm test`: `test/` 아래 시험 12개(`lib`, `flow`, `testgo`, `updater`, `limits`, `links`, `robust`, `gemini`, `workerlimit`, `agents`, `tower`, `computers`)를 돕니다. `tower`(화면 JS)를 뺀 11개는 Electron 판의 `app/lib`를 보며, 같은 시험이 Rust에도 있습니다([대응표](checks/rust/app-test-port.md)). 기록 → 이벤트(`flow`), `/tpreview`(옛 이름 `/testgo`도 됨) 시간표와 입력 가로채기(`testgo`), 업데이트 알림 상태(`updater`), 한도 창(`limits`), 동시 워커 수 설정(`workerlimit`) 같은 것을 봅니다. 기록은 하네스의 기록 함수(`writeDispatch`, `logWorker`)로 씁니다.
 - `node rust/shell/test/run.mjs`: Rust 판의 단위 시험, 연결부 계약, 스모크, 키 저장, statusline, 창 시험을 돌립니다. 스모크 그림은 `app/out/smoke-rust/`.
 - `cd app && npm run smoke`(Electron 판): 진짜 앱 창을 띄우고 입력 이벤트로 움직입니다. 코디네이터는 가짜(`test/fake-coordinator.mjs`)라 모델·네트워크·GitHub를 부르지 않습니다. 하달 한 번에 딱 필요한 세션(어드바이저 1, 하달한 두 팀의 오퍼레이터, 워커 2)만 뜨는지, 끝난 세션이 사라지는지, Jev 판정 때 Jev 표시가 켜지는지, 하위 세션 없는 차례에는 아무것도 뜨지 않는지, 새 지시가 화면을 비우지 않는지, 세션이 도는 동안 창을 닫으면 경고가 뜨는지, `/tpreview`(짧게 15초로 돌림), 업데이트 알림 띠, 사용량 화면, 동시 워커 수 설정 칸, 설정의 에이전트 화면과 검색, 앱 버전 표시, 설정의 오퍼레이터 컴퓨터 등 58개를 봅니다. 결과와 그림은 `app/out/smoke/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.

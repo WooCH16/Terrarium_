@@ -1,6 +1,6 @@
 name: Release build
 
-# 설치 파일을 GitHub의 러너에서 만들고, SignPath 설정이 있으면 서명까지 한다(docs/plan-code-signing.md).
+# 설치 파일을 GitHub의 러너에서 만들고, SignPath 설정이 있으면 서명까지 한다(docs/plans/plan-code-signing.md).
 # 손으로만 시작한다. 릴리스를 만들거나 올리지 않는다: 결과는 워크플로 산출물(installer)로만 남는다.
 on:
   workflow_dispatch:

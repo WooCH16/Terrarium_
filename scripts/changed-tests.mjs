@@ -1,4 +1,4 @@
-// 바뀐 파일에 닿는 시험 고르기(docs/plan-ci-merge-queue.md). 의존성 없이 node만 쓴다.
+// 바뀐 파일에 닿는 시험 고르기(docs/plans/plan-ci-merge-queue.md). 의존성 없이 node만 쓴다.
 // 가릴 수 없으면 전체를 고른다: 놓치는 쪽보다 더 돌리는 쪽으로 틀린다.
 // - 코드: import·new URL·띄우는 스크립트 이름으로 만든 의존 관계를 거꾸로 따라가 닿는 시험을 고른다.
 // - 문서: 실행 중에 읽는 모듈(MODULE_READS)과 직접 읽는 시험(TEST_READS)을 표로 적는다. 문서를 읽는 곳을 새로 만들면 여기에 더한다.

@@ -1,4 +1,4 @@
-//! 실행 폴더에서 역할마다 고른 모델(models.local.json, docs/plan-multi-model.md "설정에서 역할별 모델 고르기").
+//! 실행 폴더에서 역할마다 고른 모델(models.local.json, docs/plans/plan-multi-model.md "설정에서 역할별 모델 고르기").
 //! 파일이 없으면 아무것도 바꾸지 않는다. 있는데 틀리면 기본값으로 넘어가지 않고 이유를 적고 멈춘다.
 //! operator.local.json에 넣지 않는다: 0.3.15는 그 파일에서 모르는 키를 보면 하달을 모두 멈춘다.
 use regex::Regex;

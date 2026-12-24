@@ -64,7 +64,7 @@ if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), q
     node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
     // 진입 파일을 Node 쪽으로 돌려 비교하던 대조 여섯(진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인)은 결정 8-77에서 지웠다.
-    // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/node-removal-inventory.md.
+    // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/rust/node-removal-inventory.md.
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
     }
   }

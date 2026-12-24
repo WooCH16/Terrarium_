@@ -39,7 +39,7 @@ function workScripts(config) {
     'wait-operator.mjs': { '--wait': (v) => /^[0-9a-f]{12}$/.test(v), required: ['--wait'] },
     // 결과 보고서 초안(기준을 글자 그대로 옮긴 표, run-8 R8-2).
     'result-draft.mjs': { '--handoff': handoff, '--issue': (v) => NUM.test(v), required: ['--handoff', '--issue'] },
-    // 워커의 질문을 오퍼레이터가 정할 수 없을 때 어드바이저에게 올린다(docs/plan-worker-escalation.md). 질문 파일 경로는 받지 않는다.
+    // 워커의 질문을 오퍼레이터가 정할 수 없을 때 어드바이저에게 올린다(docs/plans/plan-worker-escalation.md). 질문 파일 경로는 받지 않는다.
     'ask-advisor.mjs': { '--handoff': handoff, '--issue': (v) => NUM.test(v), required: ['--handoff', '--issue'] },
   };
 }

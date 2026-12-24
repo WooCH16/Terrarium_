@@ -1,6 +1,6 @@
 # 계획: 하네스를 Rust로 바꾸는 시험과 서버 방식 시험
 
-상태: **시험 끝, 소유자 판단 대기**(소유자 결정 8-63 ~ 8-67). 결론은 [rust-harness-report.md](checks/rust-harness-report.md). 브랜치 `WooCH16/rust-harness`에서만 한다. beta와 배포판은 건드리지 않는다.
+상태: **시험 끝.** 그 뒤 소유자가 전체 이식을 정했다(결정 8-68, [plan-rust-port.md](plan-rust-port.md)). 이 시험은 소유자 결정 8-63 ~ 8-67이다. 결론은 [rust-harness-report.md](../checks/rust/rust-harness-report.md). 브랜치 `WooCH16/rust-harness`에서만 한다. beta와 배포판은 건드리지 않는다.
 이 문서는 컨텍스트가 끊겨도 이어 가도록 단계별 상태와 다음 할 일을 수시로 갱신한다.
 
 ## 목표
@@ -37,11 +37,11 @@ Terrarium의 병목을 먼저 잰다. 그다음 (1) 하네스 전체를 Rust로 
 | 단계 | 상태 | 메모 |
 |---|---|---|
 | 맨 먼저(결정 기록·이 문서) | 끝 | 결정 8-63~8-65, 커밋 `d405956` |
-| 1 병목 측정 | 끝(기준선) | [rust-harness-baseline.md](checks/rust-harness-baseline.md). 하달 25건 중앙값 141초, 하네스 몫은 준비 12초(9.8%, `gh` 30번이 원인)와 안전장치 호출당 65ms. 모델 호출 0회 사용 |
-| 2-a Rust 하네스 | **진행 중**(안전장치까지 끝) | 안전장치(policy·profiles·guard)를 Rust로 이식하고 판정 코퍼스 1,759건·변형 약 19만 건·guard.test.mjs 22개·CLI 1,085개 대조가 모두 일치. 시작 74ms→24ms, 메모리 52MB→3.4MB. 결과: [rust-harness-after.md](checks/rust-harness-after.md). 옮기지 않은 것: 하달 준비·워커 실행·합치기·설치·사전 점검(대응표의 함수 540개 시험) |
-| 2-b Rust 웹뷰 껍데기 | **막힘**(실패로 기록) | wry+	ao가 GNU 호스트에서 dlltool.exe 없음으로 빌드 안 됨. MinGW/VS C++ 설치는 허용 범위 밖. [rust-shell-2b.md](checks/rust-shell-2b.md). 2-a는 유지 |
-| 3 서버 방식 | **끝**(시제품 14개 검사 통과) | [rust-server-trial.md](checks/rust-server-trial.md). 이득은 서버가 아니라 Job 개체 감독자에서 나옴 |
-| 비교 보고서 | 아직 | `docs/checks/` |
+| 1 병목 측정 | 끝(기준선) | [rust-harness-baseline.md](../checks/rust/rust-harness-baseline.md). 하달 25건 중앙값 141초, 하네스 몫은 준비 12초(9.8%, `gh` 30번이 원인)와 안전장치 호출당 65ms. 모델 호출 0회 사용 |
+| 2-a Rust 하네스 | **끝**(이 시험에서는 안전장치까지, 나머지는 [plan-rust-port.md](plan-rust-port.md)) | 안전장치(policy·profiles·guard)를 Rust로 이식하고 판정 코퍼스 1,759건·변형 약 19만 건·guard.test.mjs 22개·CLI 1,085개 대조가 모두 일치. 시작 74ms→24ms, 메모리 52MB→3.4MB. 결과: [rust-harness-after.md](../checks/rust/rust-harness-after.md). 옮기지 않은 것: 하달 준비·워커 실행·합치기·설치·사전 점검(대응표의 함수 540개 시험) |
+| 2-b Rust 웹뷰 껍데기 | **막힘**(실패로 기록) | wry+	ao가 GNU 호스트에서 dlltool.exe 없음으로 빌드 안 됨. MinGW/VS C++ 설치는 허용 범위 밖. [rust-shell-2b.md](../checks/rust/rust-shell-2b.md). 2-a는 유지 |
+| 3 서버 방식 | **끝**(시제품 14개 검사 통과) | [rust-server-trial.md](../checks/rust/rust-server-trial.md). 이득은 서버가 아니라 Job 개체 감독자에서 나옴 |
+| 비교 보고서 | 끝 | [rust-harness-report.md](../checks/rust/rust-harness-report.md) |
 
 모델 호출 사용 횟수: **2 / 5**(실제 Claude Code 훅 시험 1회, 실제 워커 호출 수·메모리 1회, 2026-12-16). 남은 4회 배분안(어드바이저 검토 반영): 단일 하달 전후 비교는 효과(1~5초)가 하달 길이 편차(45~1,366초)에 묻혀 버리므로 하지 않는다. 3단계 서버 방식의 실제 세션 1~2회, 예비 2회.
 

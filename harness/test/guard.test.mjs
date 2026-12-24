@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs');
-// GUARD_TEST_CMD=<실행 파일>이면 guard.mjs 대신 그 실행 파일(Rust 이식)에 같은 시험을 돌린다(docs/plan-rust-harness.md 2-a).
+// GUARD_TEST_CMD=<실행 파일>이면 guard.mjs 대신 그 실행 파일(Rust 이식)에 같은 시험을 돌린다(docs/plans/plan-rust-harness.md 2-a).
 const spawnGuard = (args, opts) => (process.env.GUARD_TEST_CMD ? spawnSync(process.env.GUARD_TEST_CMD, args, opts) : spawnSync(process.execPath, [guard, ...args], opts));
 
 const madeRuns = [];

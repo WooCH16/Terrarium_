@@ -48,7 +48,7 @@ try {
     const norm = (s) => s.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
     const same = want === have;
     const sameNorm = norm(want) === norm(have);
-    // 알려진 차이(정책 결과에 영향이 없다고 확인함, docs/checks/rust-harness-after.md):
+    // 알려진 차이(정책 결과에 영향이 없다고 확인함, docs/checks/rust/rust-harness-after.md):
     //  - 점·공백으로 끝나는 이름: Windows는 같은 파일로 보지만 Node는 없는 파일로 보고 그대로 둔다. Rust는 실제 파일로 풀어 점·공백이 사라진다.
     //    정책(워커 보호 이름 검사)은 끝의 점·공백을 어차피 떼고 비교한다.
     //  - 드라이브 상대 경로('C:', 'C:foo'): Node는 환경 변수 '=C:'에 남은 옛 작업 폴더를 쓰고 Rust는 실제 현재 폴더를 쓴다.

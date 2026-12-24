@@ -398,7 +398,7 @@ export function decide(input, config, deps) {
     }
     const role = roleOf(input, config);
     if (role === 'operator-work') return decideOperatorWork(input, config, deps, PROFILE_HELPERS);
-    // 조사 모드는 웹을 읽으므로(웹 글이 지시처럼 보일 수 있다) 비밀값 파일도 읽지 못하게 훅으로 막는다(작업 모드·워커는 docs/operator.md 9.3대로 참조 가능).
+    // 조사 모드는 웹을 읽으므로(웹 글이 지시처럼 보일 수 있다) 비밀값 파일도 읽지 못하게 훅으로 막는다(작업 모드·워커는 docs/design/operator.md 9.3대로 참조 가능).
     if (role === 'operator-research' && (tool === 'Read' || tool === 'Grep' || tool === 'Glob')) { const s = secretReadCheck(input, config, deps); if (s) return s; }
     if (role === 'operator-research') return decideOperatorResearch(input, config, deps, PROFILE_HELPERS);
     if (role === 'operator-reflect') return decideOperatorReflect(input, config, deps, PROFILE_HELPERS);

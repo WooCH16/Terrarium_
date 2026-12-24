@@ -1,4 +1,4 @@
-// 기준 구현(scripts/parity/oracle/) 중 "남는 소비자"가 닿는 묶음과 닿지 않는 묶음(삭제 후보)을 가른다(결정 8-78, docs/checks/node-removal-inventory.md).
+// 기준 구현(scripts/parity/oracle/) 중 "남는 소비자"가 닿는 묶음과 닿지 않는 묶음(삭제 후보)을 가른다(결정 8-78, docs/checks/rust/node-removal-inventory.md).
 //   node scripts/parity/oracle-consumers.mjs
 // 남는 소비자 = 명령 시험(command-tests.mjs의 PORTED 시험 파일) + harness/test 밖의 모든 JS(대조 스크립트·앱·e2e·stubs·진입 파일) + 시험 도우미.
 // 닿는다 = 소비자에서 상대 가져오기를 따라가거나 따옴표로 둘러싼 모듈 경로(예: load('operator/x.mjs'))를 쓰는 곳이 있다.

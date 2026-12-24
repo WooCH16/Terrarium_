@@ -1,6 +1,6 @@
 # Rust 하네스 시험 3단계: "서버 하나가 세션을 맡는" 구조 시험
 
-날짜: 2026-12-16. 계획: [plan-rust-harness.md](../plan-rust-harness.md), 결정 8-63.
+날짜: 2026-12-16. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md), 결정 8-63.
 **결과: 14개 항목 모두 통과. 그러나 이것은 가짜 오퍼레이터·워커로 한 시제품 시험이다.** 모델 호출 0회(합계 1 / 5 그대로), `gh` 호출 0회.
 시제품: `rust/src/bin/trial_server.rs`(약 330줄, 제품 코드가 아님), 시험: `scripts/server-trial/run-trial.mjs`.
 
