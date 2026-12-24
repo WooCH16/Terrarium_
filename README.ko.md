@@ -201,4 +201,4 @@ node scripts/check.js          # CI 검사
 | 시험·실행 기록 | [docs/checks/](docs/checks/), Rust 이식 기록은 [docs/checks/rust/](docs/checks/rust/) |
 | 버전별 변경 | [CHANGELOG.md](CHANGELOG.md), [docs/releases/](docs/releases/) |
 | 하네스 사용법 | [harness/README.ko.md](harness/README.ko.md) |
-| 에이전트가 따르는 규칙 | [AGENT.md](AGENT.md)(이 저장소에서 일할 때), `harness/<역할>/AGENT.md`(하네스의 각 역할) |
+| 에이전트가 따르는 규칙 | [AGENT.md](AGENT.md)(이 저장소에서 일할 때. `CLAUDE.md`와 `AGENTS.md`는 이 파일을 가리키기만 합니다), `harness/<역할>/AGENT.md`(하네스의 각 역할) |

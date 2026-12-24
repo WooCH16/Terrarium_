@@ -201,4 +201,4 @@ The full list is in [docs/README.md](docs/README.md), which also says which docu
 | Test and run records | [docs/checks/](docs/checks/); Rust port records are in [docs/checks/rust/](docs/checks/rust/) |
 | Changes by version | [CHANGELOG.md](CHANGELOG.md), [docs/releases/](docs/releases/) |
 | Using the harness | [harness/README.md](harness/README.md) |
-| Rules agents follow | [AGENT.md](AGENT.md) (working on this repository), `harness/<role>/AGENT.md` (each harness role) |
+| Rules agents follow | [AGENT.md](AGENT.md) (working on this repository; `CLAUDE.md` and `AGENTS.md` only point to it), `harness/<role>/AGENT.md` (each harness role) |
