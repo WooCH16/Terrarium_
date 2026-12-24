@@ -149,7 +149,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<(), (i32, Stri
     let key = match host.value("jevKey") {
         Some(k) => truthy(Some(&k)).then(|| js_str(Some(&k))),
         None => {
-            let mut all: Env = std::env::vars().collect();
+            let mut all = super::process_env();
             all.extend(env.clone());
             find_jev_key(&all, Some(&run), Some(&harness)).map_err(fail)?.map(|(k, _)| k)
         }

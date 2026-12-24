@@ -51,7 +51,7 @@ pub fn run(call: Call) -> Out {
         Err(code) => return failed(format!("spawn {} {code}", call.bin)),
     };
     command.args(call.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut env: Env = std::env::vars().collect();
+    let mut env = crate::port::cmd::process_env();
     for (k, v) in call.env {
         env.retain(|name, _| !name.eq_ignore_ascii_case(k));
         env.insert(k.clone(), v.clone());

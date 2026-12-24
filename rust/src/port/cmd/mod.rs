@@ -51,8 +51,9 @@ pub fn run_dir(env: &Env) -> String {
 }
 
 /// 원본의 launchSession은 main에 넘긴 env가 아니라 process.env를 읽는다.
+/// 유니코드가 아닌 값은 대체 글자로 바꿔 담는다(std::env::vars()는 그런 변수가 하나만 있어도 멈춘다).
 pub fn process_env() -> Env {
-    std::env::vars().collect()
+    std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect()
 }
 
 pub fn read_json(file: &str) -> Result<Value, String> {
@@ -139,5 +140,49 @@ pub fn find(name: &str) -> Option<(Main, &'static [&'static str])> {
         "local-enqueue" => Some((merge_adapter::adapter_enqueue, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         "local-land" => Some((merge_adapter::adapter_land, &["write", "runTests", "isStopped", "now", "afterTest", "beforeFinal"])),
         _ => None,
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::os::windows::ffi::OsStringExt;
+
+    // 유니코드가 아닌 값이 든 환경 변수 하나 때문에 멈추면 안 된다. 다른 시험에 섞이지 않게 도우미 시험을 자식으로 띄운다.
+    fn helper_passes_with_a_broken_variable(helper: &str) -> bool {
+        let broken = std::ffi::OsString::from_wide(&[0x61, 0xD800, 0x62]);
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &format!("port::cmd::tests::{helper}")])
+            .env("TERRARIUM_TEST_BROKEN", broken)
+            .env("TERRARIUM_TEST_INTACT", "그대로")
+            .output()
+            .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("1 passed"))
+    }
+
+    #[test]
+    fn a_broken_variable_does_not_stop_process_env() {
+        assert!(helper_passes_with_a_broken_variable("helper_process_env"));
+    }
+    #[test]
+    fn helper_process_env() {
+        if std::env::var_os("TERRARIUM_TEST_BROKEN").is_none() {
+            return;
+        }
+        let env = process_env();
+        assert!(env["TERRARIUM_TEST_BROKEN"] == "a\u{FFFD}b" && env["TERRARIUM_TEST_INTACT"] == "그대로");
+    }
+
+    #[test]
+    fn a_broken_variable_does_not_stop_the_app_from_running_programs() {
+        assert!(helper_passes_with_a_broken_variable("helper_app_run"));
+    }
+    #[test]
+    fn helper_app_run() {
+        if std::env::var_os("TERRARIUM_TEST_BROKEN").is_none() {
+            return;
+        }
+        let args = ["/d", "/c", "exit 0"].map(String::from);
+        let out = crate::app::services::run(crate::app::services::Call { bin: "cmd", args: &args, env: &[], cwd: None, timeout: std::time::Duration::from_secs(20) });
+        assert!(out.ok());
     }
 }
