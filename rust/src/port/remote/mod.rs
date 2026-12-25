@@ -3,11 +3,13 @@
 pub mod agent;
 pub mod files;
 pub mod link;
+pub mod pipe;
 pub mod secrets;
+pub mod server;
 pub mod wire;
 
 use self::files::{handoff_refs, has_commit, is_handoff, is_handoff_ref, is_record, sha256, write_file};
-use self::link::{open, Link, LinkError, Target};
+use self::link::{open, open_as, Link, LinkError, Target};
 use crate::job::process_alive;
 use crate::jsx::{get, js_str, truthy};
 use crate::port::background::{read_bg, write_bg};
@@ -20,6 +22,7 @@ use crate::port::host::Host;
 use crate::port::launch::{cleanup_handoff, default_git, fwd, is_stopped};
 use crate::port::models;
 use crate::port::sys;
+use crate::port::worker_slots::read_setting;
 use serde_json::{json, Map, Value};
 use sha1::{Digest, Sha1};
 use std::path::Path;
@@ -35,7 +38,7 @@ const GIVE_UP: Duration = Duration::from_secs(30 * 60);
 
 // ---- 설정 ----
 
-/// 앱이 쓰는 설정 파일의 모양: { on, computer: { name, host, user, port }, tokenFile }
+/// 앱이 쓰는 설정 파일의 모양: { on, computer: { name, host, user, port }, tokenFile, server }
 pub fn read_target(file: &str) -> Result<Option<Target>, String> {
     if !Path::new(file).exists() {
         return Ok(None);
@@ -44,7 +47,7 @@ pub fn read_target(file: &str) -> Result<Option<Target>, String> {
     let v = read_json(file).map_err(broken)?;
     match v.get("on") {
         Some(Value::Bool(false)) => Ok(None),
-        Some(Value::Bool(true)) => Target::from_value(v.get("computer").unwrap_or(&Value::Null), js_str(v.get("tokenFile"))).map(Some).map_err(broken),
+        Some(Value::Bool(true)) => Target::from_value(v.get("computer").unwrap_or(&Value::Null), js_str(v.get("tokenFile"))).map(|t| Some(Target { server: v.get("server") == Some(&Value::Bool(true)), ..t })).map_err(broken),
         _ => Err(broken("모양이 다릅니다".into())),
     }
 }
@@ -237,7 +240,7 @@ fn begin(link: &mut Link, p: &Prepared, handoff: &str, argv: &[String]) -> Resul
     }
     let head = json!({
         "op": "begin", "run": p.id, "harness": harness, "handoff": handoff, "project": p.project, "repo": p.repo, "refs": refs, "base": base,
-        "local": local, "models": p.models, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "trains": trains, "args": argv, "env": p.env,
+        "local": local, "models": p.models, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "workerLimit": read_setting(&p.run), "trains": trains, "args": argv, "env": p.env,
     });
     Ok(text(&link.ask(&head, &bundle, LONG)?.head, "token"))
 }
@@ -283,6 +286,7 @@ fn save_result(p: &Follow, head: &Value, bundle: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// target은 끊긴 뒤 다시 붙을 곳이다. 하달의 상태는 파일에 있으므로 서버 없이 붙는다: 서버가 죽거나 꺼져도 결과를 받는다.
 struct Follow {
     run: String,
     memo: String,
@@ -353,6 +357,9 @@ fn follow(p: &Follow, mut link: Option<Link>, env: &Env, host: &mut dyn Host) ->
 fn dispatch(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Result<i32, String> {
     let p = prepare(argv, env, t, host)?;
     let mut link = open(t, &current_exe(), env).map_err(LinkError::text)?;
+    if t.server && !["ok", "started"].contains(&text(&link.server, "state").as_str()) {
+        host.write_err(&format!("오퍼레이터 서버를 쓰지 못해 서버 없이 하달합니다: {}", one_line(&text(&link.server, "why"))));
+    }
     let lock = NumberLock::take(&p.run)?;
     let handoff = next_handoff(&p.run).map_err(|e| e.to_string())?;
     let folder = format!("{}/handoffs/{handoff}", p.run);
@@ -373,7 +380,7 @@ fn dispatch(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resu
     record["token"] = json!(token);
     write_pretty(&record_file(&p.run, &handoff), &record)?;
     drop(lock);
-    let f = Follow { run: p.run, memo: p.memo, handoff, id: p.id, project: p.project, base: p.base, issues: p.issues, token, target: t.clone() };
+    let f = Follow { run: p.run, memo: p.memo, handoff, id: p.id, project: p.project, base: p.base, issues: p.issues, token, target: Target { server: false, ..t.clone() } };
     let code = follow(&f, Some(link), env, host)?;
     // 원격이 하달을 만들기 전에 끝났다(예: 팀이 섞임): 이 PC에서처럼 번호를 쓰지 않은 것으로 둔다
     if !Path::new(&format!("{folder}/dispatch.json")).exists() && !is_stopped(&f.run, &f.handoff) {
@@ -484,6 +491,32 @@ pub fn stop(argv: &[String], env: &Env, host: &mut dyn Host) -> Option<i32> {
         Ok(3)
     })();
     Some(said(result, host).unwrap_or(2))
+}
+
+// ---- 오퍼레이터 서버(앱이 1시간마다 확인한다) ----
+
+/// 서버를 확인하고 없으면 띄운다. again이면 답하지 않는 서버를 끝내고 다시 띄운다.
+/// { state: ok | started | hung | failed | unreachable | refused, why?, startedAt?, handoffs? }
+pub fn server_look(t: &Target, exe: &str, env: &Env, again: bool) -> Value {
+    let asked = open_as(t, if again { server::AGAIN } else { server::JOIN }, exe, env).and_then(|mut l| {
+        let mut seen = l.server.clone();
+        if ["ok", "started"].contains(&text(&seen, "state").as_str()) {
+            let status = l.ask(&json!({ "op": "status" }), &[], SHORT)?.head;
+            seen["handoffs"] = status["handoffs"].clone();
+        }
+        Ok(seen)
+    });
+    match asked {
+        Ok(seen) if seen.is_object() => seen,
+        Ok(_) => json!({ "state": "failed", "why": "그 컴퓨터의 프로그램이 서버를 모릅니다" }),
+        Err(LinkError::Lost(e)) => json!({ "state": "unreachable", "why": e }),
+        Err(LinkError::Refused(e)) => json!({ "state": "refused", "why": e }),
+    }
+}
+/// 서버를 끝낸다. 도는 하달은 그대로 돈다.
+pub fn server_off(t: &Target, exe: &str, env: &Env) -> Result<(), String> {
+    let l = open_as(t, server::OFF, exe, env).map_err(LinkError::text)?;
+    if l.server["state"] == "off" { Ok(()) } else { Err(text(&l.server, "why")) }
 }
 
 // ---- 연결 확인(앱의 단추) ----

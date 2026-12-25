@@ -6,6 +6,10 @@ use terrarium_harness::port::exec::{block_handle_inheritance, Env};
 use terrarium_harness::port::host::RealHost;
 use terrarium_harness::port::{cmd, launch::fwd, remote};
 
+/// 켜기 전에는 보통 할당기다. 오퍼레이터 서버만 켠다(wipe.rs)
+#[global_allocator]
+static MEMORY: terrarium_harness::wipe::Wiping = terrarium_harness::wipe::Wiping;
+
 fn main() {
     block_handle_inheritance();
     let mut args = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
@@ -18,7 +22,10 @@ fn main() {
     let env: Env = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
     // 원격 오퍼레이터(docs/plans/plan-remote-operator.md): 설정이 꺼져 있으면 아래 명령들은 전과 똑같이 이 PC에서 돈다
     if name == "remote-agent" {
-        std::process::exit(remote::agent::main(&env));
+        std::process::exit(remote::agent::main(&argv, &env));
+    }
+    if name == remote::server::COMMAND {
+        std::process::exit(remote::server::main());
     }
     // 앱 없이 토큰을 잠가 둘 때(시험): remote-token <파일>, 값은 표준 입력
     if name == "remote-token" {
@@ -29,10 +36,19 @@ fn main() {
         }
         std::process::exit(if saved.is_ok() { 0 } else { 2 });
     }
-    // 앱의 [연결 확인]과 같은 일: remote-check <설정 파일>. 결과는 JSON 한 줄
-    if name == "remote-check" {
+    // 앱의 [연결 확인]·서버 확인·서버 끄기와 같은 일: remote-check | server-check | server-off <설정 파일>. 결과는 JSON 한 줄
+    if ["remote-check", "server-check", "server-off"].contains(&name.as_str()) {
         let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();
         let r = match remote::read_target(argv.first().map(String::as_str).unwrap_or_default()) {
+            Ok(Some(t)) if name == "server-check" => {
+                let mut seen = remote::server_look(&t, &exe, &env, argv.iter().any(|a| a == "--again"));
+                seen["ok"] = serde_json::json!(seen["state"] == "ok" || seen["state"] == "started");
+                seen
+            }
+            Ok(Some(t)) if name == "server-off" => {
+                let r = remote::server_off(&t, &exe, &env);
+                serde_json::json!({ "ok": r.is_ok(), "error": r.err() })
+            }
             Ok(Some(t)) => remote::check(&t, &exe, &env),
             Ok(None) => serde_json::json!({ "ok": false, "error": "원격 오퍼레이터가 켜져 있지 않습니다." }),
             Err(e) => serde_json::json!({ "ok": false, "error": e }),

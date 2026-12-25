@@ -12,9 +12,10 @@ use crate::port::config::LOCAL_CONFIG_NAME;
 use crate::port::model_exec::launcher;
 use crate::port::models::MODELS_FILE;
 use crate::port::sys;
+use crate::port::worker_slots::{setting_file, write_setting};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -28,9 +29,18 @@ fn hex(s: &str, len: usize) -> bool {
     s.len() == len && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-struct Agent {
-    root: String,
-    env: Env,
+pub struct Agent {
+    pub root: String,
+    pub env: Env,
+    /// 오퍼레이터 서버 안이면 그 서버가 뜬 시각(server.rs)
+    pub server: Option<String>,
+}
+
+/// 이 실행 폴더에서 도는 하달
+fn running(run: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(format!("{run}/handoffs")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.retain(|h| is_handoff(h) && handoff_running(run, h));
+    names
 }
 
 impl Agent {
@@ -60,6 +70,16 @@ impl Agent {
         out.insert("memoryMb".into(), json!([total / 1_048_576, free / 1_048_576]));
         out.insert("cores".into(), json!(sys::cores()));
         Value::Object(out)
+    }
+
+    /// 서버의 상태: 언제 떴고 무엇이 도는가. 모델이나 GitHub를 부르지 않는다.
+    fn status(&self) -> Value {
+        let mut handoffs = Vec::new();
+        for e in std::fs::read_dir(format!("{}/runs", self.root)).into_iter().flatten().flatten() {
+            let id = e.file_name().to_string_lossy().into_owned();
+            handoffs.extend(running(&format!("{}/runs/{id}", self.root)).into_iter().map(|h| json!({ "run": id, "handoff": h })));
+        }
+        json!({ "pid": std::process::id(), "startedAt": self.server, "handoffs": handoffs })
     }
 
     /// 하네스 파일 목록을 받아 없거나 다른 것의 이름을 돌려준다. 실행 파일은 자기 자신과 같으면 복사한다.
@@ -151,6 +171,10 @@ impl Agent {
                 None => drop(std::fs::remove_file(format!("{run}/{name}"))),
             }
         }
+        match head.get("workerLimit").and_then(Value::as_i64) {
+            Some(n) => write_setting(&run, Some(n))?,
+            None => drop(std::fs::remove_file(setting_file(&run))),
+        }
         write_file(&format!("{run}/handoffs/no-report.json"), &pretty(head.get("noReport").filter(|v| v.is_object()).unwrap_or(&json!({}))))?;
         for (h, train) in head.get("trains").and_then(Value::as_object).into_iter().flatten().filter(|(h, _)| is_handoff(h)) {
             write_file(&format!("{run}/handoffs/{h}/train.json"), &pretty(train))?;
@@ -160,7 +184,9 @@ impl Agent {
         let entry = Entry { exe: format!("{harness}/{EXE}"), command: "run-operator".into(), script: "run-operator.mjs".into() };
         let env = self.child_env(&run, head);
         let mut said = Vec::new();
-        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true, alone: false }, &mut |l| said.push(l.to_string()))?;
+        // 서버는 연결의 작업 개체를 이미 빠져나왔다. 바깥에 빠져나가기를 막는 작업 개체가 하나 더 있으면(GitHub 러너) 또 나가려다 실패한다
+        let outside_job = self.server.is_none();
+        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job, alone: false }, &mut |l| said.push(l.to_string()))?;
         let token = std::fs::read(last_wait_file(&run, "last-wait")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| text(&v, "token")).unwrap_or_default();
         if token.is_empty() {
             return Err("원격에서 하달을 시작하지 못했습니다.".into());
@@ -274,11 +300,8 @@ impl Agent {
     /// 이 PC의 실행 폴더에 해당하는 원격 사본을 모두 지운다.
     fn clean(&self, head: &Value) -> Result<Value, String> {
         let run = self.run_dir(head)?;
-        for e in std::fs::read_dir(format!("{run}/handoffs")).into_iter().flatten().flatten() {
-            let h = e.file_name().to_string_lossy().into_owned();
-            if is_handoff(&h) && handoff_running(&run, &h) {
-                return Err(format!("{h}가 아직 돌고 있어 지우지 않았습니다."));
-            }
+        if let Some(h) = running(&run).first() {
+            return Err(format!("{h}가 아직 돌고 있어 지우지 않았습니다."));
         }
         match std::fs::remove_dir_all(&run) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("원격 사본을 지우지 못했습니다: {e}")),
@@ -301,25 +324,42 @@ fn branches(run: &str, project: &str, handoff: &str, base: &str) -> Result<(Map<
     Ok((refs, bundle))
 }
 
-pub fn main(env: &Env) -> i32 {
+/// remote-agent [server…]. 인자가 있으면 이 컴퓨터의 오퍼레이터 서버에 이어 준다.
+pub fn main(args: &[String], env: &Env) -> i32 {
+    match args.first() {
+        Some(mode) => super::server::relay(mode, env),
+        None => direct(env, Value::Null),
+    }
+}
+/// 서버 없이 이 프로세스가 처리한다. server는 서버를 쓰지 못한 까닭.
+pub fn direct(env: &Env, server: Value) -> i32 {
     let root = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| fwd(&d.to_string_lossy()))).unwrap_or_default();
-    let agent = Agent { root, env: env.clone() };
+    let agent = Agent { root, env: env.clone(), server: None };
     let mut out = std::io::stdout();
-    let mut input = std::io::BufReader::new(std::io::stdin());
-    if send(&mut out, &json!({ "hello": PROTOCOL }), &[]).is_err() {
+    if send(&mut out, &json!({ "hello": PROTOCOL, "server": server }), &[]).is_err() {
         return 1;
     }
+    serve(&agent, &mut std::io::BufReader::new(std::io::stdin()), &mut out)
+}
+
+/// 부탁을 차례로 처리한다. 상대가 닫으면 끝난다.
+pub fn serve(agent: &Agent, input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
     loop {
-        let m = match recv(&mut input, &|| {}) {
+        let m = match recv(input, &|| {}) {
             Ok(Some(m)) => m,
             Ok(None) => return 0,
             Err(e) => {
-                let _ = send(&mut out, &json!({ "error": e }), &[]);
+                let _ = send(out, &json!({ "error": e }), &[]);
                 return 1;
             }
         };
         let answer = match text(&m.head, "op").as_str() {
             "check" => Ok(agent.tools()),
+            "status" => Ok(agent.status()),
+            "quit" if agent.server.is_some() => {
+                let _ = send(out, &json!({}), &[]);
+                super::server::leave(&agent.root);
+            }
             "sync" => agent.sync(&m.head),
             "put" => agent.put(&m),
             "refs" => agent.refs(&m.head),
@@ -327,14 +367,14 @@ pub fn main(env: &Env) -> i32 {
             "settle" => agent.settle(&m.head),
             "stop" => agent.stop(&m.head),
             "clean" => agent.clean(&m.head),
-            "follow" => match agent.follow(&m.head, &mut out) {
+            "follow" => match agent.follow(&m.head, out) {
                 Ok(()) => continue,
                 Err(e) => Err(e),
             },
             _ => Err("원격 프로그램이 모르는 부탁입니다. 앱을 업데이트하세요.".into()),
         };
         let reply = answer.unwrap_or_else(|e| json!({ "error": e }));
-        if send(&mut out, &reply, &[]).is_err() {
+        if send(out, &reply, &[]).is_err() {
             return 1;
         }
     }

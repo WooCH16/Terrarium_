@@ -23,13 +23,15 @@ pub struct Target {
     pub user: String,
     pub port: Option<u64>,
     pub token_file: String,
+    /// 그 컴퓨터에 오퍼레이터 서버를 켜 두고 그것으로 하달한다
+    pub server: bool,
 }
 impl Target {
     /// 앱이 쓴 설정. 앱의 목록 검사(check_computers)를 다시 거쳐 명령줄에 들어갈 값을 믿는다.
     pub fn from_value(v: &Value, token_file: String) -> Result<Target, String> {
         let list = crate::app::services::check_computers(Some(&Value::Array(vec![v.clone()])))?;
         let text = |k: &str| js_str(list[0].get(k));
-        Ok(Target { name: text("name"), host: text("host"), user: text("user"), port: list[0]["port"].as_u64(), token_file })
+        Ok(Target { name: text("name"), host: text("host"), user: text("user"), port: list[0]["port"].as_u64(), token_file, server: false })
     }
 }
 
@@ -86,6 +88,8 @@ pub struct Link {
     messages: Receiver<Result<Msg, String>>,
     last: Arc<AtomicI64>,
     name: String,
+    /// 서버에 붙었는지, 못 붙었으면 까닭: { state, why?, pid?, startedAt? }. 서버를 쓰지 않으면 null
+    pub server: Value,
 }
 impl Drop for Link {
     fn drop(&mut self) {
@@ -101,11 +105,11 @@ enum Opened {
     NoAgent(String),
 }
 
-fn try_open(t: &Target, agent: &str, env: &Env) -> Result<Opened, LinkError> {
+fn try_open(t: &Target, agent: &str, mode: &str, env: &Env) -> Result<Opened, LinkError> {
     let (bin, mut args) = tool(env, "HARNESS_SSH_BIN", "ssh");
     args.push("-T".into());
     args.extend(options(t));
-    args.extend([t.host.clone(), format!(".terrarium-remote\\{agent} remote-agent")]);
+    args.extend([t.host.clone(), format!(".terrarium-remote\\{agent} remote-agent {mode}").trim_end().to_string()]);
     let mut cmd = new_command(&bin).map_err(|e| LinkError::Lost(e.into()))?;
     set_env(&mut cmd, env);
     let mut child = cmd.args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| LinkError::Lost(format!("ssh를 실행하지 못했습니다: {e}")))?;
@@ -142,9 +146,12 @@ fn try_open(t: &Target, agent: &str, env: &Env) -> Result<Opened, LinkError> {
             }
         }
     });
-    let mut link = Link { input: child.stdin.take(), child, messages, last, name: t.name.clone() };
+    let mut link = Link { input: child.stdin.take(), child, messages, last, name: t.name.clone(), server: Value::Null };
     match link.next(Duration::from_secs(60)) {
-        Ok(m) if m.head.get("hello").and_then(Value::as_u64) == Some(PROTOCOL) => Ok(Opened::Ready(link)),
+        Ok(m) if m.head.get("hello").and_then(Value::as_u64) == Some(PROTOCOL) => {
+            link.server = m.head.get("server").cloned().unwrap_or(Value::Null);
+            Ok(Opened::Ready(link))
+        }
         Ok(_) => Err(LinkError::Refused(format!("원격 컴퓨터 {}의 프로그램이 이 앱과 맞지 않습니다.", t.name))),
         Err(e) => {
             drop(link.input.take());
@@ -169,11 +176,15 @@ fn try_open(t: &Target, agent: &str, env: &Env) -> Result<Opened, LinkError> {
     }
 }
 
-/// 에이전트까지 연다. 없으면 폴더를 만들고 실행 파일을 올린 뒤 한 번 더 연다.
+/// 에이전트까지 연다. 서버를 켜 두기로 했으면 그 서버에 붙는다(없으면 그쪽에서 띄운다).
 pub fn open(t: &Target, exe: &str, env: &Env) -> Result<Link, LinkError> {
+    open_as(t, if t.server { super::server::JOIN } else { "" }, exe, env)
+}
+/// 에이전트가 없으면 폴더를 만들고 실행 파일을 올린 뒤 한 번 더 연다. mode는 remote-agent의 인자(server.rs).
+pub fn open_as(t: &Target, mode: &str, exe: &str, env: &Env) -> Result<Link, LinkError> {
     let bytes = std::fs::read(exe).map_err(|e| LinkError::Refused(format!("하네스 실행 파일을 읽지 못했습니다({exe}): {e}")))?;
     let agent = format!("agent-{}.exe", &sha256(&bytes)[..12]);
-    if let Opened::Ready(link) = try_open(t, &agent, env)? {
+    if let Opened::Ready(link) = try_open(t, &agent, mode, env)? {
         return Ok(link);
     }
     let run = |var: &str, name: &str, extra: Vec<String>| {
@@ -186,7 +197,7 @@ pub fn open(t: &Target, exe: &str, env: &Env) -> Result<Link, LinkError> {
     let _ = run("HARNESS_SSH_BIN", "ssh", vec!["-T".into(), t.host.clone(), "mkdir .terrarium-remote".into()]);
     let host = if t.host.contains(':') { format!("[{}]", t.host) } else { t.host.clone() };
     run("HARNESS_SCP_BIN", "scp", vec!["-q".into(), exe.to_string(), format!("{host}:.terrarium-remote/{agent}")]).map_err(|e| LinkError::Lost(explain(t, &e.stderr)))?;
-    match try_open(t, &agent, env)? {
+    match try_open(t, &agent, mode, env)? {
         Opened::Ready(link) => Ok(link),
         // Windows가 정책으로 막으면 이 말이 들어 있다(나머지 글자는 그 컴퓨터의 코드 페이지라 깨져 보인다)
         Opened::NoAgent(said) if said.contains("Device Guard") => Err(LinkError::Refused(format!("원격 컴퓨터 {}의 Windows가 서명 없는 이 프로그램을 막았습니다(스마트 앱 컨트롤 또는 앱 제어 정책). 판정은 앱 버전마다 달라질 수 있습니다. 다른 컴퓨터를 고르거나 이 PC에서 돌리세요.", t.name))),
@@ -249,7 +260,7 @@ mod tests {
 
     #[test]
     fn ssh_failures_say_what_to_do() {
-        let t = Target { name: "작업실".into(), host: "h".into(), user: String::new(), port: None, token_file: String::new() };
+        let t = Target { name: "작업실".into(), host: "h".into(), user: String::new(), port: None, token_file: String::new(), server: false };
         assert!(explain(&t, "x@h: Permission denied (publickey).").contains("공개 키"));
         assert!(explain(&t, "ssh: connect to host h port 22: Connection timed out").contains("닿지 못했습니다"));
         assert!(explain(&t, "").contains("이유를 받지 못함"));
