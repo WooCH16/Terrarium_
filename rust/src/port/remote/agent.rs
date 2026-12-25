@@ -126,7 +126,8 @@ impl Agent {
         Ok(json!({ "main": main }))
     }
 
-    fn begin(&self, m: &Msg) -> Result<Value, String> {
+    /// 토큰이 들어오는 유일한 부탁이다. 계속 떠 있는 서버는 받지 않고, 연결과 함께 끝나는 프로세스가 처리한다(server.rs의 relay).
+    pub fn begin(&self, m: &Msg) -> Result<Value, String> {
         let (head, run, handoff) = (&m.head, self.run_dir(&m.head)?, Agent::handoff(&m.head)?);
         let (harness, project) = (self.harness_dir(head)?, self.project(&run, head)?);
         let refs = head.get("refs").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -201,9 +202,7 @@ impl Agent {
         let entry = Entry { exe: format!("{harness}/{EXE}"), command: "run-operator".into(), script: "run-operator.mjs".into() };
         let env = self.child_env(&run, head);
         let mut said = Vec::new();
-        // 서버는 연결의 작업 개체를 이미 빠져나왔다. 바깥에 빠져나가기를 막는 작업 개체가 하나 더 있으면(GitHub 러너) 또 나가려다 실패한다
-        let outside_job = self.server.is_none();
-        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job, most: None }, &mut |l| said.push(l.to_string()))?;
+        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true, most: None }, &mut |l| said.push(l.to_string()))?;
         let token = std::fs::read(last_wait_file(&run, "last-wait")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| text(&v, "token")).unwrap_or_default();
         if token.is_empty() {
             return Err("원격에서 하달을 시작하지 못했습니다.".into());
@@ -380,6 +379,7 @@ pub fn serve(agent: &Agent, input: &mut dyn BufRead, out: &mut dyn Write) -> i32
             "sync" => agent.sync(&m.head),
             "put" => agent.put(&m),
             "refs" => agent.refs(&m.head),
+            "begin" if agent.server.is_some() => Err("서버는 토큰이 든 부탁을 받지 않습니다.".into()),
             "begin" => agent.begin(&m),
             "settle" => agent.settle(&m.head),
             "stop" => agent.stop(&m.head),

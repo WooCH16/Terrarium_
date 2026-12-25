@@ -6,10 +6,6 @@ use terrarium_harness::port::exec::{block_handle_inheritance, Env};
 use terrarium_harness::port::host::RealHost;
 use terrarium_harness::port::{cmd, launch::fwd, remote};
 
-/// 켜기 전에는 보통 할당기다. 오퍼레이터 서버만 켠다(wipe.rs)
-#[global_allocator]
-static MEMORY: terrarium_harness::wipe::Wiping = terrarium_harness::wipe::Wiping;
-
 fn main() {
     block_handle_inheritance();
     let mut args = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());

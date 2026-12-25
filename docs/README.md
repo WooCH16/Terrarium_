@@ -36,7 +36,7 @@
 
 ## 결정 (`adr/`)
 
-[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0019, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
+[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0020, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
 
 ## 계획 (`plans/`)
 

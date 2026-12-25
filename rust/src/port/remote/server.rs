@@ -1,5 +1,6 @@
-//! 오퍼레이터 서버(docs/plans/plan-operator-server.md): 원격 컴퓨터에 계속 떠서 하달을 시작시키고 상태를 답한다.
-//! 연결마다 뜨는 remote-agent는 표준 입출력을 서버의 파이프에 이어 주기만 한다. 서버를 띄우지 못하면 그 자리에서 전처럼 처리한다.
+//! 오퍼레이터 서버(docs/plans/plan-operator-server.md): 원격 컴퓨터에 계속 떠서 부탁을 처리하고 상태를 답한다.
+//! 연결마다 뜨는 remote-agent는 표준 입출력을 서버의 파이프에 이어 준다. 서버를 띄우지 못하면 그 자리에서 전처럼 처리한다.
+//! 토큰이 든 부탁(begin)만은 remote-agent가 직접 처리해, 계속 떠 있는 서버에는 토큰이 들어가지 않는다.
 //! 하달은 서버 안에 갇히지 않는다(분리 실행이고 상태는 파일에 있다). 서버가 죽거나 바뀌어도 도는 하달은 그대로 간다.
 use super::agent::{direct, serve, Agent, PROTOCOL};
 use super::files::{sha256, write_file};
@@ -57,7 +58,6 @@ impl Drop for Count {
 }
 
 pub fn main() -> i32 {
-    crate::wipe::turn_on();
     let (exe, root) = me();
     // 먼저 뜬 서버가 있으면 그쪽을 쓴다
     let Ok(mut door) = Listener::claim(&pipe_name(&exe)) else { return 3 };
@@ -209,8 +209,21 @@ pub fn relay(mode: &str, env: &Env) -> i32 {
         return 1;
     }
     let mut to = from.get_ref().clone();
+    let agent = Agent { root: me().1, env: env.clone(), server: None };
     std::thread::spawn(move || {
-        copy(&mut std::io::stdin(), &mut to);
+        let mut input = BufReader::with_capacity(256 * 1024, std::io::stdin());
+        while let Ok(Some(m)) = recv(&mut input, &|| {}) {
+            // 부탁과 답은 번갈아 오므로 서버의 답과 섞이지 않는다
+            let sent = if m.head["op"] == "begin" {
+                let reply = agent.begin(&m).unwrap_or_else(|e| json!({ "error": e }));
+                send(&mut std::io::stdout(), &reply, &[])
+            } else {
+                send(&mut to, &m.head, &m.body)
+            };
+            if sent.is_err() {
+                break;
+            }
+        }
         // SSH가 끊겼다: 서버와의 연결도 닫는다
         std::process::exit(0);
     });
