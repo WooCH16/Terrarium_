@@ -322,17 +322,21 @@ mod tests {
         let mut l = Listener::claim(&n).unwrap();
         let _c = Pipe::connect(&n).unwrap();
         let first = l.accept(Duration::from_secs(1)).unwrap().unwrap();
+        let shown_of = |sd: *mut u8| unsafe {
+            let mut text = std::ptr::null_mut();
+            assert_ne!(ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, &mut text, std::ptr::null_mut()), 0);
+            let len = (0..).take_while(|&i| *text.add(i) != 0).count();
+            String::from_utf16_lossy(std::slice::from_raw_parts(text, len))
+        };
+        // Windows는 어떤 사용자를 줄임말로 보인다(기본 관리자는 LA, GitHub 러너가 그렇다): 기대값도 같은 길로 글자로 바꾼다
+        let mut mine = std::ptr::null_mut();
+        let want = wide(&format!("D:P(A;;FA;;;{})", user_sid().unwrap()));
+        assert_ne!(unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(want.as_ptr(), 1, &mut mine, std::ptr::null_mut()) }, 0);
         // 처음 자리와 그다음 자리 모두
         for h in [first.raw(), l.waiting.as_raw_handle().cast()] {
-            let (mut sd, mut text, null) = (std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
-            let shown = unsafe {
-                assert_eq!(GetSecurityInfo(h, 6 /* SE_KERNEL_OBJECT */, 4, null, null, null, null, &mut sd), 0);
-                assert_ne!(ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, &mut text, std::ptr::null_mut()), 0);
-                let len = (0..).take_while(|&i| *text.add(i) != 0).count();
-                String::from_utf16_lossy(std::slice::from_raw_parts(text, len))
-            };
-            assert_eq!(shown.matches("(A;").count(), 1, "{shown}");
-            assert!(shown.starts_with("D:P(A;;") && shown.ends_with(&format!(";;;{})", user_sid().unwrap())), "{shown}");
+            let (mut sd, null) = (std::ptr::null_mut(), std::ptr::null_mut());
+            assert_eq!(unsafe { GetSecurityInfo(h, 6 /* SE_KERNEL_OBJECT */, 4, null, null, null, null, &mut sd) }, 0);
+            assert_eq!(shown_of(sd), shown_of(mine));
         }
     }
 

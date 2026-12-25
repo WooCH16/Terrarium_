@@ -29,11 +29,23 @@ test('확인: 없으면 띄우고, 있으면 그대로 두고, 죽었으면 다�
   assert.match(JSON.stringify(s.look()), /"state":"unreachable".*닿지 못했습니다/);
 });
 
-test('동시에 여럿이 붙어도 서버는 하나만 뜬다', async () => {
+test('그 컴퓨터에 아직 프로그램이 없을 때 여럿이 한꺼번에 붙어도 모두 붙고, 서버는 하나만 뜬다', async () => {
   const s = setup({ server: true });
-  s.off(); // 프로그램만 올려 둔다
   const seen = (await Promise.all([1, 2, 3, 4].map(() => s.start(['server-check', `${s.root}/remote.json`])))).map((r) => JSON.parse(r.stdout));
   assert.deepEqual(new Set(seen.map((r) => r.pid)), new Set([serverPid(s.home)]), JSON.stringify(seen));
+  // 올리던 임시 파일이 남지 않는다
+  assert.deepEqual(readdirSync(`${s.home}/.terrarium-remote`).filter((f) => !/^(agent-[0-9a-f]{12}\.exe|server\.json)$/.test(f)), []);
+});
+
+test('그 컴퓨터의 프로그램이 망가져 있으면 다시 올려 쓴다', () => {
+  const s = setup({ server: true });
+  s.look();
+  s.off();
+  const agent = agentOf(s);
+  writeFileSync(agent, '올리다 만 파일');
+  assert.equal(s.look().state, 'started');
+  assert.equal(agentOf(s), agent);
+  assert.ok(!readdirSync(`${s.home}/.terrarium-remote`).some((f) => f.endsWith('.tmp')));
 });
 
 test('서버로 하달: 결과는 서버 없이 할 때와 같고, 끝난 뒤에도 서버가 남으며, 토큰은 서버에 남지 않는다', () => {

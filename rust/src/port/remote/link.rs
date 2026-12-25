@@ -193,11 +193,25 @@ pub fn open_as(t: &Target, mode: &str, exe: &str, env: &Env) -> Result<Link, Lin
         args.extend(extra);
         exec_file(&bin, &args, Opts { env: Some(env), timeout: Some(Duration::from_secs(600)), ..Default::default() })
     };
-    // 이미 있으면 실패하지만 그대로 간다
-    let _ = run("HARNESS_SSH_BIN", "ssh", vec!["-T".into(), t.host.clone(), "mkdir .terrarium-remote".into()]);
+    // 실패해도 그대로 간다(폴더가 이미 있음, 다른 하달이 먼저 올림). 명령은 cmd와 PowerShell에서 같게 읽히는 것만 쓴다
+    let there = |command: String| run("HARNESS_SSH_BIN", "ssh", vec!["-T".into(), t.host.clone(), command]).is_ok();
+    there("mkdir .terrarium-remote".into());
+    // 여럿이 한꺼번에 처음 붙을 수 있다: 각자 다른 이름으로 올려, 도는 파일을 덮거나 올리다 만 파일을 실행하지 않는다
+    let part = format!("{agent}.{}-{}.tmp", std::process::id(), sys::now_ms());
     let host = if t.host.contains(':') { format!("[{}]", t.host) } else { t.host.clone() };
-    run("HARNESS_SCP_BIN", "scp", vec!["-q".into(), exe.to_string(), format!("{host}:.terrarium-remote/{agent}")]).map_err(|e| LinkError::Lost(explain(t, &e.stderr)))?;
-    match try_open(t, &agent, mode, env)? {
+    run("HARNESS_SCP_BIN", "scp", vec!["-q".into(), exe.to_string(), format!("{host}:.terrarium-remote/{part}")]).map_err(|e| LinkError::Lost(explain(t, &e.stderr)))?;
+    // 이름 바꾸기는 하나만 이긴다. 진 쪽은 이긴 쪽의 프로그램을 쓰고 자기 것을 지운다
+    let rename = format!("ren .terrarium-remote\\{part} {agent}");
+    let won = there(rename.clone());
+    let mut opened = try_open(t, &agent, mode, env)?;
+    if !won {
+        // 그 이름의 파일이 있는데 돌지 않는다: 망가진 것이면 내 것으로 바꾼다(도는 파일은 지워지지 않는다)
+        if matches!(opened, Opened::NoAgent(_)) && there(format!("del .terrarium-remote\\{agent}")) && there(rename) {
+            opened = try_open(t, &agent, mode, env)?;
+        }
+        there(format!("del .terrarium-remote\\{part}"));
+    }
+    match opened {
         Opened::Ready(link) => Ok(link),
         // Windows가 정책으로 막으면 이 말이 들어 있다(나머지 글자는 그 컴퓨터의 코드 페이지라 깨져 보인다)
         Opened::NoAgent(said) if said.contains("Device Guard") => Err(LinkError::Refused(format!("원격 컴퓨터 {}의 Windows가 서명 없는 이 프로그램을 막았습니다(스마트 앱 컨트롤 또는 앱 제어 정책). 판정은 앱 버전마다 달라질 수 있습니다. 다른 컴퓨터를 고르거나 이 PC에서 돌리세요.", t.name))),
