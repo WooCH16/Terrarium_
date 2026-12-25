@@ -177,6 +177,12 @@
             <span class="row"><button id="rm-check">연결 확인</button><button id="rm-clean" class="ghost">원격 사본 지우기</button></span>
           </div>
           <pre id="rm-result" class="card muted" hidden></pre>
+          <div id="sv-box" hidden>
+            <label class="set er-switch"><span>오퍼레이터 서버 켜 두기 (<span id="sv-name"></span>)</span><input id="sv-on" type="checkbox"></label>
+            <p class="hint">켜면 그 컴퓨터에 서버가 계속 떠 있고, 이 앱이 켤 때와 1시간마다 살아 있는지 확인해 꺼졌으면 다시 띄웁니다. 하달이 없을 때는 모델을 부르지 않고 토큰도 두지 않습니다. 앱을 닫으면 확인만 멈춥니다. 바꾸면 바로 적용됩니다.</p>
+            <pre id="sv-state" class="card muted"></pre>
+            <button id="sv-check" class="ghost">지금 확인</button>
+          </div>
         </div>
       </section>
 
@@ -224,5 +230,6 @@
   <script src="models.js"></script>
   <script src="app.js"></script>
   <script src="reports.js"></script>
+  <script src="server.js"></script>
 </body>
 </html>

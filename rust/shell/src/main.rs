@@ -23,6 +23,7 @@ use tao::window::{Icon, Window, WindowBuilder};
 use terrarium_harness::app::flow::{FlowTracker, LineCache};
 use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
+use terrarium_harness::app::watch::Watch;
 use terrarium_harness::port::exec::Env;
 use wry::http::Response;
 use wry::{PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
@@ -116,6 +117,8 @@ pub struct App {
     pub closing: bool,
     updates: Option<update::Updates>,
     reporter: report::Sender,
+    /// 오퍼레이터 서버를 1시간마다 확인하는 차례
+    pub watch: Watch,
 }
 
 pub fn fwd(p: &str) -> String {
@@ -512,7 +515,9 @@ fn main() {
         closing: false,
         updates,
         reporter,
+        watch: Watch::default(),
     };
+    app.watch_from_settings();
     let (w, h) = app.logical_size();
     match app.webview(View::Tower, "app://localhost/tower/index.html", App::bounds(0.0, 0.0, w, h)) {
         Ok(v) => app.tower = Some(v),
@@ -546,6 +551,7 @@ fn main() {
         app.play_testgo(now);
         app.poll_update(now);
         app.poll_reports(now);
+        app.poll_server();
         if now >= next_poll {
             app.poll_flow();
             next_poll = now + POLL;

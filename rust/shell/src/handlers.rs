@@ -199,6 +199,59 @@ impl App {
         let v = json!({ "on": computer.is_some(), "computer": computer, "tokenFile": self.remote_token_file() });
         svc::write_prefs(&self.remote_file(), &v)
     }
+    // ---- 오퍼레이터 서버(docs/plans/plan-operator-server.md): 켜져 있으면 앱을 켤 때와 1시간마다 확인한다 ----
+    /// 켜 두기로 했으면 그 컴퓨터
+    fn server_target(&self) -> Option<remote::link::Target> {
+        remote::read_target(&self.remote_file()).ok().flatten().filter(|t| t.server)
+    }
+    pub fn watch_from_settings(&mut self) {
+        match self.server_target() {
+            Some(_) => self.watch.start(sys::now_ms()),
+            None => self.watch.stop(),
+        }
+    }
+    fn server_state(&self) -> Value {
+        let mut v = self.watch.view();
+        v["on"] = json!(svc::read_prefs(&self.remote_file())["server"] == true);
+        v
+    }
+    pub fn poll_server(&mut self) {
+        let Some(again) = self.watch.due(sys::now_ms()) else { return };
+        let Some(target) = self.server_target() else { return self.watch.stop() };
+        self.emit(View::Settings, "server:status", &self.server_state());
+        let (exe, env, asked) = (self.harness_exe(), self.env.clone(), target.clone());
+        let look = move || remote::server_look(&target, &exe, &env, again);
+        self.background(move || or_if_broken(look, json!({ "state": "failed", "why": "확인하던 일이 멈췄습니다" })), move |app, _, seen| {
+            // 보는 동안 다른 컴퓨터로 바꿨으면 버리고 새 컴퓨터를 본다
+            if app.server_target().is_some_and(|t| t != asked) {
+                app.watch.stop();
+                app.watch_from_settings();
+            } else if let Some(why) = app.watch.saw(seen, sys::now_ms()) {
+                let options = json!({ "type": "warning", "buttons": ["확인"], "title": "Terrarium", "message": format!("오퍼레이터 서버를 확인하지 못했습니다({}).", asked.name),
+                    "detail": format!("{why}\n\n이 상태가 풀릴 때까지 다시 알리지 않습니다. 지금 상태는 [설정]의 오퍼레이터 컴퓨터 탭에 있습니다.") });
+                app.ask(options, |_, _, _| {});
+            }
+            app.emit(View::Settings, "server:status", &app.server_state());
+        });
+    }
+    /// 쓰지 않게 된 서버를 끝낸다. 도는 하달은 그대로 돈다.
+    fn server_leave(&self, target: Option<remote::link::Target>, done: impl FnOnce(&mut App, Result<(), String>) + Send + 'static) {
+        let (exe, env) = (self.harness_exe(), self.env.clone());
+        self.background(move || or_if_broken(|| target.map_or(Ok(()), |t| remote::server_off(&t, &exe, &env)), Err("끄던 일이 멈췄습니다".into())), |app, _, r| done(app, r));
+    }
+    /// 오퍼레이터를 돌릴 곳을 바꾼 뒤: 옛 컴퓨터의 서버를 끝내고 새 컴퓨터를 본다.
+    fn server_follow(&mut self, old: Option<remote::link::Target>) {
+        if self.server_target() == old {
+            return;
+        }
+        self.watch.stop();
+        self.watch_from_settings();
+        self.server_leave(old, |_, r| {
+            if let Err(e) = r {
+                note(Kind::Settings, &format!("쓰지 않는 오퍼레이터 서버를 끝내지 못함: {e}"));
+            }
+        });
+    }
     fn remote_target(&self, name: &str) -> Result<remote::link::Target, String> {
         remote::link::Target::from_value(&self.computer(name).ok_or("먼저 컴퓨터를 저장하세요.")?, self.remote_token_file())
     }
@@ -1043,7 +1096,9 @@ impl App {
                     // 고른 컴퓨터의 주소가 바뀌었으면 따라가고, 목록에서 빠졌으면 이 PC로 돌린다
                     let name = self.remote_name();
                     let kept = if self.computer(&name).is_some() { name.as_str() } else { "" };
+                    let old = self.server_target();
                     let result = if name.is_empty() { Ok(()) } else { self.write_remote(kept) };
+                    self.server_follow(old);
                     reply(self, match result {
                         Ok(()) => json!({ "ok": true }),
                         Err(e) => json!({ "ok": false, "error": e }),
@@ -1065,10 +1120,41 @@ impl App {
             "remote:set" => {
                 let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
                 let ready = name.is_empty() || std::path::Path::new(&self.remote_token_file()).exists();
+                let old = self.server_target();
                 let result = if ready { self.write_remote(&name) } else { Err("다른 컴퓨터에서 돌리려면 Claude 토큰을 먼저 넣으세요.".into()) };
+                self.server_follow(old);
                 reply(self, match result {
                     Ok(()) => json!({ "ok": true }),
                     Err(e) => json!({ "ok": false, "error": e }),
+                });
+            }
+            "server:get" => {
+                let state = self.server_state();
+                reply(self, state);
+            }
+            "server:check" => {
+                self.watch_from_settings();
+                let state = self.server_state();
+                reply(self, state);
+            }
+            "server:set" => {
+                let on = field("on") == Some(Value::Bool(true));
+                if on && self.remote_name().is_empty() {
+                    return reply(self, json!({ "ok": false, "error": "먼저 오퍼레이터를 돌릴 컴퓨터를 고르고 [저장]하세요." }));
+                }
+                let old = self.server_target();
+                if let Err(e) = svc::write_prefs(&self.remote_file(), &json!({ "server": on })) {
+                    return reply(self, json!({ "ok": false, "error": format!("설정을 적지 못했습니다: {e}") }));
+                }
+                self.watch_from_settings();
+                if on {
+                    return reply(self, json!({ "ok": true }));
+                }
+                self.server_leave(old, |app, r| {
+                    reply(app, match r {
+                        Ok(()) => json!({ "ok": true }),
+                        Err(e) => json!({ "ok": true, "warning": format!("이제 서버를 쓰지 않습니다. 다만 그 컴퓨터에 뜬 서버는 끝내지 못했습니다: {e}") }),
+                    });
                 });
             }
             "remote:check" => {

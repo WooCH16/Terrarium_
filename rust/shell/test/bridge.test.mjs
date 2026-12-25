@@ -47,7 +47,7 @@ const at = (o, path) => path.reduce((x, k) => x[k], o);
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 const LISTENS = /(^|\.)on[A-Z]/;
 const argsFor = (name) => (name.endsWith('resize') ? [80, 24] : name.startsWith('set') || name === 'setGemini' ? ['C:/run', 'agy'] : [{ sample: name }, 'second']);
-const ALERTS = { onSettingsTab: 'settings:tab', 'orchestrator.onEvent': 'orchestrator:event', 'rules.onChanged': 'rules:changed', 'update.onStatus': 'update:status', 'terminal.onData': 'term:data', 'terminal.onExit': 'term:exit', 'terminal.onRetry': 'term:retry' };
+const ALERTS = { onSettingsTab: 'settings:tab', 'orchestrator.onEvent': 'orchestrator:event', 'rules.onChanged': 'rules:changed', 'server.onStatus': 'server:status', 'update.onStatus': 'update:status', 'terminal.onData': 'term:data', 'terminal.onExit': 'term:exit', 'terminal.onRetry': 'term:retry' };
 
 // 다리 하나를 계약 모양으로: 이름과 종류, 값, 함수마다 보내는 것
 function describe(side) {

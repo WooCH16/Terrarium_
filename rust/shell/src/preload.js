@@ -59,6 +59,13 @@
       check: (name) => invoke('remote:check', { name }),
       clean: (name, run) => invoke('remote:clean', { name, run }),
     },
+    // 오퍼레이터 서버를 그 컴퓨터에 계속 켜 두고 1시간마다 확인한다(docs/plans/plan-operator-server.md)
+    server: {
+      get: () => invoke('server:get'),
+      set: (on) => invoke('server:set', { on }),
+      check: () => invoke('server:check'),
+      onStatus: (fn) => listen('server:status', fn),
+    },
     // 앱 오류 기록(이 PC)과 개발자에게 보내기(켠 때만)
     reports: {
       get: () => invoke('reports:get'),
