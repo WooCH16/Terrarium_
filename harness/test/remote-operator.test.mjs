@@ -81,6 +81,13 @@ test('이 PC의 드라이버가 죽어도 wait-operator가 다시 붙어 결과�
   // 기다리는 프로세스(대기 기록의 pid)와 드라이버를 함께 끝낸다(이 PC가 꺼졌다 켜진 것과 같다)
   for (const pid of [json(`${s.run}/handoffs/bg/${token}.json`).pid, json(`${s.run}/handoffs/h1/remote.json`).driverPid]) spawnSync('taskkill', ['/F', '/PID', String(pid)]);
   await until('드라이버가 끝남', () => { try { process.kill(json(`${s.run}/handoffs/h1/remote.json`).driverPid, 0); return false; } catch { return true; } });
+  // 원격에서는 아직 돈다: 같은 이슈를 또 하달하지 않고, 결과를 받을 방법을 알려 준다
+  const again = s.call(['run-operator', '--issues', '7']);
+  assert.equal(again.status, 9, again.stdout + again.stderr);
+  assert.match(again.stdout, new RegExp(`이슈 #7은 도는 하달.*--wait ${token}`));
+  const onTop = s.call(['run-operator', '--issues', '8', '--base', 'h1']);
+  assert.equal(onTop.status, 9, onTop.stdout + onTop.stderr);
+  assert.match(onTop.stdout, new RegExp(`시작 지점 h1이 아직 돕니다.*--wait ${token}`));
   rmSync(s.hold);
   const done = s.call(['wait-operator', '--wait', token]);
   assert.equal(done.status, 0, done.stdout + done.stderr);
@@ -105,6 +112,22 @@ test('stop-operator는 원격에서 멈추고, 닿지 못하면 멈췄다고 하
   assert.equal(s.call(['wait-operator', '--wait', waitToken(first)]).status, 3);
   assert.equal(s.git('for-each-ref', '--format=%(refname:short)', 'refs/heads/h1', 'refs/heads/integration'), '');
   assert.equal(json(`${s.run}/handoffs/h1/remote.json`).state, 'done');
+});
+
+test('의존 칸을 읽지 못하면 번호를 쓰지 않고 멈추며, 쓰지 않은 시작 지점은 알린다', () => {
+  const s = setup();
+  s.turn(false);
+  for (const text of ['- #6', '6번이 끝난 뒤', '']) {
+    const r = s.call(['run-operator', '--issues', '7'], { FAKE_BODY: `## 의존하는 이슈\n${text}\n\n## 참고 자료 위치\n없음` });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stdout, /^오류: 이슈 #7의 "의존하는 이슈" 칸을 읽을 수 없습니다/);
+    assert.ok(!existsSync(`${s.run}/handoffs/h1`));
+  }
+  assert.equal(s.call(['run-operator', '--issues', '7'], { FAKE_BODY: '## 의존하는 이슈\n없음' }).status, 0);
+  const r = s.call(['run-operator', '--issues', '8', '--base', 'h1'], { FAKE_BODY: '## 의존하는 이슈\n없음' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /알림: 시작 지점 h1을 쓰지 않음/);
+  assert.deepEqual([json(`${s.run}/handoffs/h2/dispatch.json`).base, json(`${s.run}/handoffs/h2/dispatch.json`).baseRequested], [null, 'h1']);
 });
 
 test('원격으로 보낼 수 없으면 이 PC에서 대신 돌지 않고 이유를 말하며, 번호도 쓰지 않는다', () => {

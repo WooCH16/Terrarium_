@@ -452,7 +452,7 @@ impl App {
         if self.term.is_some() {
             return reply(self, json!({ "ok": true, "running": true }));
         }
-        let no_run = || json!({ "ok": false, "error": "실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요." });
+        let no_run = || json!({ "ok": false, "error": "실행 폴더가 없습니다. 오른쪽 위 톱니 → [설정 열기]의 실행 폴더 설치에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요." });
         if self.current_run().is_none() {
             return reply(self, no_run());
         }
@@ -464,7 +464,7 @@ impl App {
             let prefs = app.prefs();
             let Some(run) = app.allowed_run(prefs.get("currentRun")) else { return reply(app, no_run()) };
             if ui::preflight_state(&prefs, &app.version) != "passed" {
-                return reply(app, json!({ "ok": false, "error": "사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다)." }));
+                return reply(app, json!({ "ok": false, "error": "사전 점검을 먼저 통과하세요. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다)." }));
             }
             let Some((bin, pre_args)) = app.claude_bin() else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
             if app.term.is_some() {

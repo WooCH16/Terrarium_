@@ -428,23 +428,31 @@ pub fn attach_main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i3
     said(r, host)
 }
 
+/// 원격에서 시작했고 결과를 아직 받지 않았는가. 이 PC의 프로세스가 죽었어도 그렇다: 그 하달의 브랜치는 여기에 없다.
+pub fn unreceived(run: &str, handoff: &str) -> bool {
+    open_record(run, handoff).is_some_and(|r| r["state"] == "running")
+}
+/// 이 대기(handoffs/bg의 pid)가 기다리던 원격 하달. 결과를 아직 받지 않은 것만.
+pub fn waited_for(run: &str, bg_pid: u64) -> Option<(String, Value)> {
+    std::fs::read_dir(format!("{run}/handoffs")).ok()?.flatten().find_map(|e| {
+        let h = e.file_name().to_string_lossy().into_owned();
+        let r = Some(&h).filter(|h| is_handoff(h)).and_then(|h| open_record(run, h))?;
+        (r["bgPid"].as_u64() == Some(bg_pid) && r["state"] == "running").then_some((h, r))
+    })
+}
+
 /// wait-operator 앞에서: 기다리던 원격 하달의 드라이버가 죽었거나 연결을 포기했으면 다시 붙인다.
 pub fn revive(argv: &[String], env: &Env) {
     let run = run_dir(env);
     let Some((token, bg)) = value_after(argv, "--wait").filter(|t| crate::port::background::is_token(t)).and_then(|t| Some((t, read_bg(&run, t)?))) else { return };
     let Some(pid) = get(&bg, "pid").and_then(Value::as_u64) else { return };
-    for e in std::fs::read_dir(format!("{run}/handoffs")).into_iter().flatten().flatten() {
-        let h = e.file_name().to_string_lossy().into_owned();
-        let Some(r) = Some(&h).filter(|h| is_handoff(h)).and_then(|h| open_record(&run, h)) else { continue };
-        let driver = r["driverPid"].as_u64().unwrap_or(0) as u32;
-        if r["bgPid"].as_u64() != Some(pid) || r["state"] != "running" || process_alive(driver) {
-            continue;
-        }
-        block_handle_inheritance();
-        if let Ok(child) = spawn_detached(&current_exe(), &[ATTACH.into(), "--bg-token".into(), token.clone(), h], env) {
-            let _ = write_bg(&run, token, &json!({ "done": false, "pid": child.id(), "startedAt": sys::iso_from_ms(sys::now_ms()) }));
-        }
+    let Some((h, r)) = waited_for(&run, pid) else { return };
+    if process_alive(r["driverPid"].as_u64().unwrap_or(0) as u32) {
         return;
+    }
+    block_handle_inheritance();
+    if let Ok(child) = spawn_detached(&current_exe(), &[ATTACH.into(), "--bg-token".into(), token.clone(), h], env) {
+        let _ = write_bg(&run, token, &json!({ "done": false, "pid": child.id(), "startedAt": sys::iso_from_ms(sys::now_ms()) }));
     }
 }
 

@@ -84,6 +84,13 @@ impl Issues {
             Issues::Injected => Ok(number(&host.call("countReviewed", json!([n]))?)),
         }
     }
+    /// 의존 칸을 읽지 못하는가. 시험이 넣은 가짜는 본문이 없어 늘 읽힌 것으로 본다.
+    pub fn depends_unreadable(&mut self, n: u64) -> Result<bool, String> {
+        match self {
+            Issues::Real(g) => g.depends_unreadable(n),
+            Issues::Injected => Ok(false),
+        }
+    }
     pub fn fetch_depends_on(&mut self, host: &mut dyn Host, n: u64) -> Result<Vec<u64>, String> {
         match self {
             Issues::Real(g) => g.fetch_depends_on(n),

@@ -85,7 +85,7 @@ impl Live {
         Live::value(args, "--issues").map(|l| l.split(',').map(String::from).collect()).unwrap_or_default()
     }
 }
-/// 아직 도는 작업 하달. 끝났거나 프로세스가 죽은 것은 뺀다. 예전 버전이 쓴 파일에는 마지막 하나만 있다.
+/// 아직 도는 작업 하달. 끝났거나 프로세스가 죽은 것은 뺀다. 원격 하달은 이 PC의 프로세스가 죽어도 그쪽에서 돌므로 결과를 받을 때까지 둔다. 예전 버전이 쓴 파일에는 마지막 하나만 있다.
 fn live_handoffs(run: &str) -> Vec<Live> {
     let Some(last) = fs::read(last_wait_file(run, HANDOFF_RECORD)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return Vec::new() };
     let mut entries = get(&last, "running").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -96,7 +96,7 @@ fn live_handoffs(run: &str) -> Vec<Live> {
         let d = read_bg(run, token).filter(|d| !truthy(get(d, "done")))?;
         let age = sys::now_ms() - get(&d, "startedAt").and_then(Value::as_str).and_then(ms_from_iso)?;
         Some(match get(&d, "pid").and_then(Value::as_u64) {
-            Some(pid) => age <= MAX_LIFE_MS && process_alive(pid as u32),
+            Some(pid) => age <= MAX_LIFE_MS && (process_alive(pid as u32) || super::remote::waited_for(run, pid).is_some()),
             None => age <= STARTING_MS,
         })
     };
@@ -115,7 +115,7 @@ fn overlap<'a>(run: &str, live: &'a [Live], args: &[String], most: usize) -> Opt
     if let Some((n, l)) = live.iter().find_map(|l| Live::issues(&l.args).into_iter().find(|n| mine.contains(n)).map(|n| (n, l))) {
         return Some((format!("이슈 #{n}은 도는 하달({})에 이미 있습니다", l.args.join(" ")), vec![l]));
     }
-    if let Some(base) = Live::value(args, "--base").filter(|b| super::remote::files::is_handoff(b) && handoff_running(run, b)) {
+    if let Some(base) = Live::value(args, "--base").filter(|b| super::remote::files::is_handoff(b) && (handoff_running(run, b) || super::remote::unreceived(run, b))) {
         return Some((format!("시작 지점 {base}이 아직 돕니다"), live.iter().collect()));
     }
     (live.len() >= most).then(|| {

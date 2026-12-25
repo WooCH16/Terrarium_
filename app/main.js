@@ -523,7 +523,7 @@ ipcMain.handle('rules:apply', async () => {
 });
 ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   if (term?.pty) return { ok: true, running: true };
-  const noRun = { ok: false, error: '실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
+  const noRun = { ok: false, error: '실행 폴더가 없습니다. 오른쪽 위 톱니 → [설정 열기]의 실행 폴더 설치에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요.' };
   if (!currentRunOrNull()) return noRun;
   const failed = await recheckPreflight();
   if (failed) return { ok: false, error: failed };
@@ -531,7 +531,7 @@ ipcMain.handle('term:start', async (_e, { fresh = false, cols, rows } = {}) => {
   const prefs = readPrefs();
   const run = prefs.currentRun;
   if (!allowedRun(run)) return noRun;
-  if (preflightState(prefs, app.getVersion()) !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
+  if (preflightState(prefs, app.getVersion()) !== 'passed') return { ok: false, error: '사전 점검을 먼저 통과하세요. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다).' };
   const c = await claudeBin();
   if (!c) return { ok: false, error: 'Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요.' };
   // 같은 재검사를 기다린 두 호출이 코디네이터를 둘 띄우지 않게, 기다림이 끝난 여기서 다시 본다.

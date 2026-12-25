@@ -212,6 +212,13 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
         team = teams.first().and_then(|t| t.1.clone());
     }
 
+    // 의존을 놓치면 앞 이슈의 결과 없이 시작한다(문제 기록 78): 하달 번호를 쓰기 전에 말하고 멈춘다
+    for &n in issues.iter().filter(|_| wanted.is_none()) {
+        if gh.depends_unreadable(n)? {
+            return Err(Failure::Other(format!("이슈 #{n}의 \"의존하는 이슈\" 칸을 읽을 수 없습니다. 번호만 쉼표로 적거나(예: #12, #13) \"없음\"이라고 적은 뒤 다시 하달하세요.")));
+        }
+    }
+
     // 시작 지점(--base h<N>, 결정 8-31)
     let mut base: Option<String> = None;
     let mut base_tips: BTreeMap<u64, (String, String)> = BTreeMap::new();
@@ -426,9 +433,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
     }
     let live: Vec<u64> = issues.iter().copied().filter(|n| !blocked.contains(n) && !held.contains(n) && !awaiting.contains(n) && !decision_issues.contains(n)).collect();
     issue_bases.retain(|k, _| k.parse::<u64>().is_ok_and(|n| live.contains(&n)));
-    if issue_bases.is_empty() {
-        base = None;
-    }
+    let unused_base = base.take_if(|_| issue_bases.is_empty());
     let excluded: Vec<Value> = issues
         .iter()
         .filter(|n| !live.contains(n))
@@ -438,6 +443,11 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
         })
         .collect();
     let record = state.record.as_mut().expect("기록 있음");
+    if let Some(b) = unused_base.filter(|_| !live.is_empty()) {
+        let note = format!("시작 지점 {b}을 쓰지 않음: 이번에 하는 이슈 가운데 {b}의 이슈에 기대는 것이 없어 main에서 시작함");
+        host.write_err(&format!("알림: {note}"));
+        record.merge(&[("baseRequested", json!(b)), ("baseNote", json!(note))]);
+    }
     record.merge(&[("base", json!(base)), ("issueBases", Value::Object(issue_bases.clone())), ("live", json!(live)), ("excluded", Value::Array(excluded))]);
     write_dispatch(&run, &handoff, &record.data);
 

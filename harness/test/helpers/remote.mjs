@@ -42,7 +42,7 @@ if (a[0] === 'label') { console.log('[]'); process.exit(0); }
 if (a[0] === 'api') { console.log('[]'); process.exit(0); }
 const n = a[2];
 if (a[1] === 'edit') { s[n] = a[a.indexOf('--add-label') + 1]; writeFileSync(file, JSON.stringify(s)); process.exit(0); }
-console.log(JSON.stringify({ number: Number(n), title: 't', state: 'OPEN', body: '본문', url: 'https://x/issues/' + n, labels: s[n] ? [{ name: s[n] }] : [], comments: [] }));
+console.log(JSON.stringify({ number: Number(n), title: 't', state: 'OPEN', body: process.env.FAKE_BODY ?? '본문', url: 'https://x/issues/' + n, labels: s[n] ? [{ name: s[n] }] : [], comments: [] }));
 `;
 const FAKE_PI = `if (process.argv.includes('print-bearer-token')) console.log('${TOKENS.meta}'); else process.exit(1);`;
 // 오퍼레이터 세션 시늉: 이슈 브랜치에 커밋 하나를 만들고 끝난다. FAKE_HOLD 파일이 있는 동안은 기다린다.

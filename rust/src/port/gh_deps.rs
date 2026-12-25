@@ -2,7 +2,7 @@
 use super::background::ms_from_iso;
 use super::exec::{env_get, exec_file, script_aware, Env, ExecError, Opts};
 use super::github_flow::one_line;
-use super::issue_body::{parse_depends_on, parse_team};
+use super::issue_body::{depends_unreadable, parse_depends_on, parse_team};
 use super::launch::{fwd, tmp_dir};
 use super::proven::{normalize_rest_comments, parse_paginated};
 use super::protocol::{ensured_labels, NO_LABEL, REPORT_HEAD, STATES, VERDICT_HEAD};
@@ -261,6 +261,9 @@ impl GhDeps {
     pub fn count_reviewed(&mut self, n: u64) -> Result<usize, String> {
         let data = self.read(n)?;
         Ok(reviewed_reports(array(&data, "comments")))
+    }
+    pub fn depends_unreadable(&mut self, n: u64) -> Result<bool, String> {
+        Ok(depends_unreadable(&str_or_empty(self.read(n)?.get("body"))))
     }
     pub fn fetch_depends_on(&mut self, n: u64) -> Result<Vec<u64>, String> {
         Ok(parse_depends_on(&str_or_empty(self.read(n)?.get("body"))).unwrap_or_default())
