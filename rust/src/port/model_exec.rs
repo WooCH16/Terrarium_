@@ -11,7 +11,6 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 pub const WORKER_TYPES: [&str; 4] = ["claude", "gemini", "muse", "opencode"];
-pub const CLIS: [&str; 3] = ["pi", "agy", "claude"];
 const MAX_ERR: usize = 64 * 1024;
 
 #[derive(Debug, PartialEq)]

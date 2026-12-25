@@ -1,6 +1,6 @@
 //! operator/merge-adapter.mjs: 허용 이슈 수집, 의존 처리, local-sequential·github-queue 어댑터, 반영 흐름의 git.
 //! main은 land에서 허용된 40자리 해시의 커밋만 바뀐다. 이슈 본문·댓글·라벨은 신뢰하지 않는 데이터다.
-use super::exec::{env_get, exec_file, node_bin, set_env, Env, ExecError, Opts};
+use super::exec::{exec_file, node_bin, set_env, Env, ExecError, Opts};
 use super::gh_deps::date_parse;
 use super::handoff::handoff_names;
 use super::host::{Host, HostError};
@@ -10,7 +10,7 @@ use super::model_exec::kill_tree;
 use super::protocol::{ALLOWED_COMMIT, REPORT_HEAD, VERDICT_ALLOW, VERDICT_REJECT};
 use super::sys;
 use super::worker_env::worker_env;
-use crate::jsx::{get, is_js_ws, js_str, js_trim, js_trim_end, str_or_empty, truthy, JS_WS_CLASS};
+use crate::jsx::{get, js_str, js_trim, js_trim_end, str_or_empty, truthy, JS_WS_CLASS};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha1::{Digest, Sha1};
@@ -1360,13 +1360,4 @@ pub fn acquire_lock(file: &str) -> Result<Lock, Error> {
         Ok(())
     })?;
     Ok(Lock { file: file.into(), token })
-}
-
-/// 진입 파일에서 온 환경 변수가 있으면 그 값(빈 문자열은 없는 것).
-pub fn set_of<'a>(env: &'a Env, name: &str) -> Option<&'a String> {
-    env_get(env, name).filter(|v| !v.is_empty())
-}
-/// 첫 줄의 공백(원본의 trim과 같은 글자 집합)
-pub fn is_space(c: char) -> bool {
-    is_js_ws(c)
 }
