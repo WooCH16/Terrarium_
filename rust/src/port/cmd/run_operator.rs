@@ -9,6 +9,7 @@ use crate::port::github_flow::one_line;
 use crate::port::handoff::next_handoff;
 use crate::port::host::Host;
 use crate::port::issue_body::{parse_kind, TEAM_NAMES};
+use crate::port::merge::with_mutex;
 use crate::port::launch::{cleanup_handoff, default_git, fwd, handoff_has_work, is_stopped, launch_session, load_mode_docs, remove_handoff_worktrees, Session};
 use crate::port::protocol::{CANCEL_LABEL, DECISION_LABEL, NO_LABEL};
 use crate::port::proven::{proven_issues_on_main, GitFail};
@@ -136,6 +137,22 @@ fn read_no_report(run: &str) -> Result<Map<String, Value>, String> {
         return Ok(Map::new());
     }
     super::read_json(&file)?.as_object().cloned().ok_or_else(|| format!("{file}의 모양이 올바르지 않습니다."))
+}
+
+/// 결과 없음 횟수를 고친다. 하달이 여럿 돌 수 있으므로 잠그고 다시 읽은 뒤, 부르는 쪽은 자기 이슈의 줄만 바꾼다.
+pub fn edit_no_report<T>(run: &str, edit: impl FnOnce(&mut Map<String, Value>) -> T) -> Result<T, String> {
+    let file = format!("{run}/handoffs/no-report.json");
+    std::fs::create_dir_all(format!("{run}/handoffs")).map_err(|e| e.to_string())?;
+    with_mutex(&file, || {
+        Ok((|| {
+            let mut all = read_no_report(run)?;
+            let out = edit(&mut all);
+            super::write_pretty(&format!("{file}.tmp"), &Value::Object(all))?;
+            std::fs::rename(format!("{file}.tmp"), &file).map_err(|e| e.to_string())?;
+            Ok(out)
+        })())
+    })
+    .map_err(|_| "결과 없음 횟수(no-report.json)를 고치지 못했습니다. 다른 하달이 오래 잡고 있습니다.".to_string())?
 }
 
 /// 하달 기록(결정 8-29). 만들어진 뒤의 실패는 끝을 채운다.
@@ -279,7 +296,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
     let mut issue_data: HashMap<u64, Value> = HashMap::new();
     let mut decision_issues = HashSet::new();
     let mut before: HashMap<u64, usize> = HashMap::new();
-    let mut no_report = if fresh { read_no_report(&run)? } else { Map::new() };
+    let no_report = if fresh { read_no_report(&run)? } else { Map::new() };
     macro_rules! data_of {
         ($n:expr) => {{
             let n = $n;
@@ -533,21 +550,24 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
 
     let mut exhausted = HashSet::new();
     if fresh && gh.has(host, "countReports") && !live.is_empty() {
+        let mut reported = Vec::new();
         for &n in &live {
-            let key = n.to_string();
-            if gh.count_reports(host, n)? > before.get(&n).copied().unwrap_or(usize::MAX) {
-                no_report.shift_remove(&key);
-            } else {
-                let next = no_report.get(&key).and_then(Value::as_f64).unwrap_or(0.0) as u64 + 1;
-                no_report.insert(key.clone(), json!(next));
-            }
-            if no_report.get(&key).and_then(Value::as_f64).unwrap_or(0.0) > no_report_retries as f64 {
-                exhausted.insert(n);
-            }
+            reported.push((n, gh.count_reports(host, n)? > before.get(&n).copied().unwrap_or(usize::MAX)));
         }
-        let file = format!("{run}/handoffs/no-report.json");
-        super::write_pretty(&format!("{file}.tmp"), &Value::Object(no_report))?;
-        std::fs::rename(format!("{file}.tmp"), &file).map_err(|e| e.to_string())?;
+        edit_no_report(&run, |all| {
+            for (n, has) in reported {
+                let key = n.to_string();
+                if has {
+                    all.shift_remove(&key);
+                    continue;
+                }
+                let next = all.get(&key).and_then(Value::as_f64).unwrap_or(0.0) as u64 + 1;
+                all.insert(key, json!(next));
+                if next > no_report_retries {
+                    exhausted.insert(n);
+                }
+            }
+        })?;
     }
 
     let mut rows: Vec<(u64, Value)> = Vec::new();

@@ -130,11 +130,22 @@ test('결정 8-80: 코디네이터는 하달을 백그라운드로 부르고 차
   const skill = read('coordinator/skills/coordinator-handoff/SKILL.md');
   assert.match(c, /^### 기다리는 동안 \(결정 8-80\)$/m);
   assert.match(c, /`run_in_background: true`와 `timeout: 600000`/);
-  assert.match(c, /^\| 9 \| 다른 작업 하달이 돌고 있어 시작하지 않음/m);
+  assert.match(c, /^\| 9 \| 도는 하달과 함께 돌 수 없어 시작하지 않음/m);
   assert.match(skill, /`run_in_background`는 `true`/);
   for (const [name, doc] of [['AGENT.md', c], ['coordinator-handoff', skill]]) {
     assert.doesNotMatch(doc, /백그라운드로 돌리지 않는다/, name);
     assert.match(doc, /사용자가 말을 걸면 바로 답한다/, name);
+  }
+});
+
+test('결정 8-81: 함께 하달하기, 이어 받기(running), 한 번에 하나만 부를 것이 규칙과 스킬에 있고 낡은 규칙은 없다', () => {
+  const c = read('coordinator/AGENT.md');
+  const skill = read('coordinator/skills/coordinator-handoff/SKILL.md');
+  assert.match(c, /^### 함께 하달하기 \(결정 8-81\)$/m);
+  for (const [name, doc] of [['AGENT.md', c], ['coordinator-handoff', skill]]) {
+    assert.match(doc, /`running` 목록이 있으면/, name);
+    assert.match(doc, /`push-branch`[^\n]*`run-train`[^\n]*한 번에 하나만/, name);
+    assert.doesNotMatch(doc, /하달은 한 번에 하나다/, name);
   }
 });
 

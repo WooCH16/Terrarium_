@@ -13,6 +13,7 @@ use self::link::{open, open_as, Link, LinkError, Target};
 use crate::job::process_alive;
 use crate::jsx::{get, js_str, truthy};
 use crate::port::background::{read_bg, write_bg};
+use crate::port::cmd::run_operator::edit_no_report;
 use crate::port::cmd::{read_json, run_dir, write_pretty};
 use crate::port::config::{load_operator_config, LOCAL_CONFIG_NAME};
 use crate::port::exec::{block_handle_inheritance, env_get, spawn_detached, Env};
@@ -240,7 +241,7 @@ fn begin(link: &mut Link, p: &Prepared, handoff: &str, argv: &[String]) -> Resul
     }
     let head = json!({
         "op": "begin", "run": p.id, "harness": harness, "handoff": handoff, "project": p.project, "repo": p.repo, "refs": refs, "base": base,
-        "local": local, "models": p.models, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "workerLimit": read_setting(&p.run), "trains": trains, "args": argv, "env": p.env,
+        "local": local, "models": p.models, "noReport": read_json(&format!("{}/handoffs/no-report.json", p.run)).ok(), "issues": p.issues, "workerLimit": read_setting(&p.run), "trains": trains, "args": argv, "env": p.env,
     });
     Ok(text(&link.ask(&head, &bundle, LONG)?.head, "token"))
 }
@@ -273,15 +274,14 @@ fn save_result(p: &Follow, head: &Value, bundle: &[u8]) -> Result<(), String> {
     }
     files::unbundle(&p.memo, bundle, &refs)?;
     if let Some(theirs) = head.get("noReport").and_then(Value::as_object) {
-        let file = format!("{}/handoffs/no-report.json", p.run);
-        let mut mine = read_json(&file).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default();
-        for n in &p.issues {
-            match theirs.get(n) {
-                Some(v) => drop(mine.insert(n.clone(), v.clone())),
-                None => drop(mine.shift_remove(n)),
+        edit_no_report(&p.run, |mine| {
+            for n in &p.issues {
+                match theirs.get(n) {
+                    Some(v) => drop(mine.insert(n.clone(), v.clone())),
+                    None => drop(mine.shift_remove(n)),
+                }
             }
-        }
-        write_file(&file, serde_json::to_string_pretty(&mine).unwrap_or_default().as_bytes())?;
+        })?;
     }
     Ok(())
 }

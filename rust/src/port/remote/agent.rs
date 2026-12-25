@@ -6,6 +6,7 @@ use super::secrets::{CLAUDE_TOKEN, CLAUDE_WORKER_TOKEN};
 use super::wire::{recv, send, Msg};
 use crate::jsx::{get, js_str};
 use crate::port::background::{last_wait_file, start_and_wait, wait_for, Entry, Start, Waited};
+use crate::port::cmd::run_operator::edit_no_report;
 use crate::port::exec::{exec_file, Env, Opts};
 use crate::port::launch::{cleanup_handoff, default_git, fwd, handoff_running, is_stopped};
 use crate::port::config::LOCAL_CONFIG_NAME;
@@ -137,6 +138,13 @@ impl Agent {
             return Err(format!("원격에서 {handoff}가 아직 돌고 있습니다."));
         }
 
+        // 도는 하달은 이 폴더의 harness.json을 읽는다. 그사이 앱이 바뀌었으면 끝날 때까지 기다린다
+        let old = std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|c| text(&c, "harnessDir")).unwrap_or_default();
+        let others = running(&run);
+        if !others.is_empty() && !old.is_empty() && old != harness {
+            return Err(format!("앱이 업데이트됐는데 원격에서 {}가 옛 버전으로 아직 돌고 있습니다. 그 하달이 끝난 뒤 다시 하달하세요.", others.join(", ")));
+        }
+
         // 대상 프로젝트: main을 체크아웃하지 않아야 다음에 main을 옮길 수 있다
         for d in ["handoffs", "logs", "worktrees", "issues/.drafts"] {
             std::fs::create_dir_all(format!("{run}/{d}")).map_err(|e| e.to_string())?;
@@ -175,7 +183,16 @@ impl Agent {
             Some(n) => write_setting(&run, Some(n))?,
             None => drop(std::fs::remove_file(setting_file(&run))),
         }
-        write_file(&format!("{run}/handoffs/no-report.json"), &pretty(head.get("noReport").filter(|v| v.is_object()).unwrap_or(&json!({}))))?;
+        // 결과 없음 횟수는 이 하달의 이슈만 맞춘다: 함께 도는 하달의 것은 그 하달이 적는다
+        let issues: Vec<String> = head.get("issues").and_then(Value::as_array).into_iter().flatten().map(|n| js_str(Some(n))).collect();
+        edit_no_report(&run, |all| {
+            for n in &issues {
+                match head.get("noReport").and_then(|r| r.get(n)) {
+                    Some(v) => drop(all.insert(n.clone(), v.clone())),
+                    None => drop(all.shift_remove(n)),
+                }
+            }
+        })?;
         for (h, train) in head.get("trains").and_then(Value::as_object).into_iter().flatten().filter(|(h, _)| is_handoff(h)) {
             write_file(&format!("{run}/handoffs/{h}/train.json"), &pretty(train))?;
         }
@@ -186,7 +203,7 @@ impl Agent {
         let mut said = Vec::new();
         // 서버는 연결의 작업 개체를 이미 빠져나왔다. 바깥에 빠져나가기를 막는 작업 개체가 하나 더 있으면(GitHub 러너) 또 나가려다 실패한다
         let outside_job = self.server.is_none();
-        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job, alone: false }, &mut |l| said.push(l.to_string()))?;
+        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job, most: None }, &mut |l| said.push(l.to_string()))?;
         let token = std::fs::read(last_wait_file(&run, "last-wait")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| text(&v, "token")).unwrap_or_default();
         if token.is_empty() {
             return Err("원격에서 하달을 시작하지 못했습니다.".into());
