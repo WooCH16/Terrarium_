@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import piCoordinator from '../coordinator/pi-coordinator.js';
+import piGuard from '../operator/pi-guard.js';
 import { json, setup, until } from './helpers/remote.mjs';
 
 const MODEL = 'opencode-go/deepseek-v4.1-flash';
@@ -38,6 +39,17 @@ test('코디네이터의 도구가 가드에 맞게 묻는다: 어드바이저�
   const all = await Promise.all([...ok, ...no].map(([t, i]) => run(t, i)));
   ok.forEach(([t, i], n) => assert.equal(all[n], undefined, `되어야 한다: ${t} ${JSON.stringify(i)} → ${all[n]?.reason}`));
   no.forEach(([t, i], n) => assert.equal(all[ok.length + n]?.block, true, `막아야 한다: ${t} ${JSON.stringify(i)}`));
+  // 읽은 내용은 그 회사로 나간다: 정해진 폴더 밖과 비밀값 파일은 코디네이터도, 코디네이터가 부른 어드바이저도 읽지 못한다
+  writeFileSync(`${s.memo}/.env`, 'A=1\n');
+  const advisor = {};
+  piGuard({ on: (n, f) => { advisor[n] = f; } }, { HARNESS_PI_GUARD: guard, HARNESS_PI_AGENT: 'advisor' });
+  for (const [who, ask] of [['코디네이터', on.tool_call], ['어드바이저', advisor.tool_call]]) {
+    const read = (toolName, input) => ask({ toolName, input }, { cwd: s.run });
+    assert.equal(await read('read', { path: `${s.memo}/a.txt` }), undefined, who);
+    assert.match((await read('read', { path: `${s.root}/gh.json` }))?.reason ?? '', /이 세션은 실행 폴더.* 안만 읽는다/, `${who}: 폴더 밖`);
+    assert.match((await read('grep', { pattern: 'x' }))?.reason ?? '', /경로|통째로/, `${who}: 경로 없는 검색`);
+    assert.equal((await read('read', { path: `${s.memo}/.env` }))?.block, true, `${who}: 비밀값 파일`);
+  }
   // 가드가 없거나, 역할이 있는(오퍼레이터의) 가드이거나, 읽기 범위가 없으면 모두 막는다
   for (const g of [undefined, '[]', JSON.stringify([...JSON.parse(guard), '--role', 'operator-work', '--handoff', 'h1']), JSON.stringify(JSON.parse(guard).slice(0, -1))]) {
     assert.equal((await load({ HARNESS_PI_GUARD: g }).on.tool_call({ toolName: 'advisor', input: { prompt: 'x' } }, { cwd: s.run }))?.block, true, String(g));
@@ -50,7 +62,7 @@ test('띄울 수 없으면 까닭을 말한다: Claude를 골랐음, 공개해�
   assert.deepEqual([claude.status, /코디네이터는 Claude입니다/.test(claude.stderr)], [2, true], claude.stderr);
   const muse = call(stage('meta/muse-spark-1.3'));
   assert.deepEqual([muse.status, /공개해도 되는 일에만/.test(muse.stderr)], [2, true], muse.stderr);
-  const key = call(stage(), { OPENCODE_API_KEY: '' });
+  const key = call(stage(), { OPENCODE_API_KEY: '', HARNESS_PI_BIN: process.execPath }); // Pi가 없는 PC에서도 키까지 본다
   assert.deepEqual([key.status, /OPENCODE_API_KEY이 없습니다/.test(key.stderr)], [2, true], key.stderr);
 });
 

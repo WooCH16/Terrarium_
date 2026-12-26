@@ -38,6 +38,10 @@ impl TermSpec {
         self.model.as_deref().is_some_and(|m| !models::is_claude_id(m))
     }
 }
+/// 이어 열 대화를 기억하는 이름. 도구가 다르면 대화 파일도 달라 따로 기억한다
+fn session_key(run: &str, via_pi: bool) -> String {
+    if via_pi { format!("{run}#pi") } else { run.to_string() }
+}
 
 type Reply = Box<dyn FnOnce(&mut App, Value) + Send>;
 const NO_RUN: &str = "실행 폴더를 고르세요.";
@@ -377,10 +381,10 @@ impl App {
                 let _ = exit.send_event(UserEvent::Do(Box::new(move |app, _| app.term_exit(generation, code))));
             },
         )?;
-        let run = spec.run.clone();
+        let (run, key) = (spec.run.clone(), session_key(&spec.run, spec.via_pi()));
         self.term = Some(Term { pty, generation, head: String::new(), resuming: resume.is_some(), spec });
         let mut sessions = self.prefs().get("sessions").and_then(Value::as_object).cloned().unwrap_or_default();
-        sessions.insert(run.clone(), json!(session));
+        sessions.insert(key, json!(session));
         self.write_prefs(json!({ "sessions": sessions }));
         Ok(json!({ "ok": true, "run": run, "resumed": resume.is_some() }))
     }
@@ -445,7 +449,7 @@ impl App {
                 env.retain(|(name, _)| !name.eq_ignore_ascii_case(&k));
                 env.push((k, v));
             }
-            let resume = if truthy(arg.get("fresh")) { None } else { prefs.get("sessions").and_then(|s| s.get(run.as_str())).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
+            let resume = if truthy(arg.get("fresh")) { None } else { prefs.get("sessions").and_then(|s| s.get(session_key(&run, via_pi))).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
             // 앱이 더하는 설정: statusline 명령 하나. 실행 폴더의 훅·권한 설정은 그대로다
             let settings_file = format!("{}/coordinator-settings.json", app.paths.data);
             let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();

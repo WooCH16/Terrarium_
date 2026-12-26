@@ -208,7 +208,7 @@ function modelChanges() {
   if (!modelsDirty()) return [];
   const before = JSON.parse(modelSaved);
   const out = [];
-  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel(companyOfModel(modelPick.coordinator), modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜹니다. ${companyOfModel(modelPick.coordinator) === companyOfModel(before.coordinator) || [modelPick.coordinator, before.coordinator].every((m) => companyOfModel(m) !== 'claude') ? '대화는 이어집니다' : '도구가 달라 새 대화로 시작합니다'})`);
+  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel(companyOfModel(modelPick.coordinator), modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜹니다. ${companyOfModel(modelPick.coordinator) === companyOfModel(before.coordinator) || [modelPick.coordinator, before.coordinator].every((m) => companyOfModel(m) !== 'claude') ? '대화는 이어집니다' : '도구가 달라 지금 대화는 이어지지 않고, 그 도구의 지난 대화가 있으면 그것을 엽니다'})`);
   if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel(companyOfModel(modelPick.operator), modelPick.operator) : '기본값'} (다음 하달부터${companyOfModel(modelPick.operator) === 'claude' ? '' : '. 조사는 Claude로 합니다'})`);
   if (JSON.stringify(modelPick.workers) !== JSON.stringify(before.workers)) {
     if (!modelPick.workers) out.push('워커 모델: 기본값 (다음 하달부터)');
