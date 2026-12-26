@@ -2,6 +2,7 @@
 use super::flow::team_name;
 use super::status::{is_handoff, read_handoffs, safe_int, Alive};
 use crate::jsx::{get, truthy};
+use crate::port::remote;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
 
@@ -45,7 +46,8 @@ fn view(run: &str, h: &Value, now: i64) -> (Value, BTreeMap<i64, &'static str>) 
     } else if on("stopped") {
         ("stop", Some("stopped"))
     } else if !over || on("orphaned") {
-        ("stop", Some("died"))
+        // 다른 컴퓨터에서 도는 하달은 이 PC의 연결만 끊겼을 수 있다(문제 기록 82)
+        ("stop", Some(if remote::unreceived(run, name) { "unreceived" } else { "died" }))
     } else if any("ask") {
         ("ask", None)
     } else if dispatch["sessionOk"] == false {

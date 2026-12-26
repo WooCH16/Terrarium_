@@ -84,6 +84,18 @@ fn the_reason_a_handoff_stopped_is_kept() {
 }
 
 #[test]
+fn a_handoff_on_another_computer_is_not_called_dead_when_only_the_link_died() {
+    let run = project();
+    run.write("handoffs/h1/session.json", json!({ "mode": "work", "issues": [7], "pid": 1 }).to_string());
+    run.write("handoffs/h1/dispatch.json", json!({ "team": "dev", "requested": [7] }).to_string());
+    let record = |state: &str| json!({ "state": state, "issues": ["7"], "startedAt": sys::iso_from_ms(sys::now_ms()) }).to_string();
+    run.write("handoffs/h1/remote.json", record("running"));
+    assert_eq!(read(&run)["handoffs"][0]["trouble"], "unreceived", "그 컴퓨터에서는 돌고 있을 수 있다");
+    run.write("handoffs/h1/remote.json", record("done"));
+    assert_eq!(read(&run)["handoffs"][0]["trouble"], "died");
+}
+
+#[test]
 fn only_the_last_handoff_counts_unless_an_older_one_still_runs() {
     let run = project();
     handoff(&run, 1, false, &[1], &[start(1, "claude"), end(1, "막힘")], json!({}));

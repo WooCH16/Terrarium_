@@ -9,7 +9,7 @@
   const STATE = { ask: ['답 필요', C.yellow], stop: ['정지됨', C.red], run: ['일하는 중', C.green], wait: ['대기 중', C.dim] };
   const ISSUE = { done: ['끝남', C.green], doing: ['하는 중', C.yellow], next: ['기다림', C.dim], ask: ['답 필요', C.yellow], stuck: ['끝내지 못함', C.red], hold: ['멈춤', C.red], none: ['기록 없음', C.dim] };
   const HANDOFF = { run: ['일하는 중', C.dim], done: ['끝남', C.green], ask: ['답을 기다림', C.yellow], stop: ['멈춤', C.red] };
-  const TROUBLE = { stopped: '사용자가 멈춘 하달입니다.', died: '하달이 끝을 적지 못하고 도중에 꺼졌습니다.', failed: '오퍼레이터 세션이 실패로 끝났습니다.', worker: '워커가 끝내지 못한 이슈가 있습니다.' };
+  const TROUBLE = { stopped: '사용자가 멈춘 하달입니다.', died: '하달이 끝을 적지 못하고 도중에 꺼졌습니다.', unreceived: '다른 컴퓨터에 맡긴 결과를 아직 받지 못했습니다. 코디네이터에게 이어 받으라고 하세요.', failed: '오퍼레이터 세션이 실패로 끝났습니다.', worker: '워커가 끝내지 못한 이슈가 있습니다.' };
   const MODEL = { claude: 'Claude', gemini: 'Antigravity', muse: 'Muse', opencode: 'OpenCode' };
   const RANK = ['ask', 'stop', 'run', 'wait'];
   const EVERY_MS = 3000;
@@ -51,7 +51,7 @@
   /** 카드의 한 줄: 지금 무슨 일이 있는가 */
   function headline(p) {
     if (p.state === 'ask') return `이슈 ${numbers(of(p, 'ask'))}에 답이 필요합니다`;
-    if (p.state === 'stop') { const h = p.handoffs.find((x) => x.state === 'stop'); return h.trouble === 'worker' ? `이슈 ${object(numbers(of(p, 'stuck')))} 끝내지 못했습니다` : TROUBLE[h.trouble].replace(/\.$/, ''); }
+    if (p.state === 'stop') { const h = p.handoffs.find((x) => x.state === 'stop'); return h.trouble === 'worker' ? `이슈 ${object(numbers(of(p, 'stuck')))} 끝내지 못했습니다` : TROUBLE[h.trouble].split('.')[0]; }
     if (p.state === 'run') return of(p, 'doing').length ? `이슈 ${numbers(of(p, 'doing'))} 하는 중` : '오퍼레이터가 일하는 중';
     return p.handoffs.length ? '마지막 하달이 끝났습니다' : '하달한 일이 없습니다';
   }
