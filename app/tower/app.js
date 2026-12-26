@@ -218,7 +218,6 @@ class Component extends DCLogic {
     const nameFrom = (path) => String(nameOf(path) || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').replace(/-+$/, '').slice(0, 64);
     this.openNew = () => {
       this.setState({ pop: null, np: { project: '', name: '', named: false, repo: '', coordinator: '', operator: '', list: '', more: false, busy: false, error: '', output: '' } });
-      Promise.resolve(this.backend.getSettings()).then((r) => { const repo = (r && r.designatedRepo) || (/^[\w.-]+\/[\w.-]+$/.test(this.account.repo) ? this.account.repo : ''); if (repo && this.state.np && !this.state.np.repo) setNp({ repo }); }).catch(() => {});
       // 모델 목록은 실행 폴더마다 읽는다. 새 폴더는 아직 없으니 지금 폴더의 것을 보인다(없으면 기본값만)
       if (this.state.folder) Promise.resolve(this.backend.models.get(this.state.folder)).then((r) => { this.npModels = ((r && r.companies || []).find((c) => c.id === 'claude') || {}).models || []; this.refresh(); }).catch(() => {});
     };
@@ -237,7 +236,7 @@ class Component extends DCLogic {
     this.npMore = () => setNp({ more: !this.state.np.more, list: '' });
     this.npList = (role) => () => setNp({ list: this.state.np.list === role ? '' : role });
     this.npModel = (role, id) => () => setNp({ [role]: id, list: '' });
-    this.npReady = () => { const n = this.state.np; return Boolean(n && !n.busy && n.name.trim() && n.repo.trim()); };
+    this.npReady = () => { const n = this.state.np; return Boolean(n && !n.busy && n.name.trim()); };
     this.npKey = (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); this.create(); } };
     this.create = async () => {
       if (!this.npReady()) return;
@@ -246,10 +245,12 @@ class Component extends DCLogic {
       try {
         const r = await this.backend.install({ repo: n.repo.trim(), runName: n.name.trim(), project: n.project || undefined });
         if (!r.ok) { setNp({ busy: false, error: r.error || '만들지 못했습니다.', output: r.output || '' }); return; }
-        let note = '';
+        // 저장소를 비웠으면 setup.mjs가 정한 이름을 알려 준다(출력의 "…만들었다: 이름", "있는 저장소를 씁니다: 이름")
+        const made = n.repo.trim() ? null : /저장소를 .*?: ([\w.-]+\/[\w.-]+)/.exec(r.output || '');
+        let note = made ? '이슈와 기록은 비공개 저장소 ' + made[1] + '에 둡니다.' : '';
         if (n.coordinator || n.operator) {
           const m = await this.backend.models.set(r.run, { coordinator: n.coordinator || null, operator: n.operator || null, workers: null });
-          if (!(m && m.ok)) note = '프로젝트는 만들었지만 고른 모델을 저장하지 못했습니다. 설정에서 다시 고르세요.' + (m && m.error ? ' ' + m.error : '');
+          if (!(m && m.ok)) note = (note ? note + ' ' : '') + '프로젝트는 만들었지만 고른 모델을 저장하지 못했습니다. 설정에서 다시 고르세요.' + (m && m.error ? ' ' + m.error : '');
         }
         const l = await this.backend.folders.list();
         if (l) this.folderList = l.folders || [];

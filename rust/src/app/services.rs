@@ -103,7 +103,8 @@ pub fn is_repo_name(v: &str) -> bool {
 /// 입력이 잘못됐으면 이유
 pub fn check_install_input(input: &Value) -> Option<&'static str> {
     let text = |k: &str| get(input, k).filter(|v| !v.is_null()).map(|v| js_str(Some(v))).unwrap_or_default();
-    if !REPO.is_match(&text("repo")) {
+    let repo = text("repo"); // 비우면 setup.mjs가 이름을 정하고 비공개로 만든다(결정 8-46)
+    if !repo.is_empty() && !REPO.is_match(&repo) {
         return Some("지정 저장소는 <소유자>/<이름> 모양이어야 합니다.");
     }
     if !RUN_NAME.is_match(&text("runName")) {
@@ -147,8 +148,8 @@ pub fn install(i: &Install, exec: Exec) -> Value {
     if let Some(bad) = check_install_input(i.input) {
         return fail(bad.into());
     }
-    let repo = js_str(get(i.input, "repo"));
-    let v = repo_visibility(&repo, exec);
+    let repo = get(i.input, "repo").and_then(Value::as_str).unwrap_or("").to_string();
+    let v = if repo.is_empty() { json!({ "ok": true, "visibility": "PRIVATE" }) } else { repo_visibility(&repo, exec) };
     let missing = truthy(get(&v, "missing"));
     if !truthy(get(&v, "ok")) && !(missing && i.create_repo) {
         return v;
@@ -162,7 +163,10 @@ pub fn install(i: &Install, exec: Exec) -> Value {
         return fail("대상 저장소는 <소유자>/<이름> 모양이어야 합니다.".into());
     }
     let setup = format!("{}/setup.mjs", i.harness_dir);
-    let mut args: Vec<&str> = vec![&setup, "--run", &run_dir, "--repo", &repo];
+    let mut args: Vec<&str> = vec![&setup, "--run", &run_dir];
+    if !repo.is_empty() {
+        args.extend(["--repo", &repo]);
+    }
     if let Some(project) = get(i.input, "project").and_then(Value::as_str).filter(|p| !p.is_empty()) {
         args.extend(["--project", project]);
     }

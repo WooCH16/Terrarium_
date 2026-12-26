@@ -192,11 +192,11 @@ function newProject(over = {}) {
 }
 const settle = () => new Promise((done) => setTimeout(done, 5));
 
-test('새 프로젝트: 저장소를 채워 두고, 폴더를 고르면 이름을 채우며, 만든 뒤 고른 모델을 적고 그 폴더로 바꾼다', async () => {
+test('새 프로젝트: 저장소는 비워 두고, 폴더를 고르면 이름을 채우며, 만든 뒤 고른 모델을 적고 그 폴더로 바꾼다', async () => {
   const { c, calls } = newProject();
   c.addWs();
   await settle();
-  assert.equal(c.state.np.repo, 'me/issues');
+  assert.equal(c.state.np.repo, '', '앞 프로젝트의 저장소를 채우지 않는다(기록이 섞인다)');
   assert.equal(c.npReady(), false, '이름이 비면 만들 수 없다');
   await c.npPick();
   assert.equal(c.state.np.name, 'my_shop');
@@ -204,7 +204,7 @@ test('새 프로젝트: 저장소를 채워 두고, 폴더를 고르면 이름�
   await c.create();
   await settle();
   assert.deepEqual(calls, [
-    ['install', { repo: 'me/issues', runName: 'my_shop', project: 'C:/work/내 앱 my_shop' }],
+    ['install', { repo: '', runName: 'my_shop', project: 'C:/work/내 앱 my_shop' }],
     ['models', 'C:/runs/my_shop', { coordinator: 'claude-sonnet-5-6', operator: null, workers: null }],
     ['select', 'C:/runs/my_shop'],
   ]);
@@ -213,14 +213,18 @@ test('새 프로젝트: 저장소를 채워 두고, 폴더를 고르면 이름�
   assert.deepEqual(c.state.ws.map((w) => w.name), ['old', 'my_shop']);
 });
 
-test('새 프로젝트: 기억한 저장소가 없으면 지금 실행 폴더의 저장소를 채운다', async () => {
-  for (const [now, filled] of [['me/now', 'me/now'], ['읽지 못함', '']]) {
-    const { c } = newProject();
-    c.backend.getSettings = async () => ({ designatedRepo: '' });
-    c.account.repo = now;
+test('새 프로젝트: 저장소를 비우면 어느 저장소를 쓰는지 알리고, 적으면 그것을 쓴다', async () => {
+  const output = '지정 저장소를 비공개로 만들었다: me/harness-issues-my_shop\n실행 폴더 준비 완료';
+  for (const [typed, note] of [['', /me\/harness-issues-my_shop/], ['me/mine', /^$/]]) {
+    const { c, calls } = newProject({ install: { ok: true, run: 'C:/runs/my_shop', output } });
     c.openNew();
     await settle();
-    assert.equal(c.state.np.repo, filled);
+    c.npName({ target: { value: 'shop' } });
+    c.npRepo({ target: { value: typed } });
+    await c.create();
+    await settle();
+    assert.equal(calls[0][1].repo, typed);
+    assert.match(c.state.folderNote, note);
   }
 });
 

@@ -43,6 +43,21 @@ fn a_repository_that_is_not_private_is_refused_before_setup() {
 }
 
 #[test]
+fn an_empty_repository_is_left_to_setup_which_makes_a_private_one() {
+    let calls = RefCell::new(Vec::new());
+    let exec = recording(&calls, |_, _| out(0, "지정 저장소를 비공개로 만들었다: me/harness-issues-app"));
+    for empty in [json!({ "repo": "", "runName": "p1", "project": "C:/src/app" }), json!({ "repo": null, "runName": "p1", "project": "C:/src/app" }), json!({ "runName": "p1", "project": "C:/src/app" })] {
+        calls.borrow_mut().clear();
+        assert_eq!(check_install_input(&empty), None);
+        assert_eq!(install(&setup(&empty, false, None, false), &exec)["ok"], true);
+        assert_eq!(*calls.borrow(), [["node", "C:/h/setup.mjs", "--run", "C:/d/runs/p1", "--project", "C:/src/app"]], "이름과 공개 여부는 setup이 정하고 확인한다");
+    }
+    let target = json!({ "repo": "", "runName": "p1", "project": "C:/src/app" });
+    install(&setup(&target, true, Some("me/app"), false), &exec);
+    assert!(!calls.borrow().last().unwrap().iter().any(|a| a == "--create-repo" || a == "--repo"), "--create-repo는 이름을 준 때만 쓴다");
+}
+
+#[test]
 fn a_missing_repository_is_created_only_with_consent() {
     let calls = RefCell::new(Vec::new());
     let exec = |view: Out| recording(&calls, move |bin, _| if bin == "gh" { view.clone() } else { out(0, "실행 폴더 준비 완료") });

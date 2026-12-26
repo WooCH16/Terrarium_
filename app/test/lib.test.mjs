@@ -148,6 +148,15 @@ test('설치: 비공개가 아닌 저장소는 setup을 부르지 않고 막는�
   assert.match(checkInstallInput({ repo: 'nope', runName: 'a' }), /소유자/);
 });
 
+test('설치(결정 8-46): 저장소를 비우면 이름과 만들기를 setup.mjs에 맡긴다', async () => {
+  for (const repo of ['', null, undefined]) {
+    const calls = [];
+    const r = await install({ harnessDir: 'C:/h', runsDir: 'C:/d/runs', repo, runName: 'p1', project: 'C:/src/app', exec: (bin, args) => { calls.push([bin, ...args]); return { status: 0, stdout: '' }; } });
+    assert.equal(r.ok, true);
+    assert.deepEqual(calls, [['node', 'C:/h/setup.mjs', '--run', 'C:/d/runs/p1', '--project', 'C:/src/app']]);
+  }
+});
+
 test('설치(결정 8-28): 저장소가 없으면 동의(createRepo) 없이는 setup을 부르지 않고 missing을 알린다. 동의하면 --create-repo를 넘긴다. 다른 실패는 동의가 있어도 막는다', async () => {
   const calls = [];
   const exec = (view) => (bin, args) => { calls.push([bin, ...args]); return bin === 'gh' ? view : { status: 0, stdout: '실행 폴더 준비 완료' }; };
