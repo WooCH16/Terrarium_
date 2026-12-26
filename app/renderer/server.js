@@ -1,25 +1,16 @@
-// 설정의 오퍼레이터 서버(docs/plans/plan-operator-server.md). app.js 다음에 읽힌다: $·el·T·ask를 쓴다. 바꾸면 바로 적용된다([저장]과 상관없다).
-const SERVER_SAYS = { ok: '켜짐', started: '켜짐(방금 띄움)', hung: '답하지 않음', failed: '띄우지 못함', unreachable: '컴퓨터에 닿지 못함', refused: '막힘' };
+// 설정의 오퍼레이터 서버(ADR 0022). app.js 다음에 읽힌다: $·T를 쓴다. 떠 있는지 보기만 한다.
+const SERVER_SAYS = { ok: '떠 있음', off: '내려가 있음. 다음 하달 때 뜹니다', hung: '답하지 않음', failed: '확인하지 못함', unreachable: '컴퓨터에 닿지 못함', refused: '막힘' };
 let serverSeq = 0;
 
-const clock = (ms) => new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-function serverLine(st) {
-  if (!st.on) return '꺼짐. 하달할 때마다 프로그램이 잠깐 떴다 끝납니다.';
-  if (st.at === null) return '확인 중…';
-  const seen = st.seen;
-  const parts = [SERVER_SAYS[seen.state] ?? '알 수 없음', `마지막 확인 ${clock(st.at)}`];
-  if (seen.handoffs) parts.push(seen.handoffs.length ? `도는 하달 ${seen.handoffs.map((h) => h.handoff).join(', ')}` : '도는 하달 없음');
-  if (st.checking) parts.push('확인 중…');
-  else if (st.stopped) parts.push('다시 확인하지 않음. [지금 확인]을 누르세요');
-  else if (seen.state !== 'ok' && seen.state !== 'started') parts.push(`${clock(st.next)}에 다시 확인`);
+function serverLine(seen) {
+  const parts = [SERVER_SAYS[seen.state] ?? '알 수 없음'];
+  if (seen.handoffs?.length) parts.push(`도는 하달 ${seen.handoffs.map((h) => h.handoff).join(', ')}`);
   return parts.join(' · ') + (seen.why ? `\n${seen.why}` : '');
 }
-function showServer(st) {
-  const bad = st.on && st.at !== null && !['ok', 'started'].includes(st.seen.state);
-  $('sv-on').checked = st.on;
-  $('sv-check').disabled = !st.on || st.checking;
-  $('sv-state').className = `card ${bad ? 'bad' : st.on && st.at !== null ? 'ok' : 'muted'}`;
-  $('sv-state').textContent = serverLine(st);
+function showServer(kind, says) {
+  $('sv-state').hidden = says === '';
+  $('sv-state').className = `card ${kind}`;
+  $('sv-state').textContent = says;
 }
 async function loadServer() {
   const seq = ++serverSeq;
@@ -28,20 +19,19 @@ async function loadServer() {
   // 저장한 곳이 다른 컴퓨터일 때만 보인다
   $('sv-box').hidden = remote.name === '';
   $('sv-name').textContent = remote.name;
-  const st = await T.server.get();
-  if (seq === serverSeq) showServer(st);
+  $('sv-check').disabled = false;
+  showServer('muted', '');
 }
-$('sv-on').addEventListener('change', async (e) => {
-  const on = e.target.checked;
-  $('sv-on').disabled = true;
-  if (!on) { $('sv-state').className = 'card muted'; $('sv-state').textContent = '끄는 중… 도는 하달은 끝까지 돕니다.'; }
-  const r = await T.server.set(on);
-  $('sv-on').disabled = false;
-  if (!r.ok) alert(r.error);
-  await loadServer();
-  if (r.warning) $('sv-state').textContent += `\n${r.warning}`;
+$('sv-check').addEventListener('click', async () => {
+  const seq = ++serverSeq;
+  $('sv-check').disabled = true;
+  showServer('muted', '확인 중…');
+  const seen = await T.server.check();
+  // 확인하는 동안 다른 컴퓨터로 바꿨거나 화면을 다시 열었다
+  if (seq !== serverSeq) return;
+  if (!seen) { await loadServer(); return; }
+  $('sv-check').disabled = false;
+  showServer({ ok: 'ok', off: 'muted' }[seen.state] ?? 'bad', serverLine(seen));
 });
-$('sv-check').addEventListener('click', async () => showServer(await T.server.check()));
-T.server.onStatus(showServer);
 T.onSettingsTab(loadServer);
 loadServer();

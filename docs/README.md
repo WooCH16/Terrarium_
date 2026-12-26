@@ -36,7 +36,7 @@
 
 ## 결정 (`adr/`)
 
-[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0021, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
+[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0022, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
 
 ## 계획 (`plans/`)
 
@@ -44,7 +44,7 @@
 |---|---|
 | [plan-multi-model.md](plans/plan-multi-model.md) | 모델 종류에 구애받지 않는 하네스 |
 | [plan-remote-operator.md](plans/plan-remote-operator.md) | 오퍼레이터를 다른 컴퓨터에서 돌리기 |
-| [plan-operator-server.md](plans/plan-operator-server.md) | 오퍼레이터 서버를 계속 띄워 두고 1시간마다 확인하기 |
+| [plan-operator-server.md](plans/plan-operator-server.md) | 오퍼레이터를 다른 컴퓨터에 서버로 띄우기. 수명은 ADR 0022로 바뀜 |
 | [plan-parallel-handoffs.md](plans/plan-parallel-handoffs.md) | 한 프로젝트에서 하달 여러 개를 동시에 돌리기 |
 | [plan-all-projects-screen.md](plans/plan-all-projects-screen.md) | 여러 프로젝트를 한 화면에서 보기 |
 | [plan-rust-port.md](plans/plan-rust-port.md) | 전체를 Rust로(화면은 그대로) |

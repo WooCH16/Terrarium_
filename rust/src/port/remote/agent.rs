@@ -44,6 +44,12 @@ fn running(run: &str) -> Vec<String> {
     names
 }
 
+/// 이 컴퓨터의 모든 실행 폴더에서 도는 하달
+pub fn running_all(root: &str) -> Vec<Value> {
+    let runs = std::fs::read_dir(format!("{root}/runs")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    runs.flat_map(|id| running(&format!("{root}/runs/{id}")).into_iter().map(move |h| json!({ "run": id, "handoff": h }))).collect()
+}
+
 impl Agent {
     fn harness_dir(&self, head: &Value) -> Result<String, String> {
         let id = text(head, "harness");
@@ -75,12 +81,7 @@ impl Agent {
 
     /// 서버의 상태: 언제 떴고 무엇이 도는가. 모델이나 GitHub를 부르지 않는다.
     fn status(&self) -> Value {
-        let mut handoffs = Vec::new();
-        for e in std::fs::read_dir(format!("{}/runs", self.root)).into_iter().flatten().flatten() {
-            let id = e.file_name().to_string_lossy().into_owned();
-            handoffs.extend(running(&format!("{}/runs/{id}", self.root)).into_iter().map(|h| json!({ "run": id, "handoff": h })));
-        }
-        json!({ "pid": std::process::id(), "startedAt": self.server, "handoffs": handoffs })
+        json!({ "pid": std::process::id(), "startedAt": self.server, "handoffs": running_all(&self.root) })
     }
 
     /// 하네스 파일 목록을 받아 없거나 다른 것의 이름을 돌려준다. 실행 파일은 자기 자신과 같으면 복사한다.

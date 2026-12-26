@@ -5,8 +5,8 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { json, setup, until, waitToken } from './helpers/remote.mjs';
 
 // 이슈 7, 8, 9를 하나씩 겹쳐 하달하고, 8은 멈추고, 나머지는 끝까지 받는다
-async function threeAtOnce(server) {
-  const s = setup({ server });
+async function threeAtOnce(serverless) {
+  const s = setup({ serverless });
   writeFileSync(`${s.run}/handoffs/no-report.json`, JSON.stringify({ 5: 1, 9: 1 }));
   for (const n of [7, 8, 9]) writeFileSync(`${s.hold}-${n}`, '');
   const [a, b, c] = await Promise.all([7, 8, 9].map((n) => s.start(['run-operator', '--issues', String(n)], { HARNESS_BG_WAIT_MS: '1000' })));
@@ -27,7 +27,7 @@ async function threeAtOnce(server) {
   assert.deepEqual([counts['5'], counts['7'], counts['9']], [1, 1, 2]);
 }
 
-for (const server of [true, false]) test(`원격에서 하달 셋이 동시에 돌고, 하나를 멈춰도 나머지는 끝까지 간다(${server ? '서버로' : '서버 없이'})`, () => threeAtOnce(server));
+for (const serverless of [false, true]) test(`원격에서 하달 셋이 동시에 돌고, 하나를 멈춰도 나머지는 끝까지 간다(${serverless ? '서버 없이' : '서버로'})`, () => threeAtOnce(serverless));
 
 test('이 PC에서 하달 둘이 저장소 하나에서 워커 작업 폴더까지 만들며 동시에 돈다', async () => {
   const s = setup();

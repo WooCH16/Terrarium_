@@ -532,20 +532,16 @@ async function smoke() {
   await test('openSettings', 'computers');
   await wait(900);
   await until(async () => (await sjs("document.getElementById('rm-where').value")) === '작업실 PC', 15000);
-  // 오퍼레이터 서버: 다른 컴퓨터를 고른 뒤에만 보이고, 켜면 바로 확인하고, 닿지 못하면 까닭과 다시 볼 시각을 보인다
-  const sv = () => sjs("({ hidden: document.getElementById('sv-box').hidden, on: document.getElementById('sv-on').checked, says: document.getElementById('sv-state').textContent })");
+  // 오퍼레이터 서버: 다른 컴퓨터를 고른 뒤에만 보이고, 누를 때만 확인하며, 닿지 못하면 까닭을 보인다
+  const sv = () => sjs("({ hidden: document.getElementById('sv-box').hidden, quiet: document.getElementById('sv-state').hidden, busy: document.getElementById('sv-check').disabled, says: document.getElementById('sv-state').textContent })");
   const svFirst = await until(async () => { const x = await sv(); return x.hidden ? null : x; }, 10000);
-  check('오퍼레이터 서버 켜 두기는 처음에 꺼져 있다', svFirst?.on === false && /^꺼짐/.test(svFirst.says) && !remoteFile().server, svFirst);
-  await sjs("document.getElementById('sv-on').click()");
-  const svOn = await until(async () => { const x = await sv(); return /닿지 못함/.test(x.says) ? x : null; }, 30000);
-  check('서버를 켜면 바로 확인하고, 닿지 못하면 까닭과 다시 확인할 시각을 보인다', svOn?.on === true && remoteFile().server === true && /다시 확인\n.*닿지 못했습니다/.test(svOn.says), svOn ?? await sv());
-  check('한 번 닿지 못한 것으로는 알리지 않는다', !(await test('state')).asked.some((a) => /오퍼레이터 서버/.test(a.message ?? '')));
+  check('오퍼레이터 서버 칸은 켤 것 없이 보이고, 누르기 전에는 확인하지 않는다', svFirst?.quiet === true && !svFirst.busy, svFirst);
+  await sjs("document.getElementById('sv-check').click()");
+  const svSeen = await until(async () => { const x = await sv(); return /닿지 못함/.test(x.says) ? x : null; }, 30000);
+  check('[지금 확인]은 서버를 보고, 닿지 못하면 까닭을 보인다', /닿지 못함\n.*닿지 못했습니다/.test(svSeen?.says ?? '') && !svSeen.busy, svSeen ?? await sv());
   await sjs("document.getElementById('sv-box').scrollIntoView({ block: 'end' })");
   await wait(300);
   writeFileSync(join(out, '15-settings-server.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  await sjs("document.getElementById('sv-on').click()");
-  const svOff = await until(async () => { const x = await sv(); return /^꺼짐/.test(x.says) && !x.on ? x : null; }, 30000);
-  check('서버를 끄면 쓰지 않게 되고, 끝내지 못한 서버가 남았을 수 있다고 알린다', remoteFile().server === false && /끝내지 못했습니다/.test(svOff?.says ?? ''), svOff ?? await sv());
   const [pcW, pcH] = await test('size');
   await test('resize', [720, 520]);
   await wait(700);

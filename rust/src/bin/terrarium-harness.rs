@@ -32,12 +32,12 @@ fn main() {
         }
         std::process::exit(if saved.is_ok() { 0 } else { 2 });
     }
-    // 앱의 [연결 확인]·서버 확인·서버 끄기와 같은 일: remote-check | server-check | server-off <설정 파일>. 결과는 JSON 한 줄
-    if ["remote-check", "server-check", "server-off"].contains(&name.as_str()) {
+    // 앱의 [연결 확인]·서버 확인과 같은 일, 그리고 손으로 띄우고 끄기: remote-check | server-check | server-on | server-off <설정 파일>. 결과는 JSON 한 줄
+    if ["remote-check", "server-check", "server-on", "server-off"].contains(&name.as_str()) {
         let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();
         let r = match remote::read_target(argv.first().map(String::as_str).unwrap_or_default()) {
-            Ok(Some(t)) if name == "server-check" => {
-                let mut seen = remote::server_look(&t, &exe, &env, argv.iter().any(|a| a == "--again"));
+            Ok(Some(t)) if name == "server-check" || name == "server-on" => {
+                let mut seen = remote::server_look(&t, &exe, &env, name == "server-on");
                 seen["ok"] = serde_json::json!(seen["state"] == "ok" || seen["state"] == "started");
                 seen
             }

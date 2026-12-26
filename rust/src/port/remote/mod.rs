@@ -39,7 +39,8 @@ const GIVE_UP: Duration = Duration::from_secs(30 * 60);
 
 // ---- 설정 ----
 
-/// 앱이 쓰는 설정 파일의 모양: { on, computer: { name, host, user, port }, tokenFile, server }
+/// 앱이 쓰는 설정 파일의 모양: { on, computer: { name, host, user, port }, tokenFile, serverless? }.
+/// serverless: true면 서버를 띄우지 않는다(시험용). 옛 설정의 server는 읽지 않는다
 pub fn read_target(file: &str) -> Result<Option<Target>, String> {
     if !Path::new(file).exists() {
         return Ok(None);
@@ -48,7 +49,7 @@ pub fn read_target(file: &str) -> Result<Option<Target>, String> {
     let v = read_json(file).map_err(broken)?;
     match v.get("on") {
         Some(Value::Bool(false)) => Ok(None),
-        Some(Value::Bool(true)) => Target::from_value(v.get("computer").unwrap_or(&Value::Null), js_str(v.get("tokenFile"))).map(|t| Some(Target { server: v.get("server") == Some(&Value::Bool(true)), ..t })).map_err(broken),
+        Some(Value::Bool(true)) => Target::from_value(v.get("computer").unwrap_or(&Value::Null), js_str(v.get("tokenFile"))).map(|t| Some(Target { server: v.get("serverless") != Some(&Value::Bool(true)), ..t })).map_err(broken),
         _ => Err(broken("모양이 다릅니다".into())),
     }
 }
@@ -501,14 +502,14 @@ pub fn stop(argv: &[String], env: &Env, host: &mut dyn Host) -> Option<i32> {
     Some(said(result, host).unwrap_or(2))
 }
 
-// ---- 오퍼레이터 서버(앱이 1시간마다 확인한다) ----
+// ---- 오퍼레이터 서버 ----
 
-/// 서버를 확인하고 없으면 띄운다. again이면 답하지 않는 서버를 끝내고 다시 띄운다.
-/// { state: ok | started | hung | failed | unreachable | refused, why?, startedAt?, handoffs? }
-pub fn server_look(t: &Target, exe: &str, env: &Env, again: bool) -> Value {
-    let asked = open_as(t, if again { server::AGAIN } else { server::JOIN }, exe, env).and_then(|mut l| {
+/// 서버가 떠 있는지 본다. start면 하달처럼 붙는다(없으면 띄운다).
+/// { state: ok | off | started | hung | failed | unreachable | refused, why?, startedAt?, handoffs? }
+pub fn server_look(t: &Target, exe: &str, env: &Env, start: bool) -> Value {
+    let asked = open_as(t, if start { server::JOIN } else { server::PEEK }, exe, env).and_then(|mut l| {
         let mut seen = l.server.clone();
-        if ["ok", "started"].contains(&text(&seen, "state").as_str()) {
+        if ["ok", "started", "off"].contains(&text(&seen, "state").as_str()) {
             let status = l.ask(&json!({ "op": "status" }), &[], SHORT)?.head;
             seen["handoffs"] = status["handoffs"].clone();
         }

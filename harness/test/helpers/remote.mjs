@@ -96,7 +96,7 @@ import { copyFileSync } from 'node:fs';
 const a = process.argv.slice(2); copyFileSync(a.at(-2), process.env.FAKE_HOME + '/' + a.at(-1).split(':').at(-1));
 `;
 
-export function setup({ server = false } = {}) {
+export function setup({ serverless = false } = {}) {
   const root = fwd(mkdtempSync(`${fwd(tmpdir())}/remote-`));
   made.push(root);
   const [run, home, seen] = [`${root}/run`, `${root}/home`, `${root}/seen.json`];
@@ -123,7 +123,7 @@ export function setup({ server = false } = {}) {
   // 앱이 하는 일: 토큰을 잠가 두고 설정 파일을 쓴다
   const saved = spawnSync(nativeExe, ['remote-token', `${root}/token.bin`], { input: TOKENS.claude, encoding: 'utf8' });
   assert.equal(saved.status, 0, saved.stderr);
-  const turn = (on) => writeFileSync(`${root}/remote.json`, JSON.stringify({ on, computer: { name: '작업실', host: 'pc', user: 'dev', port: null }, tokenFile: `${root}/token.bin`, server }));
+  const turn = (on) => writeFileSync(`${root}/remote.json`, JSON.stringify({ on, computer: { name: '작업실', host: 'pc', user: 'dev', port: null }, tokenFile: `${root}/token.bin`, serverless }));
   turn(true);
   const call = (args, extra = {}) => spawnSync(nativeExe, args, { cwd: run, encoding: 'utf8', env: { ...env, ...extra } });
   // 겹쳐 부를 때. 다 끝나면 { status, stdout, stderr }
@@ -133,10 +133,11 @@ export function setup({ server = false } = {}) {
     for (const k of ['stdout', 'stderr']) p[k].setEncoding('utf8').on('data', (d) => { r[k] += d; });
     p.on('close', (status) => ok({ ...r, status }));
   });
-  // 앱의 확인과 끄기
-  const look = (...more) => JSON.parse(call(['server-check', `${root}/remote.json`, ...more]).stdout);
+  // 앱의 확인(띄우지 않는다), 하달이 하는 것처럼 붙기(없으면 띄운다), 끄기
+  const look = () => JSON.parse(call(['server-check', `${root}/remote.json`]).stdout);
+  const on = (extra) => JSON.parse(call(['server-on', `${root}/remote.json`], extra).stdout);
   const off = () => JSON.parse(call(['server-off', `${root}/remote.json`]).stdout);
-  return { root, run, home, memo, seen, env, git, turn, call, start, look, off, hold: `${root}/hold`, down: `${root}/down` };
+  return { root, run, home, memo, seen, env, git, turn, call, start, look, on, off, hold: `${root}/hold`, down: `${root}/down` };
 }
 export const waitToken = (r) => { const m = /대기 번호 ([0-9a-f]{12})/.exec(r.stdout); assert.ok(m, r.stdout + r.stderr); return m[1]; };
 export const remoteRun = (s) => { const d = `${s.home}/.terrarium-remote/runs`; return `${d}/${readdirSync(d)[0]}`; };

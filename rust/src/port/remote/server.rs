@@ -1,8 +1,8 @@
-//! 오퍼레이터 서버(docs/plans/plan-operator-server.md): 원격 컴퓨터에 계속 떠서 부탁을 처리하고 상태를 답한다.
+//! 오퍼레이터 서버(docs/adr/0022): 첫 하달이 원격 컴퓨터에 띄우고, 도는 하달과 붙은 연결이 없는 채로 IDLE이 지나면 스스로 내려간다.
 //! 연결마다 뜨는 remote-agent는 표준 입출력을 서버의 파이프에 이어 준다. 서버를 띄우지 못하면 그 자리에서 전처럼 처리한다.
-//! 토큰이 든 부탁(begin)만은 remote-agent가 직접 처리해, 계속 떠 있는 서버에는 토큰이 들어가지 않는다.
+//! 토큰이 든 부탁(begin)만은 remote-agent가 직접 처리해, 서버에는 토큰이 들어가지 않는다.
 //! 하달은 서버 안에 갇히지 않는다(분리 실행이고 상태는 파일에 있다). 서버가 죽거나 바뀌어도 도는 하달은 그대로 간다.
-use super::agent::{direct, serve, Agent, PROTOCOL};
+use super::agent::{direct, running_all, serve, Agent, PROTOCOL};
 use super::files::{sha256, write_file};
 use super::pipe::{end_same_program, Listener, Pipe};
 use super::wire::{recv, send};
@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 pub const COMMAND: &str = "operator-server";
 /// remote-agent의 첫 인자. 없으면 서버를 쓰지 않는다
 pub const JOIN: &str = "server";
-/// 멈춘 서버면 끝내고 다시 띄운다
-pub const AGAIN: &str = "server-again";
+/// 떠 있는지만 본다. 띄우지 않는다
+pub const PEEK: &str = "server-look";
 /// 서버를 끝낸다. 도는 하달은 그대로 둔다
 pub const OFF: &str = "server-off";
 
@@ -31,6 +31,9 @@ const ANSWER: Duration = Duration::from_secs(10);
 const START: Duration = Duration::from_secs(15);
 /// 이만큼마다 물러날 때인지 본다
 const LOOK: Duration = Duration::from_secs(5);
+/// 할 일이 없는 채로 이만큼 지나면 내려간다. 이어지는 하달 사이에는 떠 있게 한다. 시험은 IDLE_VAR(ms)로 줄인다
+const IDLE: Duration = Duration::from_secs(10 * 60);
+const IDLE_VAR: &str = "TERRARIUM_SERVER_IDLE_MS";
 
 fn me() -> (String, String) {
     let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();
@@ -67,8 +70,10 @@ pub fn main() -> i32 {
         return 1;
     }
     let open = Arc::new(AtomicUsize::new(0));
+    let idle = std::env::var(IDLE_VAR).ok().and_then(|v| v.parse().ok()).map_or(IDLE, Duration::from_millis);
+    let mut busy = Instant::now();
     loop {
-        match door.accept(LOOK) {
+        match door.accept(LOOK.min(idle)) {
             Ok(Some(pipe)) => {
                 open.fetch_add(1, Ordering::SeqCst);
                 let (count, root, started) = (Count(open.clone()), root.clone(), started.clone());
@@ -80,9 +85,19 @@ pub fn main() -> i32 {
             Ok(None) => {}
             Err(_) => std::thread::sleep(Duration::from_secs(1)),
         }
+        if open.load(Ordering::SeqCst) > 0 {
+            busy = Instant::now();
+            continue;
+        }
         // 다른 버전의 서버가 떴으면 붙은 연결이 없을 때 물러난다
-        if open.load(Ordering::SeqCst) == 0 && recorded_pid(&root).is_some_and(|p| p != pid) {
+        if recorded_pid(&root).is_some_and(|p| p != pid) {
             return 0;
+        }
+        if busy.elapsed() >= idle {
+            if running_all(&root).is_empty() {
+                leave(&root);
+            }
+            busy = Instant::now();
         }
     }
 }
@@ -100,7 +115,7 @@ fn answer(pipe: Pipe, root: String, started: String) {
     serve(&agent, &mut input, &mut out);
 }
 
-/// 서버의 `quit`: 답을 보낸 뒤 바로 끝난다. 받아 적던 연결은 끊기고, 이 PC가 서버 없이 다시 붙는다.
+/// 끝난다: 할 일이 없을 때와 `quit`(답을 보낸 뒤). 받아 적던 연결은 끊기고, 이 PC가 서버 없이 다시 붙는다.
 pub fn leave(root: &str) -> ! {
     if recorded_pid(root) == Some(std::process::id()) {
         let _ = std::fs::remove_file(record_file(root));
@@ -143,22 +158,25 @@ fn greet(name: &str, env: &Env) -> Greeting {
     }
 }
 
-/// 서버에 붙는다. 없으면 띄운다. again이면 멈춘 서버를 끝내고 다시 띄운다. 실패는 (상태, 까닭).
-fn join(env: &Env, again: bool) -> Result<(BufReader<Pipe>, Value), (&'static str, String)> {
+/// 서버에 붙는다. 없으면 띄우고, 답하지 않으면 끝내고 다시 띄운다(하달은 서버와 따로 돈다). 실패는 (상태, 까닭).
+fn join(env: &Env) -> Result<(BufReader<Pipe>, Value), (&'static str, String)> {
     let (exe, root) = me();
     let name = pipe_name(&exe);
     let mut started = None;
     let mut replaced = false;
     loop {
+        let asked = recorded_pid(&root);
         match greet(&name, env) {
             Greeting::Ready(pipe, mut info) => {
                 info["state"] = json!(if started.is_some() { "started" } else { "ok" });
                 return Ok((pipe, info));
             }
             Greeting::Refused(why) => return Err(("failed", why)),
-            Greeting::Hung if again && !replaced => {
+            // 기다리는 동안 다른 하달이 이미 갈아 끼웠다: 새 서버를 끝내지 않고 다시 묻는다
+            Greeting::Hung if !replaced && (recorded_pid(&root) != asked || asked.is_some_and(|p| !process_alive(p))) => {}
+            Greeting::Hung if !replaced => {
                 replaced = true;
-                if !recorded_pid(&root).is_some_and(end_same_program) {
+                if !asked.is_some_and(end_same_program) {
                     return Err(("hung", "멈춘 서버를 끝내지 못했습니다".into()));
                 }
             }
@@ -172,6 +190,18 @@ fn join(env: &Env, again: bool) -> Result<(BufReader<Pipe>, Value), (&'static st
                 Some(_) => std::thread::sleep(Duration::from_millis(50)),
             },
         }
+    }
+}
+
+fn peek(env: &Env) -> Value {
+    match greet(&pipe_name(&me().0), env) {
+        Greeting::Ready(_, mut info) => {
+            info["state"] = json!("ok");
+            info
+        }
+        Greeting::Missing => json!({ "state": "off" }),
+        Greeting::Hung => json!({ "state": "hung", "why": "서버가 답하지 않습니다. 다음 하달이 다시 띄웁니다" }),
+        Greeting::Refused(why) => json!({ "state": "failed", "why": why }),
     }
 }
 
@@ -199,7 +229,10 @@ pub fn relay(mode: &str, env: &Env) -> i32 {
     if mode == OFF {
         return direct(env, turn_off(env));
     }
-    let (mut from, info) = match join(env, mode == AGAIN) {
+    if mode == PEEK {
+        return direct(env, peek(env));
+    }
+    let (mut from, info) = match join(env) {
         Ok(v) => v,
         // 서버 없이 전처럼 처리한다. 까닭은 첫 말에 실어 이 PC가 적는다
         Err((state, why)) => return direct(env, json!({ "state": state, "why": why })),

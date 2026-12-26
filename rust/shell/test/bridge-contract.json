@@ -41,9 +41,6 @@
     "saveSettings:function",
     "selectRun:function",
     "server.check:function",
-    "server.get:function",
-    "server.onStatus:function",
-    "server.set:function",
     "setGemini:function",
     "setKey:function",
     "setWorkerLimit:function",
@@ -380,23 +377,6 @@
       {
         "kind": "invoke",
         "channel": "server:check"
-      }
-    ],
-    "server.get": [
-      {
-        "kind": "invoke",
-        "channel": "server:get"
-      }
-    ],
-    "server.set": [
-      {
-        "kind": "invoke",
-        "channel": "server:set",
-        "arg": {
-          "on": {
-            "sample": "server.set"
-          }
-        }
       }
     ],
     "setGemini": [

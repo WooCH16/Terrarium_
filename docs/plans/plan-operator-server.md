@@ -1,6 +1,8 @@
 # 계획: 오퍼레이터 서버를 다른 컴퓨터에 계속 띄워 두기
 
-**상태: 승인, 구현함(2026-12-25). 24시간 켜 두는 확인만 남았다.** 소유자: "진행하고 동시 하달도 계획 만들어서 진행해". 결정은 [ADR 0019](../adr/0019-operator-server-and-parallel-handoffs.md)와 [ADR 0020](../adr/0020-server-never-holds-tokens.md)에 있다. 지금 있는 원격 기능([plan-remote-operator.md](plan-remote-operator.md)) 위에 얹는다.
+**2026-12-26: 서버를 계속 켜 두지 않기로 했다([ADR 0022](../adr/0022-server-lifetime.md)).** 첫 하달이 서버를 띄우고, 다 끝나고 10분 동안 일이 없으면 스스로 내려간다. 아래의 스위치, "1시간마다 확인", 알림, 24시간 시험은 없어졌다. 파이프, 토큰, 세션에 관한 것은 그대로다. 아래는 그 전의 계획이다.
+
+**상태: 승인, 구현함(2026-12-25).** 소유자: "진행하고 동시 하달도 계획 만들어서 진행해". 결정은 [ADR 0019](../adr/0019-operator-server-and-parallel-handoffs.md)와 [ADR 0020](../adr/0020-server-never-holds-tokens.md)에 있다. 지금 있는 원격 기능([plan-remote-operator.md](plan-remote-operator.md)) 위에 얹는다.
 
 소유자의 말(원문):
 
