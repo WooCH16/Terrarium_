@@ -260,12 +260,58 @@ pub fn session_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>,
     if !matches!(mode, "work" | "research") {
         return Ok(None);
     }
-    let chosen = super::models::role_model(run, "operator")?;
+    // Pi로 띄우는 회사의 모델은 pi_model이 맡는다. 조사는 웹 도구가 Pi에 없어 Claude로 한다
+    let chosen = super::models::role_model(run, "operator")?.filter(|id| super::models::is_claude_id(id));
     if mode == "research" {
         return Ok(chosen);
     }
     let from_env = env_get(env, "HARNESS_OPERATOR_MODEL").is_some_and(|v| OPERATOR_MODEL.is_match(v));
     Ok(Some(chosen.filter(|_| !from_env).unwrap_or_else(|| operator_model(env))))
+}
+
+/// 이 세션을 Pi로 띄울 모델(ADR 0023). 작업 세션과, 그 세션이 부르는 어드바이저가 오퍼레이터에 고른 모델을 쓴다.
+/// 환경 변수로 Claude 모델을 지정했으면 그것이 먼저다.
+pub fn pi_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>, String> {
+    if !matches!(mode, "work" | "advise") || env_get(env, "HARNESS_OPERATOR_MODEL").is_some_and(|v| OPERATOR_MODEL.is_match(v)) {
+        return Ok(None);
+    }
+    Ok(super::models::role_model(run, "operator")?.filter(|id| super::models::pi_operator_company(id).is_some()))
+}
+
+/// operator/pi-guard.js의 PI_TOOLS와 같다. 어드바이저는 읽기만 한다
+const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls";
+const PI_READ_TOOLS: &str = "read,grep,find,ls";
+const PI_NOTE: &str = "\n\n# 이 세션의 도구\n\n지침의 도구 이름은 이렇게 읽는다: Bash → bash, Read → read, Grep → grep, Glob → find(이름으로 찾기)·ls(폴더 안 보기), Write → write, Edit → edit. bash의 `timeout`은 **초**다(10분 = 600). read·grep·find·ls는 실행 폴더, 대상 프로젝트, 하네스 폴더 안의 경로를 꼭 적는다. 그 밖과 비밀값 파일은 막힌다.";
+
+/// (실행 파일, 인자, 더할 환경 변수, 뺄 환경 변수)
+type PiLaunch = (String, Vec<String>, Vec<(String, String)>, Vec<String>);
+fn pi_launch(s: &Session, id: &str, env: &Env) -> Result<PiLaunch, String> {
+    let company = super::models::pi_operator_company(id).ok_or_else(|| format!("오퍼레이터로 쓸 수 없는 모델입니다: {id}"))?;
+    let (run, home) = (fwd(s.run), fwd(s.harness_dir));
+    let configured = env_get(env, "HARNESS_PI_BIN").filter(|b| !b.is_empty()).map(|b| super::exec::script_aware(b));
+    let (bin, mut args) = configured.or_else(|| launcher("pi", env).map(|l| (l.bin, l.args))).ok_or("오퍼레이터 모델에 필요한 Pi(pi)를 찾지 못했습니다.")?;
+    args.extend(["-p", "--no-session", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--model", id].map(str::to_string));
+    let tools = if s.mode == "advise" { PI_READ_TOOLS } else { PI_TOOLS };
+    args.extend(["--tools".into(), tools.into(), "-e".into(), format!("{home}/operator/pi-guard.js")]);
+    let role = if s.mode == "advise" { "advisor-escalation".to_string() } else { format!("operator-{}", s.mode) };
+    let mut guard = vec![node_bin(), format!("{home}/guard.mjs"), "--config".into(), format!("{run}/harness.json"), "--role".into(), role, "--handoff".into(), s.handoff.into(), "--confined".into()];
+    for (flag, value) in [("--issue", s.issue.map(|n| n.to_string())), ("--base-handoff", s.base_handoff.map(str::to_string))] {
+        if let Some(v) = value {
+            guard.extend([flag.to_string(), v]);
+        }
+    }
+    let mut set = vec![("HARNESS_PI_GUARD".to_string(), json!(guard).to_string())];
+    // 그 회사의 키. 원격에서는 muse의 임시 키도 여기로 온다(remote::secrets::remote_config)
+    let config: Value = serde_json::from_slice(&fs::read(format!("{home}/operator/operator.config.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let names: Vec<String> = config.pointer(&format!("/runners/{company}/secretEnv")).and_then(Value::as_array).into_iter().flatten().map(|n| js_str(Some(n))).collect();
+    for name in &names {
+        let found = super::env_file::read_secret(name, env, Some(&run), Some(&home))?.ok_or_else(|| format!("오퍼레이터 모델 {id}에 필요한 비밀값 {name}이 없습니다. 앱 [설정]의 계정 탭에 넣으세요."))?;
+        set.push((name.clone(), found.value));
+    }
+    // 로그인으로 쓰는 회사인데 사용자의 환경에 옛 키가 있으면 그것이 먼저 쓰인다: 뺀다(워커와 같다)
+    let meta = super::remote::secrets::META_KEY;
+    let unset = if company == "muse" && !names.iter().any(|n| n == meta) { vec![meta.to_string()] } else { Vec::new() };
+    Ok((bin, args, set, unset))
 }
 
 fn write_pretty(file: &str, v: &Value) -> std::io::Result<()> {
@@ -317,18 +363,27 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     let io = |e: std::io::Error| e.to_string();
     fs::create_dir_all(&dir).map_err(io)?;
     fs::create_dir_all(&cwd).map_err(io)?;
-    write_pretty(&settings_file, &settings).map_err(io)?;
+    let pi = pi_model(s.mode, s.run, env)?;
+    if pi.is_none() {
+        write_pretty(&settings_file, &settings).map_err(io)?;
+    }
 
     let configured = env_get(env, "HARNESS_CLAUDE_BIN").filter(|c| !c.is_empty()).cloned();
-    let (bin, mut args) = match &configured {
+    let (bin, args) = match &configured {
         Some(c) if is_script(c) => (node_bin(), vec![c.clone()]),
         Some(c) => (c.clone(), Vec::new()),
         None => launcher("claude", env).map(|l| (l.bin, l.args)).unwrap_or_else(|| ("claude".into(), Vec::new())),
     };
     let tools = tool_list(s.mode).ok_or_else(|| format!("알 수 없는 모드입니다: {}", s.mode))?;
-    args.extend(["-p", "--settings", &settings_file, "--setting-sources", "user", "--allowedTools", tools, "--no-session-persistence"].map(str::to_string));
-    if let Some(model) = session_model(s.mode, s.run, env)? {
-        args.extend(["--model".to_string(), model]);
+    let (mut bin, mut args) = (bin, args);
+    let (mut set, mut unset) = (Vec::new(), Vec::new());
+    if let Some(id) = &pi {
+        (bin, args, set, unset) = pi_launch(s, id, env)?;
+    } else {
+        args.extend(["-p", "--settings", &settings_file, "--setting-sources", "user", "--allowedTools", tools, "--no-session-persistence"].map(str::to_string));
+        if let Some(model) = session_model(s.mode, s.run, env)? {
+            args.extend(["--model".to_string(), model]);
+        }
     }
     let (bin, args) = wrap_with_job(bin, args, env, std::process::id());
     let session_json = format!("{dir}/session.json");
@@ -338,6 +393,8 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
         child_env.retain(|name, _| !name.eq_ignore_ascii_case(k));
         child_env.insert(k.clone(), js_str(Some(v)));
     }
+    child_env.retain(|name, _| !unset.iter().chain(set.iter().map(|(k, _)| k)).any(|k| name.eq_ignore_ascii_case(k)));
+    child_env.extend(set);
     let spawned = new_command(&bin).map_err(str::to_string).and_then(|mut cmd| {
         crate::port::exec::set_env(&mut cmd, &child_env);
         cmd.args(&args).current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -345,6 +402,9 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     });
     if !advise {
         let mut session = json!({ "pid": spawned.as_ref().ok().map(std::process::Child::id), "startedAt": sys::iso_from_ms(sys::now_ms()), "mode": s.mode, "driverPid": s.driver_pid });
+        if let Some(id) = &pi {
+            session["model"] = json!(id);
+        }
         if !s.issues.is_empty() {
             session["issues"] = json!(s.issues);
         } else if let Some(i) = s.issue {
@@ -407,7 +467,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     if is_stopped(s.run, s.handoff) {
         kill(&mut child);
     } else {
-        let prompt = s.prompt.to_string();
+        let prompt = if pi.is_some() { format!("{}{PI_NOTE}", s.prompt) } else { s.prompt.to_string() };
         std::thread::spawn(move || {
             let _ = stdin.write_all(prompt.as_bytes());
         });
@@ -688,6 +748,13 @@ mod tests {
         assert_eq!((of("work", &none).as_deref(), of("work", &set).as_deref()), (Some("claude-opus-5-6"), Some("haiku")));
         assert_eq!(of("research", &none).as_deref(), Some("claude-opus-5-6"));
         assert_eq!(of("advise", &none), None, "어드바이저는 코디네이터를 따른다");
+        let pi = |mode: &str, env: &Env| pi_model(mode, &run.0, env).unwrap();
+        assert_eq!(["work", "advise", "research"].map(|m| pi(m, &none)), [None, None, None], "Claude를 고르면 Pi를 쓰지 않는다");
+        // 다른 회사: 작업과 어드바이저는 Pi로, 조사는 Claude 기본 모델로. 환경 변수의 Claude 모델이 먼저다
+        run.write(MODELS_FILE, r#"{"operator":"opencode-go/deepseek-v4.1-flash"}"#);
+        let id = Some("opencode-go/deepseek-v4.1-flash".to_string());
+        assert_eq!(["work", "advise", "research"].map(|m| pi(m, &none)), [id.clone(), id, None]);
+        assert_eq!((of("research", &none), pi("work", &set), of("work", &set).as_deref()), (None, None, Some("haiku")));
         run.write(MODELS_FILE, "{");
         assert!(session_model("work", &run.0, &none).unwrap_err().contains(MODELS_FILE));
     }

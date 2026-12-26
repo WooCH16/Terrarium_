@@ -481,7 +481,7 @@ async function smoke() {
   await test('openSettings', 'coordinator');
   await wait(900); // 앞에서 그린 목록이 아니라 다시 읽은 목록을 보게
   const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
-  check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /이 역할은 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);
+  check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /코디네이터는 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);
   await sjs("document.querySelector('#tab-coordinator details').open = true");
   await wait(200);
   await moPick('coordinator', 'claude-opus-5-6');
@@ -490,6 +490,20 @@ async function smoke() {
   await until(async () => ((await attached()) ? null : true), 20000);
   const again = await until(async () => { const x = await debug(); return x && x.term === 'running' ? x : null; }, 15000);
   check('코디네이터 모델을 저장하면 터미널이 다시 뜬다', modelFile()?.coordinator === 'claude-opus-5-6' && Boolean(modelFile()?.workers) && /다시 뜨고/.test(coText) && Boolean(again), { coText, file: modelFile() });
+  // 오퍼레이터: 연결된 다른 회사도 고를 수 있고, 연결 전인 회사와 아직 열지 않은 회사는 고를 수 없다
+  await test('openSettings', 'operator');
+  await wait(900);
+  const opRows = await until(async () => { const x = await moRows('operator'); return x.length === 4 ? x : null; }, 20000);
+  const opRow = (name) => opRows?.find((r) => r.text.includes(name))?.text ?? '';
+  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /아직 열지 않았습니다/.test(opRow('Antigravity')), opRows);
+  await sjs("document.querySelector('#tab-operator details[data-company=muse]').open = true");
+  await wait(200);
+  await moPick('operator', 'meta/muse-spark-1.3');
+  await wait(200);
+  writeFileSync(join(out, '18-settings-operator.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const opText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('오퍼레이터를 Meta 모델로 저장하면 적히고, 조사는 Claude로 한다고 알린다', modelFile()?.operator === 'meta/muse-spark-1.3' && modelFile().coordinator === 'claude-opus-5-6' && /muse-spark-1\.3 \(다음 하달부터\. 조사는 Claude로 합니다\)/.test(opText), { opText, file: modelFile() });
   await test('openSettings', 'agents');
   await wait(900); // 설정이 저장된 값을 다시 읽을 때까지
   const usedLine = await until(async () => { const x = await sjs("document.querySelector('#ag-claude .models').parentElement.textContent"); return /이 실행 폴더/.test(x) ? x : null; }, 20000);

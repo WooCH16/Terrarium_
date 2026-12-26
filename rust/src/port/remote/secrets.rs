@@ -103,18 +103,23 @@ pub fn remote_config(mut config: Value) -> Value {
     config
 }
 
-/// 넘길 토큰과, 없어서 쓰지 못할 모델의 안내.
-pub fn gather(config: &Value, token_file: &str, run: &str, harness_dir: &str, env: &Env) -> Result<(Map<String, Value>, Vec<String>), String> {
+/// 넘길 토큰과, 없어서 쓰지 못할 모델의 안내. Claude 토큰은 오퍼레이터(operator_is_claude)나 워커가 Claude일 때만 있어야 한다.
+pub fn gather(config: &Value, operator_is_claude: bool, token_file: &str, run: &str, harness_dir: &str, env: &Env) -> Result<(Map<String, Value>, Vec<String>), String> {
     let mut out = Map::new();
     let mut notes = Vec::new();
-    let claude = load_token(token_file).ok_or("원격 오퍼레이터용 Claude 토큰이 없습니다. 터미널에서 claude setup-token을 실행하고, 나온 값을 앱 [설정]의 오퍼레이터 컴퓨터 탭에 넣으세요.")?;
-    out.insert(CLAUDE_TOKEN.into(), json!(claude));
+    let allowed: Vec<String> = config.get("allowedModels").and_then(Value::as_array).into_iter().flatten().map(|m| js_str(Some(m))).collect();
+    match load_token(token_file) {
+        Some(claude) => {
+            out.insert(CLAUDE_TOKEN.into(), json!(claude));
+        }
+        None if operator_is_claude || allowed.iter().any(|m| m == "claude") => return Err("원격 오퍼레이터용 Claude 토큰이 없습니다. 터미널에서 claude setup-token을 실행하고, 나온 값을 앱 [설정]의 오퍼레이터 컴퓨터 탭에 넣으세요.".into()),
+        None => {}
+    }
     // 가짜 gh(시험)는 JS 파일일 수 있다
     let (gh, pre) = env_get(env, "HARNESS_GH_BIN").filter(|b| !b.is_empty()).map(|b| script_aware(b)).unwrap_or_else(|| ("gh".into(), Vec::new()));
     let token = one_value(gh, pre, &["auth", "token"], env).ok_or("GitHub 토큰을 읽지 못했습니다. 이 PC에서 gh auth login을 확인하세요.")?;
     out.insert("GH_TOKEN".into(), json!(token));
 
-    let allowed: Vec<String> = config.get("allowedModels").and_then(Value::as_array).into_iter().flatten().map(|m| js_str(Some(m))).collect();
     for model in &allowed {
         let names = config.pointer(&format!("/runners/{model}/secretEnv")).and_then(Value::as_array).cloned().unwrap_or_default();
         for name in names.iter().map(|n| js_str(Some(n))).filter(|n| n != CLAUDE_TOKEN) {

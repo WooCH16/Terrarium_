@@ -176,6 +176,15 @@ fn current(cfg: &Value) -> Map<String, Value> {
         .collect()
 }
 
+/// 워커 말고 이 회사가 맡을 수 있는 역할(ADR 0023)
+fn upper_roles(company: &str) -> &'static [&'static str] {
+    match company {
+        "claude" => &["coordinator", "operator"],
+        c if models::UPPER_VIA_PI.contains(&c) => &["operator"],
+        _ => &[],
+    }
+}
+
 /// 탭이 그릴 것. 바깥 프로그램은 함께 부른다.
 pub fn state(ask: &Ask, alive: Alive) -> Value {
     let read = || -> Result<(Value, Value), String> { Ok((models::read(ask.run)?.unwrap_or_else(|| json!({})), ask.config()?)) };
@@ -216,7 +225,7 @@ pub fn state(ask: &Ask, alive: Alive) -> Value {
                 }
             }
             let route = if *id == "gemini" { Some(if on_agy { "agy 구독" } else { "Pi + Gemini API 키" }) } else { None };
-            json!({ "id": id, "name": name, "route": route, "why": c.why.as_ref().map(|w| &w.0), "tab": c.why.as_ref().map(|w| w.1), "models": models })
+            json!({ "id": id, "name": name, "route": route, "upper": upper_roles(id), "why": c.why.as_ref().map(|w| &w.0), "tab": c.why.as_ref().map(|w| w.1), "models": models })
         })
         .collect();
     json!({
@@ -238,6 +247,19 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
     let used = current(&cfg);
     let mut refused = Vec::new();
     let mut listed: Listed = None;
+    // 오퍼레이터는 대신할 회사가 없다: 아직 연결하지 않은 회사를 골라 두면 하달이 멈춘다
+    let operator = next.get("operator").and_then(Value::as_str);
+    if let Some((id, company)) = operator.and_then(|id| Some((id, models::pi_operator_company(id)?))).filter(|(id, _)| models::role_model(ask.run, "operator").ok().flatten().as_deref() != Some(*id)) {
+        let known = ask.pi(&cfg).ok_or("Pi(pi)를 찾지 못했습니다.")?;
+        if !known.iter().any(|(p, _)| id.split('/').next() == Some(p.as_str())) {
+            return Err(format!("{id}의 회사가 아직 연결되지 않아 오퍼레이터로 고를 수 없습니다. 계정 탭에서 먼저 연결하세요."));
+        }
+        let r = ask.call("pi", &ask_args(id), &ask.secrets(&cfg, company), 60).ok_or("Pi(pi)를 찾지 못했습니다.")?;
+        if !r.ok() && is_denied(&format!("{}\n{}", r.stdout, r.stderr)) {
+            refused.push(id.to_string());
+        }
+        listed = Some(known);
+    }
     for (company, slots) in next.get("workers").and_then(Value::as_object).into_iter().flatten() {
         let cli = cfg.pointer(&format!("/runners/{company}/cli")).and_then(Value::as_str).unwrap_or("pi");
         let before: Vec<&Value> = used.get(company).and_then(Value::as_object).into_iter().flatten().map(|(_, v)| v).collect();
@@ -419,6 +441,21 @@ mod tests {
         assert!(!w.calls.lock().unwrap().iter().any(|c| c.contains("Reply with OK.")));
         let s = w.state();
         assert_eq!((&s["workers"], &company(&s, "opencode")["why"]), (&pick["workers"], &json!("API 키 없음")));
+    }
+
+    #[test]
+    fn the_operator_can_be_another_company_once_it_is_connected() {
+        let w = world();
+        let s = w.state();
+        assert_eq!(["claude", "gemini", "muse", "opencode"].map(|c| company(&s, c)["upper"].clone()), [json!(["coordinator", "operator"]), json!([]), json!(["operator"]), json!(["operator"])]);
+        w.save(json!({ "operator": "meta/muse-spark-1.3" })).unwrap();
+        assert_eq!(w.run.json(MODELS_FILE), json!({ "operator": "meta/muse-spark-1.3" }));
+        assert!(w.calls.lock().unwrap().iter().any(|c| c.contains("meta/muse-spark-1.3")), "쓸 수 있는 모델인지 물어본다");
+        // 연결하지 않은 회사, 윗 역할에 열지 않은 회사, 코디네이터
+        assert!(w.save(json!({ "operator": "opencode-go/kimi-k3" })).unwrap_err().contains("연결되지 않아"));
+        assert!(w.save(json!({ "operator": "google/gemini-4-neon" })).unwrap_err().contains("올바르지 않습니다"));
+        assert!(w.save(json!({ "coordinator": "meta/muse-spark-1.3" })).unwrap_err().contains("올바르지 않습니다"));
+        assert_eq!(w.run.json(MODELS_FILE), json!({ "operator": "meta/muse-spark-1.3" }));
     }
 
     #[test]

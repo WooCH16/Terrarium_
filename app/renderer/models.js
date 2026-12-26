@@ -93,8 +93,8 @@ function changeModels(change) {
 }
 
 function companyRow(role, c) {
-  const onlyClaude = role !== 'worker' && c.id !== 'claude';
-  const why = onlyClaude ? '이 역할은 아직 Claude만 됩니다' : c.why;
+  const closed = role !== 'worker' && !c.upper.includes(role);
+  const why = !closed ? c.why : role === 'coordinator' ? '코디네이터는 아직 Claude만 됩니다' : '안전장치가 고장 났을 때 닫히지 않아 아직 열지 않았습니다';
   const mark = el('span', 'agent-mark', MODEL_ICONS[c.id] ? undefined : c.name.replace(/[^A-Z]/g, ''));
   if (MODEL_ICONS[c.id]) { const img = el('img', 'logo'); img.src = `icons/${MODEL_ICONS[c.id]}.svg`; img.alt = ''; mark.append(img); }
   const name = el('span', 'agent-name');
@@ -105,11 +105,12 @@ function companyRow(role, c) {
     go.addEventListener('click', () => showTab(c.tab));
     return go;
   };
-  if (why && (onlyClaude || !c.models.length)) {
+  // 오퍼레이터는 대신할 회사가 없으므로 연결한 뒤에만 고른다
+  if (why && (closed || role === 'operator' || !c.models.length)) {
     const row = el('div', 'agent mo-off');
     row.dataset.company = c.id;
     row.append(mark, name, el('span', 'muted', why), el('span', 'state', '비활성화'));
-    if (!onlyClaude) row.append(connect());
+    if (!closed) row.append(connect());
     return row;
   }
   const box = el('details', `agent ${why ? 'mo-wait' : ''}`);
@@ -117,9 +118,11 @@ function companyRow(role, c) {
   const key = `${role}/${c.id}`;
   box.open = modelOpen.has(key);
   box.addEventListener('toggle', () => { if (box.open) modelOpen.add(key); else modelOpen.delete(key); });
-  const used = role === 'worker' ? (workersNow()[c.id] ?? []).length : 1;
+  const picked = role === 'worker' ? null : modelPick[role];
+  const mine = companyOfModel(picked) === c.id;
+  const used = role === 'worker' ? (workersNow()[c.id] ?? []).length : Number(mine);
   const summary = el('summary');
-  const state = why ? el('span', 'state', `비활성화 · ${why}${used ? ` · ${used}개 골라 둠` : ''}`) : el('span', `state ${used ? 'ok' : ''}`, role === 'worker' ? (used ? `연결됨 · ${used}개 사용 중` : '연결됨 · 사용 안 함') : `연결됨 · ${modelPick[role] ? modelLabel('claude', modelPick[role]) : '기본값'}`);
+  const state = why ? el('span', 'state', `비활성화 · ${why}${used ? ` · ${used}개 골라 둠` : ''}`) : el('span', `state ${used ? 'ok' : ''}`, role === 'worker' ? (used ? `연결됨 · ${used}개 사용 중` : '연결됨 · 사용 안 함') : !mine ? '연결됨 · 사용 안 함' : `연결됨 · ${picked ? modelLabel(c.id, picked) : '기본값'}`);
   summary.append(mark, name, state);
   const body = el('div', 'agent-body mo-models');
   if (why) {
@@ -143,14 +146,16 @@ function modelLine(key, label, checked, { disabled = false, note = '' } = {}, on
   if (note) line.append(el('span', 'pill', note));
   return line;
 }
+/** 이 모델의 회사. 고르지 않았으면(기본값) Claude다. */
+const companyOfModel = (id) => ({ meta: 'muse', 'opencode-go': 'opencode', google: 'gemini' })[id?.includes('/') ? id.split('/')[0] : ''] ?? 'claude';
 /** 코디네이터·오퍼레이터: 하나만. 다른 것을 체크하면 앞의 것이 풀리고, 풀면 기본값이다. */
 function roleModels(role, c) {
   const now = modelPick[role];
-  const models = now && !c.models.some((m) => m.id === now) ? [...c.models, { id: now, label: now }] : c.models;
-  return [
-    modelLine(`${role}/default`, MODEL_DEFAULT[role], !now, { disabled: !now }, () => { modelPick[role] = null; }),
-    ...models.map((m) => modelLine(`${role}/${m.id}`, m.label, now === m.id, {}, (on) => { modelPick[role] = on ? m.id : null; })),
-  ];
+  const models = now && companyOfModel(now) === c.id && !c.models.some((m) => m.id === now) ? [...c.models, { id: now, label: now }] : c.models;
+  const lines = models.map((m) => modelLine(`${role}/${m.id}`, m.label, now === m.id, {}, (on) => { modelPick[role] = on ? m.id : null; }));
+  if (c.id === 'claude') lines.unshift(modelLine(`${role}/default`, MODEL_DEFAULT[role], !now, { disabled: !now }, () => { modelPick[role] = null; }));
+  if (c.id === 'opencode') lines.unshift(modelSearch(c, lines.slice(), role));
+  return lines;
 }
 /** 워커: 회사마다 둘까지. 하나면 모든 일, 둘이면 쉬운 일과 어려운 일. */
 function workerModels(c) {
@@ -170,7 +175,7 @@ function workerModels(c) {
 }
 
 /** 목록이 긴 회사의 검색창. 띄어 쓴 낱말이 모두 든 모델만 남기고, 체크한 것은 늘 보인다. 고른 것은 바꾸지 않는다. */
-function modelSearch(c, lines) {
+function modelSearch(c, lines, role = 'worker') {
   const row = el('div', 'mo-search');
   const input = el('input');
   input.type = 'search';
@@ -179,7 +184,7 @@ function modelSearch(c, lines) {
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.value = modelQuery;
-  input.dataset.key = `worker/${c.id}/search`;
+  input.dataset.key = `${role}/${c.id}/search`;
   const count = el('span', 'muted');
   count.setAttribute('role', 'status');
   const filter = () => {
@@ -204,7 +209,7 @@ function modelChanges() {
   const before = JSON.parse(modelSaved);
   const out = [];
   if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel('claude', modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜨고 대화는 이어집니다)`);
-  if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel('claude', modelPick.operator) : '기본값'} (다음 하달부터)`);
+  if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel(companyOfModel(modelPick.operator), modelPick.operator) : '기본값'} (다음 하달부터${companyOfModel(modelPick.operator) === 'claude' ? '' : '. 조사는 Claude로 합니다'})`);
   if (JSON.stringify(modelPick.workers) !== JSON.stringify(before.workers)) {
     if (!modelPick.workers) out.push('워커 모델: 기본값 (다음 하달부터)');
     else {

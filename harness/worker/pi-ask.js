@@ -191,13 +191,17 @@ export const dependencyFound = (path, added) => `새 외부 패키지 설치: �
 // ---- 실행 전 가드 (ADR 0016) ----
 const GUARD_WAIT_MS = 55 * 1000; // guard.mjs 안의 제한(50초)보다 길게
 const NO_GUARD = '하네스 가드 설정(HARNESS_PI_GUARD)이 없거나 올바르지 않아 모든 도구를 막는다.';
-// { root, judge }. judge(훅 입력) → 막을 이유, 허용이면 null. 종료 코드 0만 허용이다.
+// { root, judge }
 export function createGuard(env = process.env, { timeoutMs = GUARD_WAIT_MS } = {}) {
   let cmd = null;
   try { cmd = JSON.parse(env.HARNESS_PI_GUARD); } catch { /* 아래에서 막는다 */ }
   const root = Array.isArray(cmd) && cmd.length > 1 && cmd.every((a) => typeof a === 'string' && a !== '') && cmd.includes('--worktree') ? cmd[cmd.indexOf('--worktree') + 1] : null;
   if (!root) return { root: null, judge: async () => NO_GUARD };
-  const judge = (input) => new Promise((done) => {
+  return { root, judge: createJudge(cmd, { timeoutMs }) };
+}
+// 가드 명령을 띄워 묻는다: judge(훅 입력) → 막을 이유, 허용이면 null. 종료 코드 0만 허용이다.
+export function createJudge(cmd, { timeoutMs = GUARD_WAIT_MS } = {}) {
+  return (input) => new Promise((done) => {
     let err = '';
     let timer = null;
     const end = (reason) => { clearTimeout(timer); done(reason); };
@@ -216,7 +220,6 @@ export function createGuard(env = process.env, { timeoutMs = GUARD_WAIT_MS } = {
     });
     child.stdin.end(JSON.stringify(input));
   });
-  return { root, judge };
 }
 
 // Pi는 ~, @, file:, /c/…, 특수 공백을 스스로 바꿔 연다. 판정한 경로와 여는 경로가 달라지므로 그런 모양은 받지 않는다.

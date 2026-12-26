@@ -219,6 +219,19 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
         }
     }
 
+    // 다른 회사의 모델이 오퍼레이터면 이슈 글과 대상 코드가 그 회사로 간다: 공개 표시가 필요한 회사는 워커와 같은 규칙을 따른다(ADR 0007, 0023)
+    if let Some(id) = crate::port::launch::pi_model("work", &run, env)? {
+        let company = crate::port::models::pi_operator_company(&id).unwrap_or_default();
+        if operator_config.pointer(&format!("/runners/{company}/publicOnly")).and_then(Value::as_bool) == Some(true) {
+            for &n in &issues {
+                let body = str_or_empty(gh.fetch_issue_data(host, n)?.get("body"));
+                if !crate::port::runners::public_ok_of(&body) {
+                    return Err(Failure::Other(format!("이슈 #{n}에 `공개 가능: 예`가 없어 {id} 오퍼레이터로 하달하지 않습니다. 이슈에 적거나, 앱 [설정]의 오퍼레이터 탭에서 다른 모델을 고르세요.")));
+                }
+            }
+        }
+    }
+
     // 시작 지점(--base h<N>, 결정 8-31)
     let mut base: Option<String> = None;
     let mut base_tips: BTreeMap<u64, (String, String)> = BTreeMap::new();

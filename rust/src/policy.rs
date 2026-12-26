@@ -638,6 +638,33 @@ pub fn secret_read_check(input: &Value, config: &Value, deps: &dyn Deps) -> Resu
     Ok(None)
 }
 
+/// 읽은 내용이 외부 회사로 나가는 세션의 읽기: 실행 폴더·대상 프로젝트·하네스 폴더 안만, 비밀값 파일은 빼고.
+fn confined_read(input: &Value, config: &Value, deps: &dyn Deps) -> Result<Option<Decision>, String> {
+    if let Some(d) = secret_read_check(input, config, deps)? {
+        return Ok(Some(d));
+    }
+    let ti = get(input, "tool_input").filter(|v| truthy(Some(v)));
+    let Some(path) = ti.and_then(|t| get(t, "file_path").or_else(|| get(t, "path"))).filter(|v| truthy(Some(v))) else {
+        return Ok(Some(deny("읽을 경로를 적어라. 이 세션은 정해진 폴더 안만 읽는다")));
+    };
+    let lex = resolve_from(&js_or_run_dir(get(input, "cwd"), config), &js_str(Some(path)));
+    let real = real_of(&Value::String(lex.clone()), deps)?;
+    let roots = ["runDir", "targetProject", "harnessDir"].map(|k| norm_path(&cs(config, k)));
+    let mut inside = false;
+    for root in roots.iter().filter(|r| !r.is_empty()) {
+        let real_root = real_of(&Value::String(root.clone()), deps)?;
+        inside |= is_inside(&lex, root) && is_inside(&real, &real_root);
+    }
+    if !inside {
+        return Ok(Some(deny(format!("이 세션은 실행 폴더({}), 대상 프로젝트({}), 하네스 폴더({}) 안만 읽는다", roots[0], roots[1], roots[2]))));
+    }
+    // .env는 실행 폴더와 하네스 폴더 바로 아래에 있다: 그 폴더를 통째로 뒤지지 않게 한다
+    if eq_str(get(input, "tool_name"), "Grep") && [&roots[0], &roots[2]].iter().any(|r| norm_path(&lex) == **r) {
+        return Ok(Some(deny("실행 폴더나 하네스 폴더를 통째로 검색하지 않는다. 그 안의 폴더나 파일을 적어라")));
+    }
+    Ok(None)
+}
+
 fn decide_subagent(input: &Value, config: &Value, deps: &dyn Deps) -> Res {
     let who = get(input, "agent_type");
     let tool_v = get(input, "tool_name");
@@ -686,6 +713,11 @@ pub fn decide(input: &Value, config: &Value, deps: &dyn Deps) -> Res {
     let ti = get(input, "tool_input").filter(|v| truthy(Some(v)));
     if let Some(d) = common_checks(input, config, deps)? {
         return Ok(d);
+    }
+    if truthy(get(config, "confined")) && matches!(tool, Some("Read") | Some("Grep") | Some("Glob")) {
+        if let Some(d) = confined_read(input, config, deps)? {
+            return Ok(d);
+        }
     }
     let role_v = get(config, "role");
     let agent_type = get(input, "agent_type");

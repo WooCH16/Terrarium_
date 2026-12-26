@@ -450,10 +450,17 @@ pub fn run(argv: &[String], stdin_text: &str, require_role_env: bool) -> Outcome
             return denied(&e);
         }
     };
-    let config: Value = match &ov {
+    let mut config: Value = match &ov {
         None => file_config.clone(),
         Some(o) => merge_config(&file_config, o),
     };
+    // 외부 회사의 모델이 도는 세션(ADR 0023): 읽기도 정해진 폴더 안만. 인자만 믿는다
+    if let Some(c) = config.as_object_mut() {
+        c.remove("confined");
+        if argv.iter().any(|a| a == "--confined") {
+            c.insert("confined".into(), json!(true));
+        }
+    }
     let deps = RealDeps { config: &config, visibility_stub: arg(argv, "--visibility-stub").map(|s| s.to_string()) };
     let result = if input.is_null() {
         Err("Cannot read properties of null (reading 'tool_name')".to_string())

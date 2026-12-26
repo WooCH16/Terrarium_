@@ -198,7 +198,15 @@ fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resul
     if let Some(m) = &models {
         models::apply(&mut operator, m);
     }
-    let (mut tokens, notes) = secrets::gather(&secrets::remote_config(operator), &t.token_file, &run, &harness_dir, env)?;
+    // 오퍼레이터를 맡은 회사는 워커에서 꺼져 있어도 키가 가야 한다
+    let company = crate::port::launch::pi_model("work", &run, env)?.and_then(|id| models::pi_operator_company(&id));
+    let mut keys_for = operator;
+    if let (Some(c), Some(on)) = (company, keys_for["allowedModels"].as_array_mut()) {
+        if !on.contains(&json!(c)) {
+            on.push(json!(c));
+        }
+    }
+    let (mut tokens, notes) = secrets::gather(&secrets::remote_config(keys_for), company.is_none(), &t.token_file, &run, &harness_dir, env)?;
     for n in notes {
         host.write_err(&format!("원격에서 못 쓰는 모델 — {n}"));
     }
