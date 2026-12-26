@@ -1,0 +1,126 @@
+//! 모든 프로젝트 화면의 상태 판정.
+use super::*;
+use crate::app::testing::Temp;
+use crate::port::sys;
+
+const LIVE: i64 = 777;
+fn alive(pid: &Value) -> bool {
+    pid.as_i64() == Some(LIVE)
+}
+fn read(run: &Temp) -> Value {
+    read_project(&run.0, &alive, sys::now_ms())
+}
+fn project() -> Temp {
+    let run = Temp::new("project");
+    run.write("harness.json", r#"{"designatedRepo":"o/r","projectName":"memo"}"#);
+    run
+}
+/// h<n>. running이면 살아 있는 pid로 끝나지 않은 하달, 아니면 끝난 하달
+fn handoff(run: &Temp, n: u32, running: bool, issues: &[u32], workers: &[Value], extra: Value) {
+    let d = format!("handoffs/h{n}");
+    let end = if running { Value::Null } else { json!("2026-12-26T01:30:00Z") };
+    run.write(&format!("{d}/session.json"), json!({ "mode": "work", "issues": issues, "pid": if running { LIVE } else { 1 }, "startedAt": "2026-12-26T01:00:00Z", "endedAt": end }).to_string());
+    let mut dispatch = json!({ "team": "dev", "mode": "work", "requested": issues, "live": issues, "excluded": [], "startedAt": "2026-12-26T01:00:00Z", "endedAt": end, "sessionOk": if running { Value::Null } else { json!(true) } });
+    for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+        dispatch[k] = v;
+    }
+    run.write(&format!("{d}/dispatch.json"), dispatch.to_string());
+    let lines: Vec<String> = workers.iter().map(Value::to_string).collect();
+    run.write(&format!("{d}/workers.jsonl"), lines.join("\n") + "\n");
+}
+fn start(issue: u32, model: &str) -> Value {
+    json!({ "event": "start", "issue": issue, "model": model })
+}
+fn end(issue: u32, status: &str) -> Value {
+    json!({ "event": "end", "issue": issue, "status": status, "attempts": 1 })
+}
+fn issues(p: &Value) -> Value {
+    json!(p["issues"].as_array().unwrap().iter().map(|i| json!([i["number"], i["state"]])).collect::<Vec<_>>())
+}
+
+#[test]
+fn a_folder_without_handoffs_waits() {
+    let run = project();
+    let p = read(&run);
+    assert_eq!((&p["state"], &p["path"], &p["project"]), (&json!("wait"), &json!(run.0), &json!("memo")));
+    assert_eq!((issues(&p), &p["handoffs"]), (json!([]), &json!([])));
+}
+
+#[test]
+fn a_running_handoff_shows_each_issue() {
+    let run = project();
+    handoff(&run, 1, true, &[21, 22, 23], &[start(21, "claude"), end(21, "완료"), start(22, "muse")], json!({}));
+    let p = read(&run);
+    assert_eq!(p["state"], "run");
+    assert_eq!(issues(&p), json!([[21, "done"], [22, "doing"], [23, "next"]]));
+    let h = &p["handoffs"][0];
+    assert_eq!((&h["name"], &h["team"], &h["state"]), (&json!("h1"), &json!("개발"), &json!("run")));
+    assert_eq!(h["workers"], json!([{ "issue": 21, "model": "claude", "state": "done" }, { "issue": 22, "model": "muse", "state": "doing" }]));
+}
+
+#[test]
+fn a_question_left_after_the_session_needs_the_user_but_not_while_the_operator_works() {
+    let run = project();
+    let workers = [start(12, "claude"), end(12, "결정필요")];
+    handoff(&run, 1, true, &[12], &workers, json!({}));
+    assert_eq!((read(&run)["state"].clone(), issues(&read(&run))), (json!("run"), json!([[12, "doing"]])), "도는 오퍼레이터가 먼저 답을 찾는다");
+    handoff(&run, 1, false, &[12], &workers, json!({}));
+    assert_eq!((read(&run)["state"].clone(), issues(&read(&run))), (json!("ask"), json!([[12, "ask"]])));
+}
+
+#[test]
+fn the_reason_a_handoff_stopped_is_kept() {
+    let run = project();
+    let of = |run: &Temp| (read(run)["state"].clone(), read(run)["handoffs"][0]["trouble"].clone(), issues(&read(run)));
+    handoff(&run, 1, false, &[7], &[start(7, "claude"), end(7, "막힘")], json!({}));
+    assert_eq!(of(&run), (json!("stop"), json!("worker"), json!([[7, "stuck"]])));
+    handoff(&run, 1, false, &[7], &[start(7, "claude")], json!({ "sessionOk": false }));
+    assert_eq!(of(&run), (json!("stop"), json!("failed"), json!([[7, "hold"]])));
+    run.write("handoffs/h1/session.json", json!({ "mode": "work", "issues": [7], "pid": 1 }).to_string());
+    run.write("handoffs/h1/dispatch.json", json!({ "team": "dev", "requested": [7] }).to_string());
+    assert_eq!(of(&run), (json!("stop"), json!("died"), json!([[7, "hold"]])), "끝을 적지 못하고 죽음");
+    run.write("handoffs/h1/stopped.json", "{}");
+    assert_eq!(of(&run), (json!("stop"), json!("stopped"), json!([[7, "hold"]])), "사용자가 멈춤");
+}
+
+#[test]
+fn only_the_last_handoff_counts_unless_an_older_one_still_runs() {
+    let run = project();
+    handoff(&run, 1, false, &[1], &[start(1, "claude"), end(1, "막힘")], json!({}));
+    handoff(&run, 2, false, &[1, 2], &[start(1, "claude"), end(1, "완료"), start(2, "claude"), end(2, "완료")], json!({}));
+    let p = read(&run);
+    assert_eq!((&p["state"], p["handoffs"].as_array().unwrap().len()), (&json!("wait"), 1), "다시 해서 끝낸 이슈의 옛 실패는 보이지 않는다");
+    assert_eq!(issues(&p), json!([[1, "done"], [2, "done"]]));
+    // 도는 h2 뒤에 h3이 멈췄다: 둘 다 보이고 사용자가 볼 것이 먼저다
+    handoff(&run, 2, true, &[5], &[start(5, "claude")], json!({}));
+    handoff(&run, 3, false, &[6], &[start(6, "claude"), end(6, "막힘")], json!({}));
+    let p = read(&run);
+    let names: Vec<&str> = p["handoffs"].as_array().unwrap().iter().filter_map(|h| h["name"].as_str()).collect();
+    assert_eq!((&p["state"], names), (&json!("stop"), vec!["h3", "h2"]));
+    assert_eq!(issues(&p), json!([[5, "doing"], [6, "stuck"]]));
+}
+
+#[test]
+fn research_has_no_workers_and_excluded_issues_are_left_out() {
+    let run = project();
+    handoff(&run, 1, false, &[30, 31], &[], json!({ "mode": "research", "team": null, "live": [30], "excluded": [{ "issue": 31, "reason": "닫힘" }] }));
+    run.write("handoffs/h1/session.json", json!({ "mode": "research", "issues": [30], "pid": 1, "endedAt": "2026-12-26T01:30:00Z" }).to_string());
+    let p = read(&run);
+    assert_eq!((&p["state"], issues(&p), &p["handoffs"][0]["team"]), (&json!("wait"), json!([[30, "done"]]), &json!("조사")));
+}
+
+#[test]
+fn a_handoff_that_is_just_starting_is_working_and_an_old_one_that_never_started_is_not() {
+    let run = project();
+    run.write("handoffs/h1/dispatch.json", json!({ "team": "design", "requested": [4], "live": [4] }).to_string());
+    assert_eq!((read(&run)["state"].clone(), issues(&read(&run))), (json!("run"), json!([[4, "next"]])));
+    let later = read_project(&run.0, &alive, sys::now_ms() + 10 * 60 * 1000);
+    assert_eq!((&later["state"], &later["handoffs"][0]["trouble"]), (&json!("stop"), &json!("died")));
+}
+
+#[test]
+fn a_broken_settings_file_still_gives_a_card() {
+    let run = project();
+    run.write("harness.json", "{ 깨짐");
+    assert_eq!(read(&run)["state"], "wait");
+}

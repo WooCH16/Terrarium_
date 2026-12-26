@@ -4,6 +4,7 @@ pub(crate) mod testing;
 
 pub mod flow;
 pub mod models;
+pub mod projects;
 pub mod reports;
 pub mod services;
 pub mod status;
