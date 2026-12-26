@@ -358,20 +358,22 @@
       const before = [...layout().L.keys()].sort().join('\n');
       list = next; live = Boolean(r.live); error = ''; loaded = true;
       if (pick && !current()) pick = null;
+      if (pick) readTitles(pick);
       sync();
       if (!moved && [...layout().L.keys()].sort().join('\n') !== before) fit();
     } catch (e) {
       if (shown && !grab) { error = String((e && e.message) || e); sync(); }
     } finally { reading = false; }
   }
-  /** 이슈 제목은 GitHub에서 읽으므로 프로젝트를 골랐을 때만, 1분에 한 번까지 */
+  /** 이슈 제목은 GitHub에서 읽으므로 고른 프로젝트만, 모르는 번호가 있을 때, 1분에 한 번까지 */
   async function readTitles(path) {
-    const had = titles.get(path);
-    if (had && Date.now() - had.at < TITLES_MS) return;
+    const had = titles.get(path), p = list.find((x) => x.path === path);
+    const wanted = p ? p.issues.map((i) => i.number).filter((n) => !(had && had.names && had.names.has(n))) : [];
+    if (!wanted.length || (had && Date.now() - had.at < TITLES_MS)) return;
     titles.set(path, { at: Date.now(), names: had && had.names, error: false });
     try {
-      const r = await host.titles(path);
-      titles.set(path, { at: Date.now(), names: new Map(r.map((i) => [i.number, i.title])), error: false });
+      const r = await host.titles(path, wanted);
+      titles.set(path, { at: Date.now(), names: new Map([...((had && had.names) || []), ...r.map((i) => [i.number, i.title])]), error: false });
     } catch { titles.set(path, { at: Date.now(), names: had && had.names, error: true }); }
     if (shown && pick === path && !grab) sync();
   }

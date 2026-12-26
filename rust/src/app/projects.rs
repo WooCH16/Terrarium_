@@ -1,6 +1,7 @@
-//! 모든 프로젝트 화면(app/tower/projects.js)이 쓰는 실행 폴더 하나의 상태. 하네스 기록만 읽고 GitHub는 부르지 않는다.
+//! 모든 프로젝트 화면(app/tower/projects.js)이 쓰는 실행 폴더 하나의 상태. 하네스 기록만 읽는다. GitHub는 고른 프로젝트의 이슈 제목에만 부른다.
 use super::flow::team_name;
-use super::status::{is_handoff, read_handoffs, safe_int, Alive};
+use super::services::is_repo_name;
+use super::status::{is_handoff, read_handoffs, safe_int, Alive, Gh};
 use crate::jsx::{get, truthy};
 use crate::port::remote;
 use serde_json::{json, Value};
@@ -11,6 +12,9 @@ const RECENT: usize = 8;
 /// 하달 폴더가 생기고 세션 기록이 아직 없을 때 시작하는 중으로 보는 시간
 const STARTING_MS: i64 = 120_000;
 
+fn config(run: &str) -> Value {
+    std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null)
+}
 fn number(name: &str) -> u64 {
     name[1..].parse().unwrap_or(0)
 }
@@ -80,7 +84,6 @@ fn view(run: &str, h: &Value, now: i64, taken: &BTreeMap<i64, &'static str>) -> 
 /// 마지막 하달과, 더 앞의 하달이 아직 돌면 거기까지 본다. 그보다 앞의 것은 끝내지 못한 이슈를 뒤의 하달이 다시 맡지 않았을 때만 남긴다
 /// (하달 여러 개가 동시에 돌면 막힌 것이 뒤의 하달에 가려진다).
 pub fn read_project(run: &str, alive: Alive, now: i64) -> Value {
-    let config: Value = std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
     let all: Vec<Value> = read_handoffs(run, alive, Some(&older(run))).into_iter().filter(|h| h.get("skipped").is_none()).collect();
     let last = all.iter().rposition(|h| view(run, h, now, &BTreeMap::new()).0["state"] == "run").unwrap_or(0);
     let mut handoffs = Vec::new();
@@ -97,11 +100,27 @@ pub fn read_project(run: &str, alive: Alive, now: i64) -> Value {
     let state = ["ask", "stop", "run"].into_iter().find(|s| handoffs.iter().any(|h| h["state"] == *s)).unwrap_or("wait");
     json!({
         "path": run,
-        "project": config.get("projectName").filter(|v| v.is_string()),
+        "project": config(run).get("projectName").filter(|v| v.is_string()),
         "state": state,
         "handoffs": handoffs,
         "issues": issues.into_iter().map(|(number, state)| json!({ "number": number, "state": state })).collect::<Vec<_>>(),
     })
+}
+
+/// 보이는 이슈의 제목. 최근 목록에 없는 옛 이슈도 있어 번호로 묻는다. GitHub를 한 번만 부른다.
+pub fn read_titles(run: &str, numbers: &[Value], gh: Gh) -> Result<Value, String> {
+    let numbers: Vec<i64> = numbers.iter().filter_map(|n| safe_int(Some(n))).filter(|n| *n > 0).take(100).collect();
+    if numbers.is_empty() {
+        return Ok(json!([]));
+    }
+    let config = config(run);
+    let repo = config["designatedRepo"].as_str().filter(|r| is_repo_name(r)).ok_or("지정 저장소를 읽지 못했습니다.")?;
+    let (owner, name) = repo.split_once('/').unwrap_or_default();
+    let asks: String = numbers.iter().map(|n| format!("i{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ title }} ... on PullRequest {{ title }} }} ")).collect();
+    let query = format!("query=query {{ repository(owner: \"{owner}\", name: \"{name}\") {{ {asks}}} }}");
+    let out: Value = serde_json::from_str(&gh(&["api", "graphql", "-f", &query].map(String::from))?).map_err(|e| e.to_string())?;
+    let found = &out["data"]["repository"];
+    Ok(numbers.iter().filter_map(|n| Some(json!({ "number": n, "title": found[format!("i{n}")]["title"].as_str()? }))).collect())
 }
 
 #[cfg(test)]

@@ -890,6 +890,16 @@ impl App {
                 };
                 self.background(work, |app, _, v| reply(app, v));
             }
+            "projects:titles" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let numbers = arg.get("numbers").and_then(Value::as_array).cloned().unwrap_or_default();
+                self.background(move || projects::read_titles(&run, &numbers, &gh), |app, _, r| {
+                    reply(app, match r {
+                        Ok(titles) => json!({ "ok": true, "titles": titles }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    })
+                });
+            }
             "runs:add" => self.pick_run_folder(reply),
             "folders:pick" => self.pick_run_folder(Box::new(move |app, r| {
                 let out = if truthy(r.get("ok")) {

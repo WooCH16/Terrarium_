@@ -151,6 +151,26 @@ fn a_handoff_that_is_just_starting_is_working_and_an_old_one_that_never_started_
 }
 
 #[test]
+fn titles_are_read_for_the_shown_issues_only_however_old_they_are() {
+    let run = project();
+    let calls = std::cell::RefCell::new(Vec::new());
+    let answer = |args: &[String]| {
+        calls.borrow_mut().push(args.to_vec());
+        Ok(json!({ "data": { "repository": { "i53": { "title": "옛 이슈" }, "i74": null } } }).to_string())
+    };
+    assert_eq!(read_titles(&run.0, &[json!(53), json!(74), json!("x) { evil"), json!(-1)], &answer).unwrap(), json!([{ "number": 53, "title": "옛 이슈" }]));
+    let query = calls.borrow()[0].last().unwrap().clone();
+    assert_eq!((calls.borrow().len(), &calls.borrow()[0][..2]), (1, &["api".to_string(), "graphql".to_string()][..]), "GitHub는 한 번만 부른다");
+    assert!(query.contains("owner: \"o\", name: \"r\"") && query.contains("i53: issueOrPullRequest(number: 53)") && !query.contains("evil") && !query.contains("-1"), "{query}");
+    assert_eq!(read_titles(&run.0, &[], &answer).unwrap(), json!([]));
+    assert_eq!(calls.borrow().len(), 1, "번호가 없으면 부르지 않는다");
+    assert_eq!(read_titles(&run.0, &[json!(1)], &|_| Err("로그인 필요".into())), Err("로그인 필요".into()));
+    run.write("harness.json", r#"{"designatedRepo":"o/r\") evil"}"#);
+    assert!(read_titles(&run.0, &[json!(1)], &answer).is_err(), "저장소 이름이 이상하면 부르지 않는다");
+    assert_eq!(calls.borrow().len(), 1);
+}
+
+#[test]
 fn a_broken_settings_file_still_gives_a_card() {
     let run = project();
     run.write("harness.json", "{ 깨짐");

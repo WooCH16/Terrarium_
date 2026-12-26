@@ -24,6 +24,7 @@
     "pickProject:function",
     "preflight:function",
     "projects.list:function",
+    "projects.titles:function",
     "remote.check:function",
     "remote.clean:function",
     "remote.get:function",
@@ -238,6 +239,18 @@
       {
         "kind": "invoke",
         "channel": "projects:list"
+      }
+    ],
+    "projects.titles": [
+      {
+        "kind": "invoke",
+        "channel": "projects:titles",
+        "arg": {
+          "run": {
+            "sample": "projects.titles"
+          },
+          "numbers": "second"
+        }
       }
     ],
     "remote.check": [

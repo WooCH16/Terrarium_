@@ -273,7 +273,7 @@ class Component extends DCLogic {
       this.setState({ pop: null });
       window.TerrariumProjects.open({
         list: () => be.projects.list(),
-        titles: (path) => be.status(path).then((r) => { if (!r.ok) throw new Error(r.error); if (r.status.issuesError) throw new Error(r.status.issuesError); return r.status.issues; }),
+        titles: (path, numbers) => be.projects.titles(path, numbers).then((r) => { if (!r.ok) throw new Error(r.error); return r.titles; }),
         openRun: (path) => this.pickFolder({ path }, () => window.TerrariumProjects.close()),
         newProject: this.openNew,
         openSettings: () => this.openSettings(),

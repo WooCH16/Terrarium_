@@ -106,7 +106,7 @@
     usage: { get: () => invoke('usage:get'), limits: () => invoke('limits:get') },
     account: { get: () => invoke('account:get') },
     // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태
-    projects: { list: () => invoke('projects:list') },
+    projects: { list: () => invoke('projects:list'), titles: (run, numbers) => invoke('projects:titles', { run, numbers }) },
     folders: {
       list: () => invoke('folders:list'),
       select: (path) => invoke('folders:select', { path }),

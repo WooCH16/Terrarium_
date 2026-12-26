@@ -82,7 +82,7 @@ contextBridge.exposeInMainWorld('terrarium', {
   usage: { get: () => ipcRenderer.invoke('usage:get'), limits: () => ipcRenderer.invoke('limits:get') },
   account: { get: () => ipcRenderer.invoke('account:get') },
   // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태(이 판에는 없어 null)
-  projects: { list: () => ipcRenderer.invoke('projects:list') },
+  projects: { list: () => ipcRenderer.invoke('projects:list'), titles: (run, numbers) => ipcRenderer.invoke('projects:titles', { run, numbers }) },
   folders: {
     list: () => ipcRenderer.invoke('folders:list'),
     select: (path) => ipcRenderer.invoke('folders:select', { path }),

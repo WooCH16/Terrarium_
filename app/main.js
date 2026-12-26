@@ -414,6 +414,7 @@ function noteInput(data) {
 
 // ---- 관제탑 상단: 실행 폴더 탭, 사용량, 계정, 코디네이터 정보 (실제로 읽은 값만) ----
 ipcMain.handle('projects:list', () => null); // 모든 프로젝트 화면은 Rust 판에만 있다. 화면은 null이면 단추를 숨긴다
+ipcMain.handle('projects:titles', () => ({ ok: false, error: '이 판에는 없습니다.' }));
 ipcMain.handle('folders:list', () => {
   const runs = knownRuns();
   const cur = readPrefs().currentRun;
