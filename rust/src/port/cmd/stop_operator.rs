@@ -167,7 +167,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> 
     if did_kill {
         let mut data = read_session(&session_file, host)?.data;
         data["stoppedAt"] = json!(stopped_at);
-        super::write_pretty(&session_file, &data)?;
+        crate::port::launch::write_session(&session_file, &data)?;
     }
 
     let memo = fwd(&js_str(config.get("targetProject")));

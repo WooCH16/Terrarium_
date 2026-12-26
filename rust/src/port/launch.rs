@@ -295,6 +295,12 @@ pub struct SessionResult {
     pub spawn_error: Option<String>,
 }
 
+/// session.json을 쓴다. 하달을 도는 쪽과 멈추는 쪽이 함께 읽고 쓴다.
+pub fn write_session(file: &str, session: &Value) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(session).map_err(|e| e.to_string())?;
+    super::remote::files::write_file(file, text.as_bytes()) // 한 번에 바꿔치기한다
+}
+
 pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     let mut o = json!({ "mode": s.mode, "handoff": s.handoff, "run": s.run, "harnessDir": s.harness_dir });
     if let Some(i) = s.issue {
@@ -344,7 +350,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
         } else if let Some(i) = s.issue {
             session["issues"] = json!([i]);
         }
-        write_pretty(&session_json, &session).map_err(io)?;
+        write_session(&session_json, &session)?;
     }
     // 끝난 뒤: session.json에 endedAt과 산 pid만 얹고, 성공한 세션의 폴더는 지운다
     let finish = |result: SessionResult| {
@@ -354,7 +360,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
                 if let Some(pids) = cur.get("pids").and_then(Value::as_array) {
                     cur["pids"] = json!(prune_dead_pids(pids, &process_alive));
                 }
-                let _ = write_pretty(&session_json, &cur);
+                let _ = write_session(&session_json, &cur);
             }
         }
         if result.spawn_error.is_none() && result.code == 0 && !result.timed_out {
@@ -630,6 +636,40 @@ pub fn cleanup_handoff(handoff: &str, run: &str, memo: &str, git: Git) -> Result
     Ok(())
 }
 
+#[cfg(test)]
+mod session_file_tests {
+    use super::*;
+    /// 멈추기 명령이 session.json을 반쯤 쓰인 채로 읽어 하달을 멈추지 못한 적이 있다(문제 기록 85)
+    #[test]
+    fn a_reader_never_sees_a_half_written_session_file() {
+        let dir = std::env::temp_dir().join(format!("terrarium-session-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = fwd(&dir.join("session.json").to_string_lossy());
+        let body = json!({ "pids": (0..400).collect::<Vec<_>>() });
+        write_session(&file, &body).unwrap();
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let bad = std::thread::scope(|s| {
+            let reader = s.spawn(|| {
+                let mut bad = Vec::new();
+                while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                    match fs::read(&file) {
+                        Ok(b) if serde_json::from_slice::<Value>(&b).is_ok() => {}
+                        Ok(b) => bad.push(format!("{}바이트", b.len())),
+                        Err(e) => bad.push(e.to_string()),
+                    }
+                }
+                bad
+            });
+            for _ in 0..400 {
+                write_session(&file, &body).unwrap();
+            }
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+            reader.join().unwrap()
+        });
+        let _ = fs::remove_dir_all(&dir);
+        assert!(bad.is_empty(), "{}번: {:?}", bad.len(), &bad[..bad.len().min(3)]);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
