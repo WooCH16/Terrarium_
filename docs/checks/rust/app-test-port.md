@@ -1,6 +1,6 @@
 # 앱 로직 시험의 Rust 이식 (2026-12-21)
 
-`app/test`의 시험 75개가 어디로 갔는지 적는다. 원본 시험은 지우지 않았다.
+`app/test`의 시험 75개가 어디로 갔는지 적는다. 원본 시험은 2026-12-26에 지웠다.
 
 - Rust로 옮김 57, 일부 10, 화면 시험 8. 합 75.
 - 화면 시험 8개는 `app/tower`의 JS를 본다. 화면은 JS로 남으므로 Rust로 옮기지 않고, `app/lib`에 기대지 않는 `app/test/tower.test.mjs`로 모았다. Electron 판을 지워도 남는다.
@@ -10,9 +10,11 @@
 - 이식 뒤에 더한 오퍼레이터 컴퓨터 목록 검사는 computers.test.mjs(3)와 services 시험 3개가 같은 경우를 본다. 위 75개에는 들어 있지 않다.
 - 골든의 앱 항목은 수를 값으로 비교한다(800과 800.0은 같다). 화면(JS)이 읽는 값이고 Node 대조도 그렇게 본다.
 
+**2026-12-26에 아래 "지울 때"의 1~3을 했다**([ADR 0021](../../adr/0021-remove-electron.md)). 이 문서의 나머지는 지우기 전의 기록이다.
+
 ## Electron 판을 지우기 전 상태 (2026-12-21)
 
-**아직 아무것도 지우지 않았다.** 아래 "지울 때" 목록을 숨기거나 뺀 상태에서 다음이 통과했다(이 컴퓨터, 한 번). CI는 이 상태를 돌리지 않는다.
+아래 "지울 때" 목록을 숨기거나 뺀 상태에서 다음이 통과했다(이 컴퓨터, 한 번). CI는 이 상태를 돌리지 않는다.
 
 - `scripts/check.js`, `run-all.mjs --group core --quick`, `scripts/test.mjs --fast`(633개: 통과 632, 건너뜀 1), `freeze-golden.mjs`(골든 내용 변화 없음), `rust/shell/test/run.mjs`
 - `build-release.mjs`(설치 파일 10.3MB)와 `stage-assets.mjs`, `upgrade.mjs` 19항목

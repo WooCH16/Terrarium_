@@ -1,4 +1,4 @@
-//! app/lib/flow.mjs: 실행 폴더의 하네스 기록을 읽어 관제탑 화면 이벤트로 바꾼다. 읽기만 한다. 규칙 설명은 원본 주석에 있다.
+//! 실행 폴더의 하네스 기록을 읽어 관제탑 화면 이벤트로 바꾼다. 읽기만 한다. 규칙 설명은 docs/app-screen.md에 있다.
 use super::status::{read_handoffs, Alive};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
 use regex::Regex;

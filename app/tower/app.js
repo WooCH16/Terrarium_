@@ -6,7 +6,7 @@ const iconFlags = (n) => ({ isClaude: n === 'claude', isGemini: n === 'gemini', 
 /**
  * 관제탑 화면 로직. 마크업은 index.html(<script type="text/x-template" id="screen">)에 있고 runtime.js가 그린다.
  * 세션 창은 메인 프로세스가 하네스 기록(guard.log, advice-log.jsonl, handoffs/)을 읽어 보내는 이벤트로만 생긴다
- * (app/lib/flow.mjs, 이벤트 모양은 docs/app-screen.md). 하달하지 않은 팀의 오퍼레이터나 하달에 없는 워커는 그리지 않는다.
+ * (rust/src/app/flow.rs, 이벤트 모양은 docs/app-screen.md). 하달하지 않은 팀의 오퍼레이터나 하달에 없는 워커는 그리지 않는다.
  * 코디네이터 창 몸통은 진짜 Claude Code 터미널이다(terminal.js). 지시는 그 터미널에 직접 친다.
  */
 class Component extends DCLogic {
@@ -405,7 +405,7 @@ class Component extends DCLogic {
       this.timers.forEach(clearTimeout);
       this.timers = [];
       this.runId = ev.runId;
-      this.preview = /^testgo-/.test(ev.runId || ''); // 화면 미리보기(app/lib/testgo.mjs) 동안 설명 띠를 켠다
+      this.preview = /^testgo-/.test(ev.runId || ''); // 화면 미리보기(rust/src/app/ui.rs) 동안 설명 띠를 켠다
       this.task = ev.text || '';
       this.defs = [];
       this.ns = {};
@@ -700,7 +700,7 @@ class Component extends DCLogic {
     this.onWinResize();
     const be = this.backend;
     this.unsubscribe = be.orchestrator.onEvent((ev) => this.onEvent(ev));
-    // 읽기 전용 상태(스모크 시험 app/main.js와 개발자 도구용).
+    // 읽기 전용 상태(스모크 시험과 개발자 도구용).
     window.__terrariumDebug = () => ({
       coordSt: this.coordSt,
       sessions: this.defs.map((d) => ({ id: d.id, role: d.role, parent: d.op, label: d.label, model: d.model, on: !!(this.ns[d.id] || {}).on, st: (this.ns[d.id] || {}).st })),
@@ -733,7 +733,6 @@ class Component extends DCLogic {
       this.checkRules();
       be.rules.onChanged(() => { this.setState({ rules: null, rulesNote: '' }); this.checkRules(); this.readFolders(); });
     }
-    if (be.projects && window.TerrariumProjects) be.projects.list().then((r) => { if (r) this.setState({ hasProjects: true }); }).catch(() => {});
     be.folders.list().then((r) => {
       if (!r) return;
       this.folderList = r.folders || [];
@@ -955,7 +954,7 @@ class Component extends DCLogic {
       }),
       wsCount: (s.ws || []).length,
       addWs: this.addWs,
-      hasProjects: Boolean(s.hasProjects), openProjects: this.openProjects,
+      openProjects: this.openProjects,
       folder: s.folder ? ((this.folderList.find((f) => f.path === s.folder) || { name: String(s.folder).split(/[\\/]/).filter(Boolean).pop() || s.folder }).name) : '실행 폴더 없음',
       folderPath: s.folder || '실행 폴더 없음',
       folderNote: s.folderNote || '실행 폴더 = 하네스가 설치된 폴더(harness.json). 일반 프로젝트를 고르면 설치할지 묻습니다.',

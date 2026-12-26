@@ -1,6 +1,6 @@
 # 계획: 전체를 Rust로 (화면은 그대로)
 
-상태: **옮기기 끝, 0.4.0-beta.1(미리보기)로 냄.** 진짜 하달도 Rust 판으로 통과했다(2026-12-22). 예전 Electron 껍데기(`app/main.js`, `app/lib/`)는 아직 저장소에 있고, 지우는 것은 소유자가 정한다. 소유자 승인 2026-12-16 19:57(결정 8-68). 앞선 시험 결과는 [rust-harness-report.md](../checks/rust/rust-harness-report.md)이며, 그때의 "나머지 이식은 폐기" 권고는 소유자가 뒤집었다.
+상태: **옮기기 끝, 0.4.0-beta.1(미리보기)로 냄.** 진짜 하달도 Rust 판으로 통과했다(2026-12-22). 예전 Electron 껍데기(`app/main.js`, `app/lib/`)는 소유자의 말에 따라 2026-12-26에 지웠다([ADR 0021](../adr/0021-remove-electron.md)). 아래의 `app/lib` 이야기는 그 전의 기록이다. 소유자 승인 2026-12-16 19:57(결정 8-68). 앞선 시험 결과는 [rust-harness-report.md](../checks/rust/rust-harness-report.md)이며, 그때의 "나머지 이식은 폐기" 권고는 소유자가 뒤집었다.
 
 ## 목표와 끝나는 조건
 하네스와 앱의 동작이 Rust 실행 파일에서 나오고, 화면(`app/tower`)은 한 줄도 바뀌지 않는다.

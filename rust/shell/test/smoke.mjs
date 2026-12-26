@@ -1,4 +1,4 @@
-// Rust 껍데기의 스모크 시험. app/main.js의 smoke()와 같은 검사를 같은 이름·같은 순서로 하되, 화면은 개발자 도구 규약(CDP)으로 움직인다.
+// Rust 껍데기의 스모크 시험. 화면은 개발자 도구 규약(CDP)으로 움직인다.
 //   node rust/shell/test/smoke.mjs <Terrarium.exe> [--out <폴더>] [--size <폭>x<높이>]   (size: 원본과 화면을 대조할 때 안쪽 크기 맞추기)
 // 임시 앱 데이터 폴더와 임시 실행 폴더만 쓴다(사용자의 %APPDATA%\Terrarium은 건드리지 않는다). 코디네이터는 가짜다.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';

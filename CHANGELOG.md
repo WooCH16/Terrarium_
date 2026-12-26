@@ -24,6 +24,7 @@
 
 ### 고침 (앱)
 
+- 하달을 멈출 때 드물게 "session.json을 읽을 수 없습니다"로 실패하던 것을 고쳤다(문제 기록 85).
 - 이슈의 "의존하는 이슈" 칸을 읽지 못하면 하달하기 전에 어떻게 고칠지 알려 주고 멈춘다. 전에는 의존이 없는 것으로 보고 시작했다(문제 기록 78).
 - 코디네이터가 뜨지 않을 때의 안내가 실제 설정 단추(오른쪽 위 톱니)를 가리킨다(문제 기록 37).
 - 설정한 동시 워커 수가 다른 컴퓨터에서 도는 하달에도 적용된다(문제 기록 76).
@@ -35,6 +36,7 @@
 
 ### 바뀜 (개발)
 
+- **Electron 판을 지웠다**(`app/main.js`, `app/preload.cjs`, `app/lib/`와 그 시험). 앱은 Rust 판 하나다. 0.3.15에서 업데이트로 올라오는 길과 저장한 키를 읽는 길은 그대로다. 예전 코드는 `v0.3.15` 태그에 있다. [ADR 0021](docs/adr/0021-remove-electron.md).
 - 문서를 종류별로 나눠 옮겼다: 역할별 설계는 `docs/design/`, 계획은 `docs/plans/`, Rust 이식 기록은 `docs/checks/rust/`. 전체 목록은 [docs/README.md](docs/README.md)와 README의 문서 절에 있다. Rust로 옮기면서 없어진 파일 이름, 워커 모델 수, 대체 순서처럼 낡은 설명을 코드와 대조해 고쳤다. `scripts/check.js`가 깨진 문서 링크와 목록에 없는 문서를 잡는다.
 - 코드 서명을 준비했다(아직 서명하지 않는다): 손으로 시작하는 `Release build` 워크플로, 서명할 수 있게 나눈 빌드(`build-release.mjs --prepare`·`--from`), 서명 뒤 업데이트 해시를 맞추는 `seal-release.mjs`, 공개 [코드 서명 정책](docs/code-signing-policy.ko.md). `terrarium-harness.exe`에 제품 이름과 버전이 적힌다. [계획](docs/plans/plan-code-signing.md).
 - Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. Electron 판은 아직 지우지 않았다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.

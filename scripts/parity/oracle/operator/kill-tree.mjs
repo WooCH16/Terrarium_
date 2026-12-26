@@ -1,4 +1,4 @@
-﻿// 프로세스 트리 끝내기(Windows). model-exec.mjs(Electron 앱이 설치 폴더에서 직접 불러 쓴다)와 시험 기준 구현(launch)이 함께 쓴다.
+﻿// 프로세스 트리 끝내기(Windows). model-exec.mjs와 시험 기준 구현(launch)이 함께 쓴다.
 import { execFileSync } from 'node:child_process';
 import { win32 } from 'node:path';
 

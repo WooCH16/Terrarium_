@@ -3,7 +3,7 @@
 //   node rust/shell/test/keys-compat.mjs <Terrarium.exe>
 // 모양(Chromium OSCrypt, rust/shell/src/win.rs): Local State의 os_crypt.encrypted_key = base64("DPAPI" + DPAPI(열쇠 32바이트)),
 // 값 = "v10" + nonce 12바이트 + AES-256-GCM(암호문 + 태그). 열쇠가 이 Windows 사용자에 묶여 있어 파일로 얼려 둘 수 없다:
-// 같은 모양을 여기서 만들고 읽는다. electron 패키지가 있는 동안에는 진짜 safeStorage와 서로 읽히는지도 함께 본다.
+// 같은 모양을 여기서 만들고 읽는다. Electron 판을 지우기 전에 진짜 safeStorage와 서로 읽히는 것을 확인했다.
 // 가짜 값과 임시 앱 데이터 폴더만 쓴다. 진짜 %APPDATA%\Terrarium은 읽지도 쓰지도 않는다.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,6 @@ import { join, dirname, resolve } from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
@@ -60,17 +59,6 @@ const format = {
   },
 };
 
-// ---- 진짜 safeStorage(electron 패키지가 있을 때) ----
-let electron = null;
-try { electron = createRequire(join(root, 'app', 'package.json'))('electron'); } catch { /* Electron 판을 지움 */ }
-const inElectron = (dir, mode) => {
-  const r = spawnSync(electron, [join(here, 'keys-compat.cjs'), dir, mode], { encoding: 'utf8', timeout: 60000 });
-  assert.equal(r.status, 0, r.stderr);
-  const line = (r.stdout ?? '').split('\n').find((l) => l.startsWith('KEYS '));
-  return line ? JSON.parse(line.slice(5)) : null;
-};
-const real = { name: 'Electron', write: (dir) => inElectron(dir, 'write'), read: (dir) => inElectron(dir, 'read') };
-
 /** Rust 앱을 띄워 관제탑 화면에서 expression을 돌리고 끝낸다. */
 async function inShell(dir, expression) {
   const child = spawn(exe, [], { cwd: root, stdio: 'ignore', env: { ...process.env, TERRARIUM_APP_DIR: join(root, 'app'), TERRARIUM_USER_DATA: dir, TERRARIUM_SMOKE: dir, TERRARIUM_CDP_PORT: String(port) } });
@@ -107,7 +95,7 @@ const inTemp = async (fn) => {
   try { await fn(dir); } finally { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 웹뷰가 아직 잡고 있음 */ } }
 };
 
-for (const other of electron ? [format, real] : [format]) {
+for (const other of [format]) {
   for (const first of ['other', 'rust']) {
     await report(`먼저 만든 쪽 ${first === 'other' ? other.name : 'Rust'}, 상대 ${other.name}: 서로의 키를 읽는다`, () => inTemp(async (dir) => {
       if (first === 'other') other.write(dir);
@@ -118,17 +106,5 @@ for (const other of electron ? [format, real] : [format]) {
       assert.deepEqual(other.read(dir), want, `${other.name} 쪽이 읽은 값`);
     }));
   }
-}
-// 여기서 만든 모양이 진짜 safeStorage와 같은지(electron이 있을 때만 볼 수 있다)
-if (electron) {
-  await report('직접 만든 모양을 Electron이 읽고, Electron이 적은 것을 직접 읽는다', () => inTemp(async (dir) => {
-    // Electron이 먼저 열쇠를 만든 폴더
-    real.write(dir);
-    assert.deepEqual(format.read(dir), { TYPESAFE_API_KEY: 'dummy-from-electron' });
-    await inTemp(async (other) => {
-      format.write(other);
-      assert.deepEqual(real.read(other), { TYPESAFE_API_KEY: 'dummy-from-electron' });
-    });
-  }));
 }
 process.exit(failed ? 1 : 0);

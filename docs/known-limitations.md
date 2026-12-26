@@ -136,7 +136,7 @@ Terrarium 하네스 v0를 쓰기 전에 알아야 할 한계다(이슈 #31). 한
 ## 13. 하네스 실행 파일이 없으면 하네스가 닫힌다 (결정 8-77)
 
 - **무엇:** 하네스 명령(`node <하네스>/…mjs`)은 `harness/bin/terrarium-harness.exe`(Rust)가 돌린다. 실행 파일이 없거나 시작하지 못하면 예전처럼 Node 구현으로 돌지 않고, 명령은 종료 코드 127로 끝나며 안전장치 훅(`guard.mjs`)은 모든 도구 호출을 거부한다.
-- **어디서 생기나:** 설치판(Rust 판)은 설치 폴더에 실행 파일이 들어 있어 영향이 없다. 개발 폴더를 막 받았거나 `node scripts/build-native.mjs --remove`로 지운 뒤에는 `node scripts/build-native.mjs`로 만들어야 한다(cargo 필요). Electron 판의 `npm run dist`는 `predist`가 같은 일을 하지만 돌려 보지 않았다.
+- **어디서 생기나:** 설치판(Rust 판)은 설치 폴더에 실행 파일이 들어 있어 영향이 없다. 개발 폴더를 막 받았거나 `node scripts/build-native.mjs --remove`로 지운 뒤에는 `node scripts/build-native.mjs`로 만들어야 한다(cargo 필요).
 - **완화:** 거부 사유와 안내가 stderr에 나온다. 실행 파일이 사라지는 것은 안전장치가 `harness/bin`·`native.mjs` 쓰기를 막아 두었다(대조 125개 모두 거부). 업그레이드 연습이 설치된 `guard.mjs`가 설치된 실행 파일로 판정하는지 확인한다.
 - **남는 위험:** 실행 파일이 깨지면 하네스 전체가 멈춘다(안전한 쪽으로의 실패). Node 구현은 시험과 대조의 기준으로만 남았고 실행되지 않는다. 근거: [node-removal-inventory.md](checks/rust/node-removal-inventory.md), 문제 기록 59.
 

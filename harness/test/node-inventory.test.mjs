@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const doc = readFileSync(join(repo, 'docs', 'checks', 'rust', 'node-removal-inventory.md'), 'utf8').replace(/\r\n/g, '\n');
-const CLASSES = new Set(['진입', '앱 사용', '기준', '연결', '시험 도구', '시험', 'Pi']);
+const CLASSES = new Set(['진입', '기준', '연결', '시험 도구', '시험', 'Pi']);
 const ORACLE = 'scripts/parity/oracle/';
 const isJs = (f) => /\.(mjs|js|cjs)$/.test(f);
 
@@ -40,7 +40,7 @@ test('인벤토리 표는 harness/ 아래와 scripts/parity/oracle/ 아래 JavaS
   assert.deepEqual(empty, [], '표에는 있는데 저장소에 없는 파일(행)');
 });
 
-test('인벤토리 표의 분류는 정해진 일곱 가지이고 이유가 비어 있지 않다', () => {
+test('인벤토리 표의 분류는 정해진 여섯 가지이고 이유가 비어 있지 않다', () => {
   for (const r of tableRows()) {
     assert.ok(CLASSES.has(r.cls), `${r.file}: 알 수 없는 분류 "${r.cls}"`);
     assert.ok(r.why.length >= 10, `${r.file}: 이유가 없다`);
@@ -65,20 +65,14 @@ test('진입 분류 파일에는 Node 실행 본문이 없다: 실행 파일만 
 });
 
 // ---- 설치 파일 ----
-// 두 설치 파일(Electron: app/package.json의 extraResources, Rust: scripts/build-shell.mjs의 skipped)이 거르는 것과 같은 규칙.
+// 설치 파일(scripts/build-shell.mjs의 skipped)이 거르는 것과 같은 규칙.
 const shipped = (f) => {
   const parts = f.slice('harness/'.length).split('/');
   const name = parts.at(-1);
   return !(parts[0] === 'test' || parts[0] === 'bin' || parts[0] === 'e2e' || (parts[0] === 'stubs' && name.endsWith('.mjs')) || parts.includes('node_modules') || name === '.env' || name.startsWith('.env.') || name.endsWith('.log'));
 };
 
-test('두 설치 파일의 거르기 규칙이 시험의 규칙(test/·bin/·e2e/·stubs/*.mjs 제외)과 같다', () => {
-  const pkg = JSON.parse(readFileSync(join(repo, 'app', 'package.json'), 'utf8'));
-  // Electron 설치 파일의 규칙은 electron이 의존성에 있는 동안만 있다(지운 뒤에는 Rust 쪽 하나다).
-  if (pkg.devDependencies?.electron) {
-    const filter = pkg.build.extraResources.find((e) => e.to === 'harness').filter;
-    for (const g of ['!test/**', '!e2e/**', '!stubs/*.mjs']) assert.ok(filter.includes(g), `Electron 설치 파일이 ${g}를 거르지 않는다`);
-  }
+test('설치 파일의 거르기 규칙이 시험의 규칙(test/·bin/·e2e/·stubs/*.mjs 제외)과 같다', () => {
   const shell = readFileSync(join(repo, 'scripts', 'build-shell.mjs'), 'utf8');
   for (const s of ["parts[0] === 'test'", "parts[0] === 'bin'", "parts[0] === 'e2e'", "parts[0] === 'stubs' && name.endsWith('.mjs')"]) assert.ok(shell.includes(s), `Rust 설치 파일 빌드가 (${s})를 거르지 않는다`);
 });

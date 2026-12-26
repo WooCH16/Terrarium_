@@ -1,4 +1,4 @@
-//! 화면이 부르는 통로(app/main.js의 ipcMain)와 관제탑 흐름·미리보기·터미널.
+//! 화면이 부르는 통로와 관제탑 흐름·미리보기·터미널.
 use crate::report::{note, or_if_broken, Answer, BROKEN};
 use crate::{fwd, term, win, App, Remembered, Term, UserEvent, View};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowHandle, WindowsDisplayHandle};
@@ -53,7 +53,7 @@ fn basename(path: &str) -> String {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_string()
 }
 
-/// 설정 화면의 에이전트 목록(app/lib/agents.mjs와 같은 값). 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
+/// 설정 화면의 에이전트 목록. 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
 fn agent_list(env: &Env, harness: &str) -> Value {
     let config: Value = std::fs::read_to_string(format!("{harness}/operator/operator.config.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
     let agents: Vec<Value> = ["claude", "agy", "pi"]

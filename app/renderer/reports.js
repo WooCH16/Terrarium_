@@ -6,8 +6,6 @@ async function loadReports() {
   const seq = ++reportSeq;
   const st = await T.reports.get();
   if (seq !== reportSeq) return;
-  // Electron 판에는 없다: 탭을 뺀다(설정 검색을 해도 다시 나오지 않게)
-  if (!st.supported) { for (const e of document.querySelectorAll('.er-nav')) e.remove(); return; }
   $('er-send').checked = st.send;
   $('er-send').disabled = !st.canSend;
   $('er-none').hidden = st.canSend;

@@ -1,4 +1,4 @@
-// 하네스 Node 모듈의 실제 위치: 제품 폴더에서 옮긴 기준 구현은 scripts/parity/oracle/에 있고, 앱이 쓰는 둘(model-exec, worker-slots)은 harness/에 남아 있다.
+// 하네스 Node 모듈의 실제 위치: 기준 구현은 scripts/parity/oracle/에 있고, 진입 파일은 harness/에 있다.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 

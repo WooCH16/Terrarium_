@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function envPassRows(root) {
-  const source = readFileSync(join(root, 'harness/operator/worker-env.mjs'), 'utf8');
+  const source = readFileSync(join(root, 'scripts/parity/oracle/operator/worker-env.mjs'), 'utf8');
   return ['ENV_PASS', 'ENV_PASS_PREFIX'].map((name) => {
     const list = source.match(new RegExp(`const ${name} = (?:new Set\\()?\\[([^\\]]*)\\]`));
     if (!list) throw new Error(`worker-env.mjs에서 ${name}을 찾지 못했습니다.`);

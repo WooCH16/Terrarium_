@@ -73,7 +73,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const env = { ...process.env, HARNESS_CLI_TRAP_LOG: trapLog };
   for (const k of ['HARNESS_PI_BIN', 'HARNESS_AGY_BIN', 'HARNESS_CLAUDE_BIN']) if (!env[k]) env[k] = trap;
   console.log(`${base === null ? mode : 'changed'}: 시험 파일 ${chosen.length}개`);
-  // 데스크톱 앱의 논리 시험(Electron 없이 돈다)은 빠른 시험에 넣는다.
+  // 관제탑 화면 JS의 시험은 빠른 시험에 넣는다.
   const appTests = mode === 'slow' || (picked && !picked.all && !picked.app) ? [] : readdirSync(join(root, 'app', 'test')).filter((n) => n.endsWith('.test.mjs')).sort().map((n) => join('app', 'test', n));
   // 파일 없이 node --test를 부르면 저장소 전체를 스스로 찾아 돌린다. 고른 것이 없으면 부르지 않는다.
   if (chosen.length === 0 && appTests.length === 0) { console.log('돌릴 시험이 없습니다.'); process.exit(0); }

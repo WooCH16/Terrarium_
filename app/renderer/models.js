@@ -35,8 +35,6 @@ async function loadModels() {
   markDirty();
   const st = await T.models.get(run);
   if (seq !== modelSeq) return;
-  // Electron 판에는 없다: 탭을 뺀다(실행 폴더가 없어도, 설정 검색을 해도 다시 나오지 않게)
-  if (!st.supported) { for (const e of document.querySelectorAll('.mo-nav')) e.remove(); return; }
   if (!run) return;
   if (st.error) { drawModels(st.error, true); return; }
   modelState = st;

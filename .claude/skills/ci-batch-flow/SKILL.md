@@ -78,7 +78,7 @@ node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/
 
 1. 시험이 통과하면 그때의 커밋을 기록에 적는다. 아직 커밋 전이면 `git diff --stat` 요지를 함께 적는다. 예: `스모크 40개 통과 @ 3d3ba93`.
 2. 다시 돌릴지는 `git diff --name-only <통과 때 커밋>`으로 그 뒤에 바뀐 파일을 보고 정한다. **바뀐 파일에 닿는 시험만** 돌린다.
-3. 앱 스모크(Rust 판은 `node rust/shell/test/run.mjs`, `rust/shell/`이나 `rust/src/app/`이 바뀌어도 돌린다. `app/main.js`가 있는 동안에는 Electron 판 `npm run smoke`, `app/test/smoke.mjs`도)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
+3. 앱 스모크(`node rust/shell/test/run.mjs`)는 `rust/shell/`, `rust/src/app/`, `app/tower/`, `app/renderer/`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
 4. 하네스 시험은 바뀐 모듈의 시험 파일과 그 모듈을 불러 쓰는 시험 파일만 돌린다(`harness/test/` 안에서 모듈 이름으로 찾는다).
 5. 돌리지 않은 시험은 보고에 한 줄로 남긴다: `다시 돌리지 않음: <시험> — <통과 때 커밋> 뒤 관련 파일 변경 없음`.
 6. 관련 파일이 바뀌었는지 가릴 수 없으면(설정·공용 도우미 변경 등) 돌린다.

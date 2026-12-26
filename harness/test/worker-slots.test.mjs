@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   HARD_MAX, FIRST_MAX, DEFAULTS, autoLimit, readSetting, writeSetting, learned, recordSample, currentLimit, acquireSlot, createSampler, slotsDir, statsFile, settingFile,
-} from '../operator/worker-slots.mjs';
+} from '../../scripts/parity/oracle/operator/worker-slots.mjs';
 
 const GB = 2 ** 30;
 const tmp = (t) => { const d = mkdtempSync(join(tmpdir(), 'slots-')).replace(/\\/g, '/'); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };

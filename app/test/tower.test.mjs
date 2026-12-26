@@ -1,4 +1,4 @@
-// 관제탑 화면(app/tower)의 JS를 보는 시험. 화면은 Rust 판도 그대로 읽으므로 app/lib(Electron 판)에 기대지 않는다.
+// 관제탑 화면(app/tower)의 JS를 보는 시험. 브라우저 없이 돈다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

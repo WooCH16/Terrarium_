@@ -4,7 +4,7 @@
 
 ## 한 줄 결론
 
-**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 일부는 지웠고(14개 모듈) 나머지는 삭제가 아니라 옮김이다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 26개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 남는 소비자가 닿는 기준 구현만 남았기 때문이다(아래 "지우지 못한 이유"). 14개 모듈은 시험을 실행 파일 기반으로 옮긴 뒤 **지웠다**(결정 8-78, 8-79). `harness/`에 남은 Node 파일은 진입 21, 앱 사용 5(Electron 앱이 설치 폴더에서 직접 쓰는 구현), 연결 1, Pi 1, 시험 도구 11, 시험·시험 자료 70개다.
+**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 일부는 지웠고(14개 모듈) 나머지는 삭제가 아니라 옮김이다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 26개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 남는 소비자가 닿는 기준 구현만 남았기 때문이다(아래 "지우지 못한 이유"). 14개 모듈은 시험을 실행 파일 기반으로 옮긴 뒤 **지웠다**(결정 8-78, 8-79). `harness/`에 남은 Node 파일은 진입 21, 연결 1, Pi 1, 시험 도구 11, 시험·시험 자료 70개다.
 
 ## 지운 것
 
@@ -53,15 +53,15 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 
 2차 시험 합계: Node 시험 순감소 4개(`parseAdvisorReply` 1, `run-reviewer`의 함수 시험 3)에 Rust 단위 시험 6개를 더했다(`cargo test --lib` 27 → 33). 순감소에 대응 시험이 없는 것은 없다.
 
-**Electron 앱이 직접 불러 쓰는 것은 옮기지 않았다**(표의 `앱 사용` 5개). 앱은 `${harnessDir}/operator/…`를 설치 폴더에서 불러 쓰므로 제품 폴더에 있어야 한다. 이 5개 파일은 Node 구현 그대로 `harness/operator/`에 남은 것이다. 의존 묶음은 `model-exec`, `worker-slots`, `agy-check`와 그것이 부르는 `worker-env`, `kill-tree`다. `killTree`는 `launch.mjs`에서 `kill-tree.mjs`로 분리해 앱이 기준 구현(`launch`)을 끌어오지 않게 했다.
+**Electron 앱이 직접 불러 쓰던 5개**(`model-exec`, `worker-slots`, `agy-check`, `worker-env`, `kill-tree`)는 앱을 지우면서(2026-12-26, [ADR 0021](../../adr/0021-remove-electron.md)) `scripts/parity/oracle/operator/`로 옮겼다. 기준 구현, 대조 스크립트, `e2e`, 함수 시험이 불러 쓴다. 그래서 기준 구현은 26개에서 31개가 됐다.
 
-**설치 파일에 싣지 않는 것.** `harness/e2e/`와 `harness/stubs/*.mjs`는 개발·시험 도구라 `scripts/parity/oracle/`을 불러 쓰므로 두 설치 파일(Rust 판 `build-shell.mjs`, Electron 판 `app/package.json`)에서 거른다(`stubs/*.md`는 Rust `setup`이 읽으므로 싣는다). `node-inventory.test.mjs`가 "설치 파일에 실리는 파일의 상대 가져오기는 모두 실리는 파일을 가리킨다"를 검사한다.
+**설치 파일에 싣지 않는 것.** `harness/e2e/`와 `harness/stubs/*.mjs`는 개발·시험 도구라 `scripts/parity/oracle/`을 불러 쓰므로 설치 파일(`scripts/build-shell.mjs`)에서 거른다(`stubs/*.md`는 Rust `setup`이 읽으므로 싣는다). `node-inventory.test.mjs`가 "설치 파일에 실리는 파일의 상대 가져오기는 모두 실리는 파일을 가리킨다"를 검사한다.
 
 다시 여는 조건: 남은 모듈의 함수 시험을 Rust 단위 시험(또는 골든)으로 옮기거나 소유자가 그 시험의 퇴역을 승인하고, `main`만 쓰는 시험은 `rustMain`으로 바꾸고, 얼리지 못한 무작위 대조의 입력을 폴더 모양까지 얼리는 방법을 정한 뒤, `scripts/parity/oracle/`를 묶음마다(다른 파일이 불러 쓰지 않는 것부터) 지운다. 순서는 `node scripts/parity/oracle-consumers.mjs --who`가 보이는 직접 소비자로 정한다.
 
 ## 파일별 분류
 
-`분류`: **진입**은 명령 모양을 지키는 얇은 진입 파일, **앱 사용**은 Electron 앱이 설치 폴더에서 불러 쓰는 Node 구현, **연결**은 진입 파일이 실행 파일을 부르는 코드, **Pi**는 Pi가 직접 읽는 JavaScript, **기준**은 `scripts/parity/oracle/`로 옮긴 Node 구현(시험·대조·앱 시험만 불러 쓴다, `harness/` 밖), **시험 도구**는 가짜 세션·확인 도구(설치 파일에 싣지 않는다), **시험**은 시험 파일·도우미·자료(글롭 한 행에 여러 파일).
+`분류`: **진입**은 명령 모양을 지키는 얇은 진입 파일, **연결**은 진입 파일이 실행 파일을 부르는 코드, **Pi**는 Pi가 직접 읽는 JavaScript, **기준**은 `scripts/parity/oracle/`로 옮긴 Node 구현(시험·대조만 불러 쓴다, `harness/` 밖), **시험 도구**는 가짜 세션·확인 도구(설치 파일에 싣지 않는다), **시험**은 시험 파일·도우미·자료(글롭 한 행에 여러 파일).
 
 이 표는 `harness/test/node-inventory.test.mjs`가 `git ls-files`와 같은지 검사한다: `harness/` 아래 JavaScript 전부(시험·시험 자료는 글롭 행으로)와 `scripts/parity/oracle/` 전부가 대상이고, 모든 파일이 정확히 한 행에 들어가야 하며 모든 행이 한 파일 이상을 가리켜야 한다. 또 `기준`은 모두 `scripts/parity/oracle/` 안에, 그 밖의 분류는 모두 `harness/` 안에 있는지 본다. 파일을 더하거나 지우면 이 표를 함께 고쳐야 시험이 통과한다.
 
@@ -81,13 +81,13 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | `harness/fixtures/**` | 시험 | 시험용 메모 프로그램의 JavaScript 3개 파일(시험 자료) |
 | `harness/guard.mjs` | 진입 | 훅 명령(`node "<하네스>/guard.mjs"`)의 모양을 지킨다. 판정은 실행 파일이 하고, 실행 파일이 없거나 믿을 수 없게 끝나면 거부한다(Node 판정 본체 약 140줄을 지움) |
 | `harness/native.mjs` | 연결 | 진입 파일이 실행 파일을 부르고, 없으면 닫는 곳(결정 8-77) |
-| `harness/operator/agy-check.mjs` | 앱 사용 | Electron 앱(`app/lib/gemini.mjs`)이 설치 폴더에서 직접 불러 agy 확인 기록·한도를 읽는다 |
+| `scripts/parity/oracle/operator/agy-check.mjs` | 기준 | agy 확인 기록·한도 읽기. `run-worker`·`preflight` 기준 구현과 함수 시험이 쓴다 |
 | `harness/operator/ask-advisor.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/ask-advisor.mjs`로 옮김 |
 | `harness/operator/e2e/smoke.mjs` | 시험 도구 | 시험·점검 도구(가짜 세션·진짜 실행 확인). 하네스 안에서 쓰이지 않고 시험이 불러 쓴다(계획의 "JavaScript로 남는 것") |
-| `harness/operator/kill-tree.mjs` | 앱 사용 | `model-exec.mjs`가 불러 쓰는 프로세스 트리 끝내기. `launch.mjs`(기준 구현)와 나눠 앱이 기준 구현을 끌어오지 않게 했다 |
+| `scripts/parity/oracle/operator/kill-tree.mjs` | 기준 | `model-exec`와 `launch` 기준 구현이 쓰는 프로세스 트리 끝내기 |
 | `harness/operator/merge-adapter-enqueue.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/merge-adapter-enqueue.mjs`로 옮김 |
 | `harness/operator/merge-adapter-land.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/merge-adapter-land.mjs`로 옮김 |
-| `harness/operator/model-exec.mjs` | 앱 사용 | Electron 앱(`app/main.js`)이 설치 폴더에서 직접 불러 모델 실행기를 만든다 |
+| `scripts/parity/oracle/operator/model-exec.mjs` | 기준 | 모델 실행기. 기준 구현, `e2e`, 대조 스크립트, 관찰기 시험이 쓴다 |
 | `harness/operator/push-branch.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/push-branch.mjs`로 옮김 |
 | `harness/operator/result-draft.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/result-draft.mjs`로 옮김 |
 | `harness/operator/route-issue.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/route-issue.mjs`로 옮김 |
@@ -99,8 +99,8 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | `harness/operator/run-worker.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/run-worker.mjs`로 옮김 |
 | `harness/operator/stop-operator.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/stop-operator.mjs`로 옮김 |
 | `harness/operator/wait-operator.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/operator/wait-operator.mjs`로 옮김 |
-| `harness/operator/worker-env.mjs` | 앱 사용 | `agy-check.mjs`가 불러 쓴다(앱이 쓰는 묶음) |
-| `harness/operator/worker-slots.mjs` | 앱 사용 | Electron 앱(`app/lib/workerlimit.mjs`)이 설치 폴더에서 직접 불러 쓴다 |
+| `scripts/parity/oracle/operator/worker-env.mjs` | 기준 | 워커에 넘기는 환경 변수의 허용 목록. `run-worker`·`agy-check`와 코퍼스 만들기가 쓴다 |
+| `scripts/parity/oracle/operator/worker-slots.mjs` | 기준 | 워커 동시 실행 한도. `run-worker` 기준 구현, 무작위 대조, 함수 시험이 쓴다 |
 | `harness/preflight.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/preflight.mjs`로 옮김 |
 | `harness/setup.mjs` | 진입 | 앱 설치 화면과 사용자가 부르는 명령 모양을 지킨다. 실행은 실행 파일이 하고, 없으면 종료 코드 127(Node 구현 약 340줄을 지움) |
 | `harness/stubs/advisor-stub.mjs` | 시험 도구 | 시험·점검 도구(가짜 세션·진짜 실행 확인). 하네스 안에서 쓰이지 않고 시험이 불러 쓴다(계획의 "JavaScript로 남는 것") |
@@ -161,7 +161,7 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | 무작위 정책 16,565건 | 골든(전부) | `rust/tests/golden/policy-variants.jsonl` |
 | 무작위 잎 모듈·합치기 판단·명령 판별·실행 모듈 | 골든(표본 5,320건, 함수당 150건 이하) + 전체는 Node 기준으로 계속 | 표본은 `fn-*.jsonl`. 전체 규모(각 1.3만~4만 건)는 파일이 너무 커서 얼리지 않았다 |
 | 무작위 설정·흐름·파일·프로세스·사전 점검 | 얼리지 못함, Node 기준으로 계속 | 입력이 임시 파일·폴더에 기댄다 |
-| 무작위 앱 로직 | 표본 2,400건을 `fn-app.jsonl`에 얼림(2026-12-21) | run-all의 무작위 대조는 `app/lib`가 있는 동안 계속 |
+| 무작위 앱 로직 | 표본 2,400건을 `fn-app.jsonl`에 얼림(2026-12-21) | 원본을 지워 더 만들 수 없다. 얼린 것이 기준 |
 | 직접 대조(Jev 가짜 서버, 실행 파일 찾기, 세션 관찰, 정리) | 그대로 | 모듈을 직접 불러 Rust와 비교한다 |
 | 명령 시험(Rust main), 워커 대조 | 그대로 | Node `main`을 바꿔 끼우는 방식이라 `main`이 남아야 한다(위 이유 1) |
 | 진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인 대조(여섯) | **퇴역** | Node 쪽 진입 파일이 닫혀 비교 대상이 없다. 마지막으로 통과한 때: `f9fe986`(실행 50302248969), 골든 포함 `8ce7303`(실행 50310711437). 같은 동작은 이제 윈도우 `harness-fast`·`harness-slow`에서 실행 파일을 쓴 시험(`setup.test` 등)으로 본다 |
@@ -173,6 +173,5 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 
 - **업그레이드 연습**(`rust/shell/test/upgrade.mjs`)은 새 확인 둘(설치된 `guard.mjs`가 설치된 실행 파일로 판정한다: 처음 설치 뒤와 업데이트 뒤)을 넣고 이 PC에서 돌렸다. 18개 항목이 모두 통과했고 설치해 둔 Terrarium은 그대로였다. 실제 데이터가 있는 0.3.15에서 올라가는 것은 전과 같이 연습하지 못했다.
 - **셸 시험**(`rust/shell/test/run.mjs`)은 이 PC에서 돌렸다. 첫 실행에서 스모크 51개 중 "오퍼레이터를 두 번 누르면 그 하달의 워커 2명이 보인다"가 한 번 실패했고, 곧바로 다시 돌리자 51개 모두 통과했다(릴리스 스킬의 "스모크는 가끔 흔들린다" 절차). 이 항목의 흔들림은 문제 기록의 남은 일에 적었다.
-- **Electron 판 `npm run dist`**는 `predist`로 실행 파일을 만들어 넣게 고쳤지만 이번에 돌려 보지 않았다(릴리스는 Rust 판 `scripts/build-release.mjs`로 만든다).
 - 실행 파일이 아예 없는 개발 폴더(처음 받은 직후)는 이제 안전장치 훅이 모든 도구 호출을 거부한다. `node scripts/build-native.mjs`를 먼저 돌려야 하며 README에 적었다.
 - 세션 감독자(결정 8-75, 로컬 브랜치 `WooCH16/rust-server-operator`의 `ea03687`)는 합치지 않았다. 그 커밋은 `supervisor.mjs`·`launch.mjs`를 고쳐서, 합치려면 이번 변경과 충돌하는 부분을 손으로 풀어야 한다.

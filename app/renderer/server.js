@@ -24,7 +24,7 @@ function showServer(st) {
 async function loadServer() {
   const seq = ++serverSeq;
   const remote = await T.remote.get();
-  if (!remote.supported || seq !== serverSeq) return; // Electron 판에는 없다(원격 칸이 통째로 숨는다)
+  if (seq !== serverSeq) return;
   // 저장한 곳이 다른 컴퓨터일 때만 보인다
   $('sv-box').hidden = remote.name === '';
   $('sv-name').textContent = remote.name;

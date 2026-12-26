@@ -1,4 +1,4 @@
-//! app/lib/terminal.mjs: 실행 폴더에서 claude를 의사 터미널(ConPTY)로 띄우고 입출력을 화면의 xterm과 잇는다.
+//! 실행 폴더에서 claude를 의사 터미널(ConPTY)로 띄우고 입출력을 화면의 xterm과 잇는다.
 //! ConPTY는 원본의 node-pty와 같게 만든다: 생성 옵션 0(커서를 이어받지 않아 시작할 때 화면을 비운다, win32 입력 모드 없음),
 //! 표준 핸들 비움, 같은 따옴표 규칙. 옵션을 고정한 라이브러리(portable-pty)는 화면과 입력이 원본과 달라 쓰지 않는다.
 use std::ffi::c_void;

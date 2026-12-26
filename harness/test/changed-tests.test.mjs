@@ -39,7 +39,7 @@ test('공용 파일, 설정, 시험 도우미, 스크립트, CI, 모르는 경�
 test('시험 파일 하나는 그 파일만, 지운 시험 파일과 루트 문서는 시험이 없고, 앱은 앱 시험', () => {
   assert.deepEqual(pick('harness/test/jev.test.mjs'), { all: false, tests: ['jev.test.mjs'], app: false, reason: '' });
   assert.deepEqual(pick('harness/test/gone.test.mjs', 'CHANGELOG.md'), { all: false, tests: [], app: false, reason: '' });
-  const a = pick('app/lib/terminal.mjs');
+  const a = pick('app/tower/terminal.js');
   assert.equal(a.app, true);
   assert.equal(a.all, false);
 });

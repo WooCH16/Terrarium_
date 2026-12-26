@@ -1,4 +1,4 @@
-//! app/lib/status.mjs: 실행 폴더의 handoffs/, advice-log.jsonl, guard.log와 지정 저장소의 이슈를 읽는다. 읽기만 한다.
+//! 실행 폴더의 handoffs/, advice-log.jsonl, guard.log와 지정 저장소의 이슈를 읽는다. 읽기만 한다.
 use crate::jsx::{get, js_str, js_trim, utf16_prefix};
 use crate::port::sys;
 use serde_json::{json, Value};

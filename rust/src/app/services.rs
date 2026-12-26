@@ -1,4 +1,4 @@
-//! app/lib의 설정 화면 쪽: exec, install, rules, gemini, workerlimit, prefs, keys, statusline.
+//! 설정 화면 쪽: exec, install, rules, gemini, workerlimit, prefs, keys, statusline.
 use super::status::{read_handoffs, Alive};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
 use crate::port::agy::{usage_rows, verified_version};

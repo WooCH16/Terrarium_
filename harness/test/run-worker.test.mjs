@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from '../../scripts/parity/oracle/operator/run-worker.mjs';
-import { writeVerified } from '../operator/agy-check.mjs';
+import { writeVerified } from '../../scripts/parity/oracle/operator/agy-check.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 // 이슈 #10(T7)의 끝나는 조건을 가짜 CLI 주입으로 확인한다(실제 모델을 부르지 않는다).

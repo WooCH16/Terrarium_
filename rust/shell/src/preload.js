@@ -1,4 +1,4 @@
-// app/preload.cjs와 같은 window.terrarium. 통로만 ipcRenderer에서 window.ipc(wry)로 바뀐다.
+// 화면이 쓰는 window.terrarium. window.ipc(wry)로 Rust 처리기를 부른다.
 // 여기는 화면과 같은 세계라 검사는 모두 Rust 쪽 처리기에서 한다(이 파일의 검사는 믿지 않는다).
 (() => {
   if (window.__terrariumBridge || window.top !== window) return;

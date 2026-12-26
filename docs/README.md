@@ -36,7 +36,7 @@
 
 ## 결정 (`adr/`)
 
-[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0020, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
+[adr/README.md](adr/README.md)가 ADR의 유일한 색인입니다(0001~0021, workflow). 번호로 부르는 소유자 결정(8-x, 9-x)은 [checks/owner-decisions.md](checks/owner-decisions.md)에 있습니다.
 
 ## 계획 (`plans/`)
 
@@ -53,8 +53,8 @@
 | [plan-worker-escalation.md](plans/plan-worker-escalation.md) | 워커의 질문을 어드바이저까지 올리기 |
 | [plan-ci-merge-queue.md](plans/plan-ci-merge-queue.md) | 머지 큐와 바뀐 부분만 검사 |
 | [plan-auto-repo.md](plans/plan-auto-repo.md) | 지정 저장소를 설치할 때 알아서 만들기 |
-| [plan-code-signing.md](plans/plan-code-signing.md) | SignPath로 코드 서명 |
-| [plan-sentry.md](plans/plan-sentry.md) | 앱 오류 기록과 보고(Sentry). 가입한 뒤 할 일 |
+| [plan-code-signing.md](plans/plan-code-signing.md) | SignPath로 코드 서명(계획에서 뺌, 2026-12-26) |
+| [plan-sentry.md](plans/plan-sentry.md) | 앱 오류 기록과 보고. Sentry로 보내는 것은 계획에서 뺌(2026-12-26) |
 | [pi-워커-리뷰어.md](plans/pi-워커-리뷰어.md) | Pi 사용 결정의 근거와 시험 계획 |
 
 ## 확인과 기록 (`checks/`)

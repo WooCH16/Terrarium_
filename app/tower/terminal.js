@@ -82,7 +82,7 @@
       return true;
     });
     // 입력은 그대로 코디네이터에 간다(보낸 줄을 화면 기록에 남기는 일은 메인 프로세스가 한다).
-    // 코디네이터가 떠 있으면 /tpreview(옛 이름 /testgo)는 메인 프로세스가 가로챈다(app/lib/testgo.mjs). 없을 때도 여기서 받아 화면 시험을 띄운다.
+    // 코디네이터가 떠 있으면 /tpreview(옛 이름 /testgo)는 메인 프로세스가 가로챈다(rust/src/app/ui.rs). 없을 때도 여기서 받아 화면 시험을 띄운다.
     let offLine = '';
     term.onData((d) => {
       if (state === 'running') { T.input(d); return; }

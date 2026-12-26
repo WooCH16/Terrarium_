@@ -1,4 +1,4 @@
-//! Terrarium 데스크톱 앱의 Rust 껍데기(app/main.js).
+//! Terrarium 데스크톱 앱의 Rust 껍데기.
 //! 화면(app/tower, app/renderer)은 한 줄도 바꾸지 않고 그대로 읽어 WebView2에 띄운다. 화면은 window.terrarium만 쓴다(preload.js).
 //! 화면이 보내는 값은 믿지 않고 여기서 다시 검사한다.
 #![cfg_attr(not(test), windows_subsystem = "windows")]
@@ -426,7 +426,7 @@ fn icon(file: &str) -> Option<Icon> {
     Icon::from_rgba(data, info.width, info.height).ok()
 }
 
-/// --statusline <파일>: Claude Code의 statusline 명령(app/lib/statusline.mjs)
+/// --statusline <파일>: Claude Code의 statusline 명령
 fn statusline(out: Option<&str>) {
     let mut raw = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut raw);

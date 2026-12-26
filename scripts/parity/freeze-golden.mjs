@@ -1,14 +1,14 @@
 // Node 판이 만든 무작위 대조 입력과 기대값을 저장소에 얼려 둔다(rust/tests/golden/). cargo test가 Node 없이 재생한다.
 //   node scripts/parity/freeze-golden.mjs [--check] [--only <파일 이름>]
 // --only는 그 파일만 만들고(또는 대조하고) manifest의 다른 항목은 그대로 둔다.
-// fn-app.jsonl은 app/lib(Electron 판)를 원본으로 만든다. app/lib를 지운 뒤에는 다시 만들 수 없고, 얼린 것이 기준이다.
+// fn-app.jsonl은 지운 Electron 판(app/lib)이 원본이라 다시 만들지 않는다. 앱 로직의 동작을 바꾸면 달라지는 줄의 기대값을 손으로 고친다.
 // 만들 때만 Node가 필요하다(기대값은 Node 원본이 계산한다). --check는 저장된 파일이 지금 Node 원본이 만든 것과 같은지 대조만 한다.
 // --check는 파일을 만든 컴퓨터에서만 의미가 있다(함수 무작위 입력 일부가 그 컴퓨터의 환경 변수를 담아, 다른 컴퓨터에서는 다르게 만들어진다). CI에는 넣지 않는다.
 // 얼리는 것: 판정 변형 전부(16,565건, 시드 1), 함수 무작위 가운데 함수마다 같은 간격으로 뽑은 표본(함수당 150건 이하).
 // 얼리지 못한 것(실행 폴더 파일이나 임시 경로가 입력에 들어 있어 옮길 수 없음): 설정·흐름·파일·프로세스·사전 점검 무작위. 이들은 Node 기준 그대로 run-all이 돌린다.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,17 +56,13 @@ try {
     'fn-ask.jsonl': ['fn', () => { run('fuzz-ask.mjs', file('a.jsonl'), '30000'); return sample(lines(file('a.jsonl'))); }],
     'fn-merge.jsonl': ['fn', () => { run('fuzz-merge.mjs', file('m.jsonl'), '6000'); return sample(lines(file('m.jsonl'))); }],
     'fn-run.jsonl': ['fn', () => { run('fuzz-run.mjs', '1', '1500', file('r.jsonl')); return sample(lines(file('r.jsonl'))); }],
-    'fn-app.jsonl': ['fn', () => { run('fuzz-app.mjs', file('app.jsonl'), '2000'); return sample(lines(file('app.jsonl'))); }],
   };
   if (only && !makers[only]) throw new Error(`--only: 모르는 파일 ${only}`);
-  // 원본(app/lib)을 지운 뒤의 fn-app.jsonl은 다시 만들 수 없다: 파일과 manifest 항목을 그대로 둔다.
-  const gone = existsSync(join(root, 'app', 'lib')) ? [] : ['fn-app.jsonl'];
-  if (gone.includes(only)) throw new Error(`--only ${only}: 원본 app/lib가 없다(얼린 것이 기준)`);
-  const manifest = only || gone.length ? JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8')) : {};
+  // 다시 만들지 않는 파일(fn-app.jsonl)의 항목을 남긴다
+  const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
   mkdirSync(out, { recursive: true });
   for (const [name, [kind, make]] of Object.entries(makers)) {
     if (only && name !== only) continue;
-    if (gone.includes(name)) { process.stdout.write(`건너뜀: ${name}(원본 app/lib가 없다)\n`); continue; }
     const rows = make();
     const text = `${rows.join('\n')}\n`;
     manifest[name] = { kind, rows: rows.length, sha256: createHash('sha256').update(text).digest('hex') };

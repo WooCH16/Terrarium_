@@ -8,7 +8,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { win32, dirname, resolve } from 'node:path';
 import { ConfigError } from './config.mjs';
 import { handoffNames } from './handoff.mjs';
-import { launcher } from '../../../../harness/operator/model-exec.mjs';
+import { launcher } from './model-exec.mjs';
 
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const MODES = ['work', 'research', 'reflect'];
@@ -134,8 +134,8 @@ export function sessionCwd(run, handoff) {
 // 어드바이저 세션 폴더: 같은 하달의 오퍼레이터 세션 폴더와 달라야 한다(성공하면 지워지므로 오퍼레이터의 것을 지우면 안 된다).
 export const adviseCwd = (run, handoff) => `${sessionCwd(run, handoff)}-advise`;
 
-export { killTree } from '../../../../harness/operator/kill-tree.mjs';
-import { killTree } from '../../../../harness/operator/kill-tree.mjs';
+export { killTree } from './kill-tree.mjs';
+import { killTree } from './kill-tree.mjs';
 
 // 작업 모드 오퍼레이터의 모델(결정 8-40, 8-43). 같은 지침에서 잰 비교(h20 haiku 107초, h21 sonnet 67초)에서 sonnet이 왕복이 적어 더 빨랐다.
 // HARNESS_OPERATOR_MODEL로 바꾼다(모델 이름 모양이 아니면 무시). research 모드는 사용자 기본 모델 그대로다.
