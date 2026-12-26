@@ -803,6 +803,10 @@ impl App {
                     // 코디네이터의 모델이 바뀌었으면 터미널을 다시 띄운다. 대화는 이어 연다
                     let now = models::role_model(&folder, "coordinator").unwrap_or_default();
                     if app.term.as_ref().is_some_and(|t| t.spec.run == folder && t.spec.model != now) {
+                        // 도구가 바뀌면 앞 도구가 남긴 모델과 한도를 보이지 않는다
+                        if app.term.as_ref().is_some_and(|t| t.spec.via_pi()) != now.as_deref().is_some_and(|m| !models::is_claude_id(m)) {
+                            let _ = std::fs::remove_file(app.status_file());
+                        }
                         app.stop_term();
                         app.to_tower("term:retry", &json!({ "stopped": true }));
                     }
@@ -887,12 +891,18 @@ impl App {
             },
             "app:info" => {
                 let run = self.current_run();
+                // Claude가 아닌 모델을 고른 폴더는 Pi로 돈다(ADR 0024)
+                let other = run.as_deref().and_then(|r| models::role_model(r, "coordinator").ok().flatten()).filter(|m| !models::is_claude_id(m));
+                if let (Some(run), Some(model)) = (&run, other) {
+                    let name = model.split('/').next_back().unwrap_or_default();
+                    return reply(self, json!({ "user": basename(run), "sub": format!("Pi · {name}"), "product": "Pi", "version": "", "model": model, "claude": false }));
+                }
                 let line = self.status_line();
                 let finish = move |app: &mut App, version: String| {
                     let v = if version.is_empty() { "모름".to_string() } else { format!("v{version}") };
                     let model = line.get("model").filter(|m| !m.is_null()).cloned().unwrap_or_else(|| json!("모름(코디네이터가 한 번 답하면 보입니다)"));
                     let sub = if version.is_empty() { "Claude Code".to_string() } else { format!("Claude Code v{version}") };
-                    reply(app, json!({ "user": run.as_deref().map(basename).unwrap_or_else(|| "실행 폴더 없음".into()), "sub": sub, "product": "Claude Code", "version": v, "model": model }));
+                    reply(app, json!({ "user": run.as_deref().map(basename).unwrap_or_else(|| "실행 폴더 없음".into()), "sub": sub, "product": "Claude Code", "version": v, "model": model, "claude": true }));
                 };
                 if let Some(version) = self.status_line().get("version").filter(|v| !v.is_null()).map(|v| js_str(Some(v))) {
                     return finish(self, version);

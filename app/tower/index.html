@@ -106,10 +106,10 @@ dialog.np::backdrop{background:rgba(0,0,0,.6)}
 <div style="margin-top: 6px; padding: 8px 4px 0; border-top: 1px solid #262522; font-size: 11px; color: #8a877f">{{P.note}}</div>
 </div>
 </sc-for>
-<div role="group" aria-label="Claude Code terminal session" style="position: absolute; left: {{winDx}}px; top: {{winDy}}px; width: {{winW}}px; height: {{winH}}px; transform: translate(-50%, -50%); box-sizing: border-box; display: flex; flex-direction: column; background: #181715; border: 1px solid rgba(217,119,87,0.55); border-radius: 12px; box-shadow: 0 24px 80px rgba(0,0,0,0.6); overflow: hidden; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; color: #e8e6e1">
+<div role="group" aria-label="코디네이터 터미널" style="position: absolute; left: {{winDx}}px; top: {{winDy}}px; width: {{winW}}px; height: {{winH}}px; transform: translate(-50%, -50%); box-sizing: border-box; display: flex; flex-direction: column; background: #181715; border: 1px solid rgba(217,119,87,0.55); border-radius: 12px; box-shadow: 0 24px 80px rgba(0,0,0,0.6); overflow: hidden; font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; color: #e8e6e1">
 <div onPointerDown="{{ grabBar }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onPointerCancel="{{ dragEnd }}" style="flex-shrink: 0; cursor: {{barCursor}}; user-select: none; touch-action: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #2a2926; background: #1d1c1a; font-family: Inter, system-ui, sans-serif; font-size: 12px">
 <div style="display: flex; align-items: center; gap: 8px">
-<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#d97757" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path></svg>
+<sc-if value="{{co.claude}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#d97757" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path></svg></sc-if>
 <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#8a877f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
 <span style="width: 8px; height: 8px; border-radius: 50%; background: #a78bfa"></span>
 <span style="font-weight: 600; color: #e8e6e1">{{co.user}}</span>

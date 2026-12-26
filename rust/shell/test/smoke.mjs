@@ -155,7 +155,7 @@ async function smoke() {
   check('배경 끌기로 화면이 움직인다', d.cam.x === 180 && d.cam.y === -60, d.cam);
   await js('document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))');
   await wait(100);
-  const bar = await rectOf('[aria-label="Claude Code terminal session"] > div');
+  const bar = await rectOf('[aria-label="코디네이터 터미널"] > div');
   const before = (await debug()).win;
   await mouse('mouseDown', bar.x - 120, bar.y);
   for (let i = 1; i <= 5; i++) { await mouse('mouseMove', bar.x - 120 + i * 10, bar.y + i * 6, { down: true }); await wait(16); }
@@ -263,10 +263,12 @@ async function smoke() {
   const jevSeen = { adv: false, ops: false };
   const jevPoll = setInterval(() => { debug().then((x) => { if (x?.jev?.adv) jevSeen.adv = true; if (x?.jev?.ops) jevSeen.ops = true; }).catch(() => {}); }, 150);
   const logFrom = (await flowLog()).length;
+  const hold = `${run}/.smoke-hold`; // 있는 동안 가짜 하달이 끝나지 않는다: 누르는 사이에 창이 움직이지 않게(문제 기록 88)
+  writeFileSync(hold, '');
   await typeInTerminal('정렬 기능 하달해줘');
   d = await until(async () => { const x = await debug(); return x && x.sessions.filter((s) => s.role === 'wk' && s.st === 'WORKING').length === 2 ? x : null; }, 12000);
   check('하달하면 워커가 일하는 중으로 뜬다', Boolean(d), d && d.sessions.map((s) => `${s.id}:${s.st}`));
-  // 어드바이저 창이 사라지면 오퍼레이터 창이 옮겨 간다. 그 사이에 누르면 빗나가므로, 사라지고 멈춘 뒤에 누른다(문제 기록 88)
+  // 어드바이저 창이 사라지면 오퍼레이터 창이 옮겨 간다. 사라지고 멈춘 뒤에 누른다
   const opHead = () => rectOf('[aria-label="개발 Operator"] > div');
   const op1 = await until(async () => {
     const a = await opHead(); await wait(500); const b = await opHead(); const now = await debug();
@@ -290,6 +292,7 @@ async function smoke() {
   const asked = st.asked.slice(askedBefore);
   check('세션이 도는 동안 실행 폴더를 바꾸면 묻고, 돌아가기면 폴더와 코디네이터가 그대로다', switchedAway === false && asked.length === 2 && readPrefs().currentRun === folderBefore && st.term, { asked: asked.length, switchedAway });
   check('세션이 도는 동안 창을 닫으면 "진행중인 세션이 있습니다." 경고와 [확인]·[돌아가기]가 뜨고, 돌아가기면 창이 남는다', asked[0]?.message === '진행중인 세션이 있습니다.' && JSON.stringify(asked[0].buttons) === '["확인","돌아가기"]' && !st.closing && child.exitCode === null, asked.map((o) => o.message));
+  rmSync(hold);
   d = await until(async () => { const x = await debug(); return x && x.coordSt === 'DONE' ? x : null; }, 25000);
   d = d ?? await debug();
   const runEvents = (await flowLog()).slice(logFrom);

@@ -30,7 +30,7 @@ class Component extends DCLogic {
     this.setTermHost = (el) => {
       if (!el || this.termEl) return;
       this.termEl = el;
-      window.TerrariumTerminal.attach(el, { onState: (st) => { this.termState = st; this.refresh(); } })
+      window.TerrariumTerminal.attach(el, { onState: (st) => { this.termState = st; this.refresh(); if (st === 'running') this.readCo(); } })
         .catch((e) => { el.textContent = '터미널을 띄우지 못했습니다: ' + e.message; });
     };
     this.timers = [];
@@ -46,10 +46,12 @@ class Component extends DCLogic {
     this.backend = window.terrarium;
     this.appVersion = '';
     if (this.backend.appVersion) Promise.resolve(this.backend.appVersion()).then((v) => { this.appVersion = v ? 'v' + v : ''; this.refresh(); }).catch(() => {});
-    this.co = { user: '', sub: '', product: '', version: '', model: '' };
+    this.co = { user: '', sub: '', product: '', version: '', model: '', claude: true };
     this.usage = { available: false, meters: [], note: '' };
     this.account = { name: '', email: '', repo: '', run: '', preflight: '' };
     this.refresh = () => this.setState({ tick: (this.state.tick || 0) + 1 });
+    // 코디네이터의 도구와 모델. 터미널이 다시 뜨면(모델을 바꾸면) 바로 다시 읽는다
+    this.readCo = () => this.backend.app.info().then((v) => { this.co = v; this.refresh(); });
     this.log = (t, c) => { this.logs = this.logs.concat([{ t, c: c || '#a8a59c' }]).slice(-6); };
     // 워커 모델은 하네스가 정한다(Jev 라우팅). 화면은 보여 주기만 한다.
     this.models = [
@@ -714,7 +716,7 @@ class Component extends DCLogic {
     });
     // 사용량·계정·코디네이터 정보는 메인 프로세스가 실제로 읽은 것만 준다. 30초마다 다시 읽는다.
     const pull = () => {
-      be.app.info().then((v) => { this.co = v; this.refresh(); });
+      this.readCo();
       be.usage.get().then((v) => { this.usage = v; this.refresh(); });
       be.account.get().then((v) => { this.account = v; this.refresh(); });
       this.readLimits();
