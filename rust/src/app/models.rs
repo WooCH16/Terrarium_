@@ -5,6 +5,7 @@ use super::status::Alive;
 use crate::jsx::js_trim;
 use crate::port::agy::{agy_refusal, agy_version};
 use crate::port::cmd::preflight::{ask_args, is_denied};
+use crate::port::cmd::pi_coordinator::refusal;
 use crate::port::config::load_operator_config;
 use crate::port::env_file::read_secret;
 use crate::port::exec::Env;
@@ -180,7 +181,7 @@ fn current(cfg: &Value) -> Map<String, Value> {
 fn upper_roles(company: &str) -> &'static [&'static str] {
     match company {
         "claude" => &["coordinator", "operator"],
-        c if models::UPPER_VIA_PI.contains(&c) => &["operator"],
+        c if models::UPPER_VIA_PI.contains(&c) => &["coordinator", "operator"],
         _ => &[],
     }
 }
@@ -247,18 +248,27 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
     let used = current(&cfg);
     let mut refused = Vec::new();
     let mut listed: Listed = None;
-    // 오퍼레이터는 대신할 회사가 없다: 아직 연결하지 않은 회사를 골라 두면 하달이 멈춘다
-    let operator = next.get("operator").and_then(Value::as_str);
-    if let Some((id, company)) = operator.and_then(|id| Some((id, models::pi_operator_company(id)?))).filter(|(id, _)| models::role_model(ask.run, "operator").ok().flatten().as_deref() != Some(*id)) {
-        let known = ask.pi(&cfg).ok_or("Pi(pi)를 찾지 못했습니다.")?;
-        if !known.iter().any(|(p, _)| id.split('/').next() == Some(p.as_str())) {
-            return Err(format!("{id}의 회사가 아직 연결되지 않아 오퍼레이터로 고를 수 없습니다. 계정 탭에서 먼저 연결하세요."));
+    // 윗 역할은 대신할 회사가 없다: 아직 연결하지 않은 회사를 골라 두면 멈춘다
+    for role in ["coordinator", "operator"] {
+        let Some((id, company)) = next.get(role).and_then(Value::as_str).and_then(|id| Some((id, models::pi_upper_company(id)?))) else { continue };
+        if models::role_model(ask.run, role).ok().flatten().as_deref() == Some(id) {
+            continue;
+        }
+        if role == "coordinator" {
+            if let Some(why) = refusal(ask.run, ask.harness, id)? {
+                return Err(why);
+            }
+        }
+        if listed.is_none() {
+            listed = Some(ask.pi(&cfg).ok_or("Pi(pi)를 찾지 못했습니다.")?);
+        }
+        if !listed.iter().flatten().any(|(p, _)| id.split('/').next() == Some(p.as_str())) {
+            return Err(format!("{id}의 회사가 아직 연결되지 않아 고를 수 없습니다. 계정 탭에서 먼저 연결하세요."));
         }
         let r = ask.call("pi", &ask_args(id), &ask.secrets(&cfg, company), 60).ok_or("Pi(pi)를 찾지 못했습니다.")?;
         if !r.ok() && is_denied(&format!("{}\n{}", r.stdout, r.stderr)) {
             refused.push(id.to_string());
         }
-        listed = Some(known);
     }
     for (company, slots) in next.get("workers").and_then(Value::as_object).into_iter().flatten() {
         let cli = cfg.pointer(&format!("/runners/{company}/cli")).and_then(Value::as_str).unwrap_or("pi");
@@ -447,15 +457,20 @@ mod tests {
     fn the_operator_can_be_another_company_once_it_is_connected() {
         let w = world();
         let s = w.state();
-        assert_eq!(["claude", "gemini", "muse", "opencode"].map(|c| company(&s, c)["upper"].clone()), [json!(["coordinator", "operator"]), json!([]), json!(["operator"]), json!(["operator"])]);
+        assert_eq!(["claude", "gemini", "muse", "opencode"].map(|c| company(&s, c)["upper"].clone()), [json!(["coordinator", "operator"]), json!([]), json!(["coordinator", "operator"]), json!(["coordinator", "operator"])]);
         w.save(json!({ "operator": "meta/muse-spark-1.3" })).unwrap();
         assert_eq!(w.run.json(MODELS_FILE), json!({ "operator": "meta/muse-spark-1.3" }));
         assert!(w.calls.lock().unwrap().iter().any(|c| c.contains("meta/muse-spark-1.3")), "쓸 수 있는 모델인지 물어본다");
         // 연결하지 않은 회사, 윗 역할에 열지 않은 회사, 코디네이터
         assert!(w.save(json!({ "operator": "opencode-go/kimi-k3" })).unwrap_err().contains("연결되지 않아"));
         assert!(w.save(json!({ "operator": "google/gemini-4-neon" })).unwrap_err().contains("올바르지 않습니다"));
-        assert!(w.save(json!({ "coordinator": "meta/muse-spark-1.3" })).unwrap_err().contains("올바르지 않습니다"));
+        assert!(w.save(json!({ "coordinator": "google/gemini-4-neon" })).unwrap_err().contains("올바르지 않습니다"));
+        // 공개 표시가 필요한 회사는 제한을 끈 뒤에만 코디네이터가 된다
+        assert!(w.save(json!({ "coordinator": "meta/muse-spark-1.3" })).unwrap_err().contains("공개해도 되는 일"));
         assert_eq!(w.run.json(MODELS_FILE), json!({ "operator": "meta/muse-spark-1.3" }));
+        w.run.write("operator.local.json", r#"{"runners":{"muse":{"publicOnly":false}}}"#);
+        w.save(json!({ "coordinator": "meta/muse-spark-1.3" })).unwrap();
+        assert_eq!(w.run.json(MODELS_FILE), json!({ "coordinator": "meta/muse-spark-1.3" }));
     }
 
     #[test]

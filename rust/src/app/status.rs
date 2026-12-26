@@ -155,7 +155,9 @@ pub fn read_handoffs(run: &str, alive: Alive, skip: Option<&HashSet<String>>) ->
             let open = session.is_some() && !get(&s, "endedAt").is_some_and(truthy_value);
             let stopped = Path::new(&format!("{d}/stopped.json")).exists();
             let running = open && recorded.iter().any(alive);
-            json!({
+            // Pi로 띄운 오퍼레이터는 모델이 적혀 있다
+            let model = field(&s, "model");
+            let mut out = json!({
                 "name": name,
                 "issues": field(&s, "issues").or_else(|| field(&dispatch, "live")).unwrap_or_else(|| json!([])),
                 "mode": field(&s, "mode").or_else(|| field(&dispatch, "mode")),
@@ -169,7 +171,11 @@ pub fn read_handoffs(run: &str, alive: Alive, skip: Option<&HashSet<String>>) ->
                 "running": running,
                 "orphaned": open && !stopped && !recorded.is_empty() && !running,
                 "modified": mtime_iso(&d),
-            })
+            });
+            if let Some(m) = model {
+                out["model"] = m;
+            }
+            out
         })
         .collect()
 }

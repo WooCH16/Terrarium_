@@ -1,6 +1,6 @@
 # ADR 0017. 역할마다 쓸 모델을 실행 폴더에서 고른다
 
-> **"오퍼레이터는 Claude 하나"는 대체됨 → [ADR 0023](0023-operator-on-other-models.md)(2026-12-26).** 나머지는 유효하다.
+> **"오퍼레이터는 Claude 하나"는 대체됨 → [ADR 0023](0023-operator-on-other-models.md), "코디네이터는 Claude 하나"는 대체됨 → [ADR 0024](0024-coordinator-on-other-models.md)(2026-12-26).** 나머지는 유효하다.
 
 - 상태: **채택됨**
 - 날짜: 2026-12-23

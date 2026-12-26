@@ -8,7 +8,7 @@
 
 | 자리 | 무엇 | 출처 |
 |---|---|---|
-| 가운데 코디네이터 창 | 진짜 Claude Code 코디네이터 터미널(대화형, 실행 폴더에서 뜸). 창 아래 한 줄은 최근 흐름 기록 | 의사 터미널(`rust/shell/src/term.rs`) + xterm(`app/tower/terminal.js`), 흐름 기록은 아래 이벤트 |
+| 가운데 코디네이터 창 | 진짜 Claude Code 코디네이터 터미널(대화형, 실행 폴더에서 뜸. 코디네이터에 다른 회사의 모델을 골랐으면 Pi, ADR 0024). 창 아래 한 줄은 최근 흐름 기록 | 의사 터미널(`rust/shell/src/term.rs`) + xterm(`app/tower/terminal.js`), 흐름 기록은 아래 이벤트 |
 | 오른쪽 ADVISORS | 코디네이터가 부른 어드바이저 하나당 창 하나 | `guard.log` |
 | 아래 OPERATORS | 하달 한 번(`handoffs/h<N>`)당 창 하나. 이름은 맡은 팀(개발·디자인·테스터·기획·보안 Operator), 팀이 없는 하달은 `Operator`(조사 하달은 `조사 Operator`). 하달 번호는 창의 `from Coordinator · h<N>` 줄에 | `handoffs/h<N>/dispatch.json`, `session.json` |
 | 그 아래 WORKERS | 그 하달에서 워커를 부른 이슈 하나당 창 하나(한 줄에 셋, 넷째부터 아랫줄), 모델은 하네스가 고른 값 | `handoffs/h<N>/workers.jsonl`의 `start` |

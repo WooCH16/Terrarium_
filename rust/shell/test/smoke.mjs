@@ -266,8 +266,12 @@ async function smoke() {
   await typeInTerminal('정렬 기능 하달해줘');
   d = await until(async () => { const x = await debug(); return x && x.sessions.filter((s) => s.role === 'wk' && s.st === 'WORKING').length === 2 ? x : null; }, 12000);
   check('하달하면 워커가 일하는 중으로 뜬다', Boolean(d), d && d.sessions.map((s) => `${s.id}:${s.st}`));
-  await until(async () => { const a = await debug(); await wait(250); const b = await debug(); return a && b && JSON.stringify(a.cam) === JSON.stringify(b.cam); }, 4000);
-  const op1 = await rectOf('[aria-label="개발 Operator"] > div');
+  // 어드바이저 창이 사라지면 오퍼레이터 창이 옮겨 간다. 그 사이에 누르면 빗나가므로, 사라지고 멈춘 뒤에 누른다(문제 기록 88)
+  const opHead = () => rectOf('[aria-label="개발 Operator"] > div');
+  const op1 = await until(async () => {
+    const a = await opHead(); await wait(500); const b = await opHead(); const now = await debug();
+    return a && now && !now.sessions.some((s) => s.role === 'adv') && JSON.stringify(a) === JSON.stringify(b) ? b : null;
+  }, 12000);
   if (op1) {
     await click(op1.x, op1.y); await click(op1.x, op1.y);
     await wait(300);
@@ -481,7 +485,8 @@ async function smoke() {
   await test('openSettings', 'coordinator');
   await wait(900); // 앞에서 그린 목록이 아니라 다시 읽은 목록을 보게
   const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
-  check('코디네이터 탭: Claude만 펼쳐지고 나머지는 비활성화다', coRows && coRows[0].open && coRows.slice(1).every((r) => !r.open && /코디네이터는 아직 Claude만 됩니다.*비활성화/.test(r.text)), coRows);
+  const coRow = (name) => coRows?.find((r) => r.text.includes(name))?.text ?? '';
+  check('코디네이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', coRows && coRows[0].open && /연결됨 · 사용 안 함/.test(coRow('Meta')) && /비활성화.*계정에서 연결/.test(coRow('OpenCode')) && /아직 열지 않았습니다/.test(coRow('Antigravity')), coRows);
   await sjs("document.querySelector('#tab-coordinator details').open = true");
   await wait(200);
   await moPick('coordinator', 'claude-opus-5-6');
@@ -489,7 +494,7 @@ async function smoke() {
   const coText = await saveModels();
   await until(async () => ((await attached()) ? null : true), 20000);
   const again = await until(async () => { const x = await debug(); return x && x.term === 'running' ? x : null; }, 15000);
-  check('코디네이터 모델을 저장하면 터미널이 다시 뜬다', modelFile()?.coordinator === 'claude-opus-5-6' && Boolean(modelFile()?.workers) && /다시 뜨고/.test(coText) && Boolean(again), { coText, file: modelFile() });
+  check('코디네이터 모델을 저장하면 터미널이 다시 뜬다', modelFile()?.coordinator === 'claude-opus-5-6' && Boolean(modelFile()?.workers) && /다시 뜹니다\. 대화는 이어집니다/.test(coText) && Boolean(again), { coText, file: modelFile() });
   // 오퍼레이터: 연결된 다른 회사도 고를 수 있고, 연결 전인 회사와 아직 열지 않은 회사는 고를 수 없다
   await test('openSettings', 'operator');
   await wait(900);

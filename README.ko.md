@@ -127,7 +127,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 
 설정 → 모델에 코디네이터, 오퍼레이터, 워커 탭이 있습니다. 회사를 펼쳐 쓸 모델을 체크하고 [저장]을 누릅니다. 고른 실행 폴더에만 적용됩니다.
 
-- 연결되지 않은 회사는 "비활성화"와 이유가 보입니다. 그래도 펼쳐서 모델을 미리 골라 둘 수 있습니다. 연결한 뒤부터 쓰이고, 그전에는 체크해 둔 다른 회사가 대신합니다. OpenCode에는 검색창이 있습니다. 오퍼레이터는 Claude, Meta, OpenCode에서 고릅니다(연결한 뒤에만). 코디네이터와 조사 하달은 아직 Claude만 됩니다([ADR 0023](docs/adr/0023-operator-on-other-models.md)).
+- 연결되지 않은 회사는 "비활성화"와 이유가 보입니다. 그래도 펼쳐서 모델을 미리 골라 둘 수 있습니다. 연결한 뒤부터 쓰이고, 그전에는 체크해 둔 다른 회사가 대신합니다. OpenCode에는 검색창이 있습니다. 코디네이터와 오퍼레이터는 Claude, Meta, OpenCode에서 고릅니다(연결한 뒤에만). Claude가 아닌 모델은 Pi로 돌고, 막는 규칙은 같습니다. 조사 하달과 이슈 loop는 Claude만 됩니다([ADR 0023](docs/adr/0023-operator-on-other-models.md), [ADR 0024](docs/adr/0024-coordinator-on-other-models.md)). 앱 없이 쓸 때는 실행 폴더에서 `<하네스>/bin/terrarium-harness.exe pi-coordinator`를 부릅니다.
 - 워커는 회사마다 두 개까지 고릅니다. 하나면 모든 일을 하고, 둘이면 쉬운 일과 어려운 일로 나눕니다. 체크하지 않은 회사는 쓰지 않습니다. 이슈를 어느 회사에 맡길지는 전처럼 Jev가 정합니다.
 - 하달이 도는 동안에는 저장되지 않습니다. 아무것도 고르지 않으면 전과 같습니다([ADR 0017](docs/adr/0017-models-per-role.md)).
 

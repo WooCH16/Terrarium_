@@ -199,7 +199,7 @@ fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resul
         models::apply(&mut operator, m);
     }
     // 오퍼레이터를 맡은 회사는 워커에서 꺼져 있어도 키가 가야 한다
-    let company = crate::port::launch::pi_model("work", &run, env)?.and_then(|id| models::pi_operator_company(&id));
+    let company = crate::port::launch::pi_model("work", &run, env)?.and_then(|id| models::pi_upper_company(&id));
     let mut keys_for = operator;
     if let (Some(c), Some(on)) = (company, keys_for["allowedModels"].as_array_mut()) {
         if !on.contains(&json!(c)) {

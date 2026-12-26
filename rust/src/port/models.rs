@@ -37,11 +37,11 @@ pub fn fits(company: &str, cli: &str, id: &str) -> bool {
     OTHER_ID.is_match(id) && id.starts_with(prefix)
 }
 
-/// Pi로 부르는 회사 가운데 윗 역할(오퍼레이터)에 쓸 수 있는 것. gemini는 뺀다: 소유자는 윗 역할의 Gemini를 agy로 쓰기로 했고(결정 8-58),
+/// Pi로 부르는 회사 가운데 윗 역할(코디네이터, 오퍼레이터)에 쓸 수 있는 것. gemini는 뺀다: 소유자는 윗 역할의 Gemini를 agy로 쓰기로 했고(결정 8-58),
 /// agy는 훅이 고장 났을 때 닫히지 않는다(T9).
 pub const UPPER_VIA_PI: [&str; 2] = ["muse", "opencode"];
-/// 오퍼레이터를 Pi로 띄워야 하는 모델이면 그 회사
-pub fn pi_operator_company(id: &str) -> Option<&'static str> {
+/// 윗 역할을 Pi로 띄워야 하는 모델이면 그 회사
+pub fn pi_upper_company(id: &str) -> Option<&'static str> {
     UPPER_VIA_PI.into_iter().find(|c| fits(c, "pi", id))
 }
 
@@ -49,14 +49,9 @@ pub fn check(v: &Value) -> R<()> {
     let top = v.as_object().ok_or("최상위는 객체여야 합니다")?;
     for (key, value) in top {
         match key.as_str() {
-            "coordinator" => {
-                if !value.as_str().is_some_and(is_claude_id) {
-                    return Err(format!("coordinator는 Claude 모델 이름이어야 합니다: {value}"));
-                }
-            }
-            "operator" => {
-                if !value.as_str().is_some_and(|id| is_claude_id(id) || pi_operator_company(id).is_some()) {
-                    return Err(format!("operator는 Claude, Meta, OpenCode의 모델 이름이어야 합니다: {value}"));
+            "coordinator" | "operator" => {
+                if !value.as_str().is_some_and(|id| is_claude_id(id) || pi_upper_company(id).is_some()) {
+                    return Err(format!("{key}는 Claude, Meta, OpenCode의 모델 이름이어야 합니다: {value}"));
                 }
             }
             "workers" => check_workers(value)?,
@@ -230,7 +225,7 @@ mod tests {
             (r#"{"advisor":"opus"}"#, "advisor"),
             (r#"{"operator":"google/gemini-4-neon"}"#, "OpenCode"),
             (r#"{"operator":"meta/--x"}"#, "OpenCode"),
-            (r#"{"coordinator":"meta/muse-spark-1.3"}"#, "Claude"),
+            (r#"{"coordinator":"google/gemini-4-neon"}"#, "OpenCode"),
             (r#"{"coordinator":"--dangerously-skip-permissions"}"#, "Claude"),
             (r#"{"workers":{}}"#, "하나 이상"),
             (r#"{"workers":{"openai":{"모두":"x"}}}"#, "openai"),

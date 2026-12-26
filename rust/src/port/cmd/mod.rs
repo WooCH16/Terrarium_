@@ -4,6 +4,7 @@ pub mod agy_verify;
 pub mod ask_advisor;
 pub mod issues;
 pub mod merge_adapter;
+pub mod pi_coordinator;
 pub mod preflight;
 pub mod push_branch;
 pub mod result_draft;

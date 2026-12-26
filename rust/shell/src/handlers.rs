@@ -32,6 +32,13 @@ pub struct TermSpec {
     pub model: Option<String>,
 }
 
+impl TermSpec {
+    /// Claude가 아닌 모델이면 하네스의 pi-coordinator가 Pi를 띄운다(ADR 0024)
+    fn via_pi(&self) -> bool {
+        self.model.as_deref().is_some_and(|m| !models::is_claude_id(m))
+    }
+}
+
 type Reply = Box<dyn FnOnce(&mut App, Value) + Send>;
 const NO_RUN: &str = "실행 폴더를 고르세요.";
 
@@ -349,7 +356,12 @@ impl App {
         let generation = self.term_generation;
         let session = resume.clone().unwrap_or_else(win::uuid);
         let mut args = spec.pre_args.clone();
-        args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref()));
+        if spec.via_pi() {
+            // 있으면 이어 열고 없으면 만든다
+            args.extend(["pi-coordinator", "--status", &self.status_file(), "--session-id", &session].map(str::to_string));
+        } else {
+            args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref()));
+        }
         let data = self.proxy.clone();
         let exit = self.proxy.clone();
         let pty = term::spawn(
@@ -413,18 +425,20 @@ impl App {
             if ui::preflight_state(&prefs, &app.version) != "passed" {
                 return reply(app, json!({ "ok": false, "error": "사전 점검을 먼저 통과하세요. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다)." }));
             }
-            let Some((bin, pre_args)) = app.claude_bin() else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
-            if app.term.is_some() {
-                return reply(app, json!({ "ok": true, "running": true }));
-            }
             let model = match models::role_model(&run, "coordinator") {
                 Ok(m) => m,
                 Err(e) => return reply(app, json!({ "ok": false, "error": e })),
             };
+            let via_pi = model.as_deref().is_some_and(|m| !models::is_claude_id(m));
+            let found = if via_pi { Some((app.harness_exe(), Vec::new())) } else { app.claude_bin() };
+            let Some((bin, pre_args)) = found else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
+            if app.term.is_some() {
+                return reply(app, json!({ "ok": true, "running": true }));
+            }
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
             extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
-            if pre_args.is_empty() {
+            if pre_args.is_empty() && !via_pi {
                 extra.push(("HARNESS_CLAUDE_BIN".into(), bin.clone()));
             }
             for (k, v) in extra {

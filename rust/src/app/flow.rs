@@ -122,6 +122,10 @@ fn cut(s: &str, n: usize) -> String {
 fn text_of(v: Option<&Value>) -> String {
     v.filter(|v| !v.is_null()).map(|v| js_str(Some(v))).unwrap_or_default()
 }
+/// 창의 이름표에 쓰는 회사. 모델이 적혀 있지 않으면 Claude다
+fn company_of(model: Option<&Value>) -> &'static str {
+    model.and_then(Value::as_str).and_then(crate::port::models::pi_upper_company).unwrap_or("claude")
+}
 fn number_of(name: &str) -> f64 {
     name.get(1..).and_then(|n| n.parse().ok()).unwrap_or(0.0)
 }
@@ -478,7 +482,7 @@ impl FlowTracker {
                 let id = format!("adv-{k}");
                 let what = js_trim(&text_of(get(row, "summary"))).to_string();
                 let task = if what.is_empty() { "조언·제안문 작성".to_string() } else { cut(&what, 90) };
-                let info = json!({ "id": id, "role": "advisor", "parentId": null, "label": format!("Advisor {k}"), "model": "claude", "task": task });
+                let info = json!({ "id": id, "role": "advisor", "parentId": null, "label": format!("Advisor {k}"), "model": company_of(get(row, "model")), "task": task });
                 self.spawn(id.clone(), "advisor", None, info, None);
                 if k == 1 || self.pending.is_empty() {
                     let tail = if what.is_empty() { String::new() } else { format!(" · {}", cut(&what, 50)) };
@@ -590,7 +594,7 @@ impl FlowTracker {
         if self.find(&op).is_none() {
             let team_text = team.as_str();
             let label = operator_label(team_text, research);
-            let info = json!({ "id": op, "role": "operator", "parentId": null, "label": label, "team": team, "handoff": name, "model": "claude", "task": format!("{name} {} 하달 · 이슈 {list}", if research { "조사" } else { "작업" }) });
+            let info = json!({ "id": op, "role": "operator", "parentId": null, "label": label, "team": team, "handoff": name, "model": company_of(get(h, "model")), "task": format!("{name} {} 하달 · 이슈 {list}", if research { "조사" } else { "작업" }) });
             self.spawn(op.clone(), "operator", None, info, None);
             self.log(&format!("→ {label} · {name} 하달 · 이슈 {list}"), "operator");
         }

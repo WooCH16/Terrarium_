@@ -4,7 +4,7 @@
 
 ## 한 줄 결론
 
-**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 일부는 지웠고(14개 모듈) 나머지는 삭제가 아니라 옮김이다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 26개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 남는 소비자가 닿는 기준 구현만 남았기 때문이다(아래 "지우지 못한 이유"). 14개 모듈은 시험을 실행 파일 기반으로 옮긴 뒤 **지웠다**(결정 8-78, 8-79). `harness/`에 남은 Node 파일은 진입 21, 연결 1, Pi 2, 시험 도구 11, 시험·시험 자료 70개다.
+**제품 폴더(`harness/`)에서 Node 구현을 걷어 냈다. 일부는 지웠고(14개 모듈) 나머지는 삭제가 아니라 옮김이다.** 진입 파일(`node <하네스>/…mjs`)은 하네스 실행 파일(`harness/bin/terrarium-harness.exe`, Rust)만 부르고, 실행 파일이 없거나 시작하지 못하면 Node로 돌지 않고 닫는다(명령은 종료 코드 127, 안전장치 훅은 거부 2). 판정·프로토콜·설정·흐름·명령 본문을 가진 Node 모듈 26개는 `scripts/parity/oracle/`("대조용 scripts")로 옮겼다. 설치 파일에는 들어가지 않고 어떤 진입 파일도 실행하지 않는다. **그 사본을 지우지는 못했다**: 명령 시험이 Node `main`을 Rust 호출로 바꿔 끼워 돌리고, 골든을 만드는 기준이 Node이며, 남는 소비자가 닿는 기준 구현만 남았기 때문이다(아래 "지우지 못한 이유"). 14개 모듈은 시험을 실행 파일 기반으로 옮긴 뒤 **지웠다**(결정 8-78, 8-79). `harness/`에 남은 Node 파일은 진입 21, 연결 1, Pi 3, 시험 도구 11, 시험·시험 자료 70개다.
 
 ## 지운 것
 
@@ -109,6 +109,7 @@ Node 모듈 26개(표의 `기준`)는 `scripts/parity/oracle/`로 옮겼다. `ha
 | `harness/test/helpers/*` | 시험 | 시험 도우미 4개 파일(설치 파일에 들어가지 않는다) |
 | `harness/worker/agy-guard.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/worker/agy-guard.mjs`로 옮김 |
 | `harness/worker/agy-mcp.mjs` | 진입 | 명령(또는 훅) 진입 파일의 얇은 껍데기. 실행은 실행 파일(Rust)이 하고 없으면 닫힌다. Node 구현은 `scripts/parity/oracle/worker/agy-mcp.mjs`로 옮김 |
+| `harness/coordinator/pi-coordinator.js` | Pi | 코디네이터를 Pi로 띄울 때 Pi가 직접 읽는 연결 파일. 가드, 어드바이저, 뒤에서 돌리기를 잇는다(ADR 0024) |
 | `harness/operator/pi-guard.js` | Pi | 오퍼레이터를 Pi로 띄울 때 Pi가 직접 읽는 연결 파일. 도구 호출을 가드에 묻는다(ADR 0023) |
 | `harness/worker/pi-ask.js` | Pi | Pi가 확장으로 직접 읽는 JavaScript라 Rust로 옮길 수 없다(계획의 "JavaScript로 남는 것") |
 | `scripts/parity/oracle/guard-command.mjs` | 기준 | 훅 명령 문자열을 만든다(setup·launch·시험이 쓴다) (옛 위치 `harness/guard-command.mjs`) |

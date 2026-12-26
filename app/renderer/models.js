@@ -94,7 +94,7 @@ function changeModels(change) {
 
 function companyRow(role, c) {
   const closed = role !== 'worker' && !c.upper.includes(role);
-  const why = !closed ? c.why : role === 'coordinator' ? '코디네이터는 아직 Claude만 됩니다' : '안전장치가 고장 났을 때 닫히지 않아 아직 열지 않았습니다';
+  const why = !closed ? c.why : '안전장치가 고장 났을 때 닫히지 않아 아직 열지 않았습니다';
   const mark = el('span', 'agent-mark', MODEL_ICONS[c.id] ? undefined : c.name.replace(/[^A-Z]/g, ''));
   if (MODEL_ICONS[c.id]) { const img = el('img', 'logo'); img.src = `icons/${MODEL_ICONS[c.id]}.svg`; img.alt = ''; mark.append(img); }
   const name = el('span', 'agent-name');
@@ -105,8 +105,8 @@ function companyRow(role, c) {
     go.addEventListener('click', () => showTab(c.tab));
     return go;
   };
-  // 오퍼레이터는 대신할 회사가 없으므로 연결한 뒤에만 고른다
-  if (why && (closed || role === 'operator' || !c.models.length)) {
+  // 윗 역할은 대신할 회사가 없으므로 연결한 뒤에만 고른다
+  if (why && (closed || role !== 'worker' || !c.models.length)) {
     const row = el('div', 'agent mo-off');
     row.dataset.company = c.id;
     row.append(mark, name, el('span', 'muted', why), el('span', 'state', '비활성화'));
@@ -208,7 +208,7 @@ function modelChanges() {
   if (!modelsDirty()) return [];
   const before = JSON.parse(modelSaved);
   const out = [];
-  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel('claude', modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜨고 대화는 이어집니다)`);
+  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel(companyOfModel(modelPick.coordinator), modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜹니다. ${companyOfModel(modelPick.coordinator) === companyOfModel(before.coordinator) || [modelPick.coordinator, before.coordinator].every((m) => companyOfModel(m) !== 'claude') ? '대화는 이어집니다' : '도구가 달라 새 대화로 시작합니다'})`);
   if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel(companyOfModel(modelPick.operator), modelPick.operator) : '기본값'} (다음 하달부터${companyOfModel(modelPick.operator) === 'claude' ? '' : '. 조사는 Claude로 합니다'})`);
   if (JSON.stringify(modelPick.workers) !== JSON.stringify(before.workers)) {
     if (!modelPick.workers) out.push('워커 모델: 기본값 (다음 하달부터)');

@@ -20,13 +20,14 @@
 | [0014](0014-gemini-worker-agy.md) | gemini 워커는 설정으로 Antigravity CLI(`agy`, 구독 한도)를 고를 수 있다. 기본은 Pi. 확인한 버전만 쓰고, 가짜 홈·훅·샌드박스를 건다 | 채택됨 | 0009의 "gemini는 Pi로만" | - |
 | [0015](0015-claude-worker-claude-code.md) | claude 워커는 Claude Code로 띄운다(요금제 한도, 하네스 훅). Claude Code 역할의 가드는 고장 나면 막고, 2.1.295 이상을 요구한다 | 채택됨 | 0009의 claude 부분 | - |
 | [0016](0016-pi-worker-guard.md) | Pi 워커(muse, opencode, gemini 기본)의 도구 호출도 claude 워커와 같은 가드가 막는다. 읽기도 작업 폴더 안만, 판정하지 못하면 막음 | 채택됨 | 0009의 "Pi 워커에는 훅이 없다" | - |
-| [0017](0017-models-per-role.md) | 역할마다 쓸 모델을 실행 폴더의 `models.local.json`에서 고른다. 코디네이터·오퍼레이터는 Claude 하나, 워커는 회사마다 둘까지. 없으면 전과 같다 | 채택됨 | - | "오퍼레이터는 Claude 하나" (→ 0023) |
+| [0017](0017-models-per-role.md) | 역할마다 쓸 모델을 실행 폴더의 `models.local.json`에서 고른다. 코디네이터·오퍼레이터는 Claude 하나, 워커는 회사마다 둘까지. 없으면 전과 같다 | 채택됨 | - | "오퍼레이터는 Claude 하나" (→ 0023), "코디네이터는 Claude 하나" (→ 0024) |
 | [0018](0018-error-reports.md) | 앱의 오류를 이 PC에 남기고, 사용자가 설정에서 켠 때만 정해 둔 칸을 Sentry로 보낸다. 메시지의 글은 보내지 않고, 보낼 주소는 빌드할 때 넣는다 | 채택됨 | - | - |
 | [0019](0019-operator-server-and-parallel-handoffs.md) | 오퍼레이터를 다른 컴퓨터에 서버로 켜 두고(같은 사용자만 여는 파이프, 토큰은 남기지 않음) 앱이 1시간마다 확인한다. 한 실행 폴더에서 서로 기대지 않는 하달을 함께 돌린다(이 PC 2개, 다른 컴퓨터 4개) | 채택됨 | 0012 결정 2의 한 부분, workflow 6절 | 결정 1의 하달 시작, 결정 3의 메모리 덮기 (→ 0020), 결정 4의 1시간 확인과 스위치 (→ 0022) |
 | [0020](0020-server-never-holds-tokens.md) | 하달을 시작하는 일은 오퍼레이터 서버가 아니라 연결마다 뜨는 프로그램이 한다. 계속 떠 있는 서버에는 토큰이 들어가지 않는다 | 채택됨 | 0019 결정 1·3의 한 부분 | - |
 | [0021](0021-remove-electron.md) | Electron 판을 지우고 앱은 Rust 판 하나로 한다. 0.3.15에서 올라오는 길과 저장한 키를 읽는 길은 남긴다 | 채택됨 | 0010 결정 1의 Electron, 0011의 node-pty | - |
 | [0022](0022-server-lifetime.md) | 오퍼레이터 서버는 첫 하달이 띄우고, 다 끝나고 10분 동안 일이 없으면 스스로 내려간다. 스위치와 1시간 확인은 없다 | 채택됨 | 0019 결정 4 | - |
-| [0023](0023-operator-on-other-models.md) | 오퍼레이터를 Meta·OpenCode의 모델로도 돌린다(Pi). 판정은 Claude와 같은 가드, 읽기는 더 좁게. 조사와 코디네이터는 아직 Claude | 채택됨 | 0017의 한 부분 | - |
+| [0023](0023-operator-on-other-models.md) | 오퍼레이터를 Meta·OpenCode의 모델로도 돌린다(Pi). 판정은 Claude와 같은 가드, 읽기는 더 좁게. 조사는 아직 Claude | 채택됨 | 0017의 한 부분 | "코디네이터는 아직 Claude" (→ 0024) |
+| [0024](0024-coordinator-on-other-models.md) | 코디네이터를 OpenCode·Meta의 모델로도 돌린다(하네스의 `pi-coordinator` 명령). 어드바이저, 하달하는 동안의 대화, 보존 노트를 연결 파일이 잇는다. 기본은 Claude Code | 채택됨 | 0017, 0023의 한 부분 | - |
 | [workflow](workflow.md) | 작업 흐름: `coordinator-issue-flow`(시작·끝 두 번만 묻기), 이슈 PR·하달 PR·머지 트레인은 대상 저장소의 GitHub Actions, 하네스는 브랜치 두 모양 push와 승인 뒤 트레인 시작만(결정 8-32) | 채택됨 | - | 6절 동시 하달 (→ 0019) |
 
 ## 규칙

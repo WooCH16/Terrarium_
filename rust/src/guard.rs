@@ -385,6 +385,10 @@ fn write_log(file: &str, input: &Value, allow: bool, reason: &str) {
     if let Some(t) = get(input, "tool_name") {
         rec.insert("tool_name".into(), t.clone());
     }
+    // Pi로 도는 세션의 모델(관제탑의 이름표)
+    if let Some(m) = get(input, "terrarium_model").filter(|m| m.is_string()) {
+        rec.insert("model".into(), m.clone());
+    }
     rec.insert("allow".into(), Value::Bool(allow));
     rec.insert("reason".into(), Value::String(reason.to_string()));
     rec.insert("summary".into(), Value::String(summary));

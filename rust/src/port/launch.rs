@@ -275,22 +275,23 @@ pub fn pi_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>, Stri
     if !matches!(mode, "work" | "advise") || env_get(env, "HARNESS_OPERATOR_MODEL").is_some_and(|v| OPERATOR_MODEL.is_match(v)) {
         return Ok(None);
     }
-    Ok(super::models::role_model(run, "operator")?.filter(|id| super::models::pi_operator_company(id).is_some()))
+    Ok(super::models::role_model(run, "operator")?.filter(|id| super::models::pi_upper_company(id).is_some()))
 }
 
 /// operator/pi-guard.js의 PI_TOOLS와 같다. 어드바이저는 읽기만 한다
-const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls";
+pub const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls";
 const PI_READ_TOOLS: &str = "read,grep,find,ls";
+/// 하네스가 띄우는 Pi는 사용자의 확장·스킬·지침 파일을 읽지 않는다. 필요한 것만 경로로 준다
+pub const PI_FLAGS: [&str; 7] = ["--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve"];
 const PI_NOTE: &str = "\n\n# 이 세션의 도구\n\n지침의 도구 이름은 이렇게 읽는다: Bash → bash, Read → read, Grep → grep, Glob → find(이름으로 찾기)·ls(폴더 안 보기), Write → write, Edit → edit. bash의 `timeout`은 **초**다(10분 = 600). read·grep·find·ls는 실행 폴더, 대상 프로젝트, 하네스 폴더 안의 경로를 꼭 적는다. 그 밖과 비밀값 파일은 막힌다.";
 
 /// (실행 파일, 인자, 더할 환경 변수, 뺄 환경 변수)
 type PiLaunch = (String, Vec<String>, Vec<(String, String)>, Vec<String>);
 fn pi_launch(s: &Session, id: &str, env: &Env) -> Result<PiLaunch, String> {
-    let company = super::models::pi_operator_company(id).ok_or_else(|| format!("오퍼레이터로 쓸 수 없는 모델입니다: {id}"))?;
+    let company = super::models::pi_upper_company(id).ok_or_else(|| format!("오퍼레이터로 쓸 수 없는 모델입니다: {id}"))?;
     let (run, home) = (fwd(s.run), fwd(s.harness_dir));
-    let configured = env_get(env, "HARNESS_PI_BIN").filter(|b| !b.is_empty()).map(|b| super::exec::script_aware(b));
-    let (bin, mut args) = configured.or_else(|| launcher("pi", env).map(|l| (l.bin, l.args))).ok_or("오퍼레이터 모델에 필요한 Pi(pi)를 찾지 못했습니다.")?;
-    args.extend(["-p", "--no-session", "--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--model", id].map(str::to_string));
+    let (bin, mut args) = pi_program(env)?;
+    args.extend(["-p", "--no-session"].into_iter().chain(PI_FLAGS).chain(["--model", id]).map(str::to_string));
     let tools = if s.mode == "advise" { PI_READ_TOOLS } else { PI_TOOLS };
     args.extend(["--tools".into(), tools.into(), "-e".into(), format!("{home}/operator/pi-guard.js")]);
     let role = if s.mode == "advise" { "advisor-escalation".to_string() } else { format!("operator-{}", s.mode) };
@@ -301,17 +302,30 @@ fn pi_launch(s: &Session, id: &str, env: &Env) -> Result<PiLaunch, String> {
         }
     }
     let mut set = vec![("HARNESS_PI_GUARD".to_string(), json!(guard).to_string())];
-    // 그 회사의 키. 원격에서는 muse의 임시 키도 여기로 온다(remote::secrets::remote_config)
+    let (keys, unset) = pi_keys(company, id, &run, &home, env)?;
+    set.extend(keys);
+    Ok((bin, args, set, unset))
+}
+/// Pi의 (실행 파일, 앞에 붙일 인자)
+pub fn pi_program(env: &Env) -> Result<(String, Vec<String>), String> {
+    let configured = env_get(env, "HARNESS_PI_BIN").filter(|b| !b.is_empty()).map(|b| super::exec::script_aware(b));
+    configured.or_else(|| launcher("pi", env).map(|l| (l.bin, l.args))).ok_or_else(|| "고른 모델에 필요한 Pi(pi)를 찾지 못했습니다.".into())
+}
+/// (더할 환경 변수, 뺄 환경 변수)
+type PiKeys = (Vec<(String, String)>, Vec<String>);
+/// 그 회사의 키. 원격에서는 muse의 임시 키도 여기로 온다(remote::secrets::remote_config)
+pub fn pi_keys(company: &str, id: &str, run: &str, home: &str, env: &Env) -> Result<PiKeys, String> {
     let config: Value = serde_json::from_slice(&fs::read(format!("{home}/operator/operator.config.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let names: Vec<String> = config.pointer(&format!("/runners/{company}/secretEnv")).and_then(Value::as_array).into_iter().flatten().map(|n| js_str(Some(n))).collect();
+    let mut set = Vec::new();
     for name in &names {
-        let found = super::env_file::read_secret(name, env, Some(&run), Some(&home))?.ok_or_else(|| format!("오퍼레이터 모델 {id}에 필요한 비밀값 {name}이 없습니다. 앱 [설정]의 계정 탭에 넣으세요."))?;
+        let found = super::env_file::read_secret(name, env, Some(run), Some(home))?.ok_or_else(|| format!("고른 모델 {id}에 필요한 비밀값 {name}이 없습니다. 앱 [설정]의 계정 탭에 넣으세요."))?;
         set.push((name.clone(), found.value));
     }
     // 로그인으로 쓰는 회사인데 사용자의 환경에 옛 키가 있으면 그것이 먼저 쓰인다: 뺀다(워커와 같다)
     let meta = super::remote::secrets::META_KEY;
     let unset = if company == "muse" && !names.iter().any(|n| n == meta) { vec![meta.to_string()] } else { Vec::new() };
-    Ok((bin, args, set, unset))
+    Ok((set, unset))
 }
 
 fn write_pretty(file: &str, v: &Value) -> std::io::Result<()> {

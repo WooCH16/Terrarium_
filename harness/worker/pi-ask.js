@@ -200,14 +200,14 @@ export function createGuard(env = process.env, { timeoutMs = GUARD_WAIT_MS } = {
   return { root, judge: createJudge(cmd, { timeoutMs }) };
 }
 // 가드 명령을 띄워 묻는다: judge(훅 입력) → 막을 이유, 허용이면 null. 종료 코드 0만 허용이다.
-export function createJudge(cmd, { timeoutMs = GUARD_WAIT_MS } = {}) {
+export function createJudge(cmd, { timeoutMs = GUARD_WAIT_MS, requireRole = true } = {}) {
   return (input) => new Promise((done) => {
     let err = '';
     let timer = null;
     const end = (reason) => { clearTimeout(timer); done(reason); };
     const failed = (why) => end(`하네스 가드가 판정하지 못해 막는다(${why}).`);
     let child;
-    try { child = spawn(cmd[0], cmd.slice(1), { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true, env: { ...process.env, HARNESS_REQUIRE_ROLE: '1' } }); } catch (e) { failed(e.code ?? e.message); return; }
+    try { child = spawn(cmd[0], cmd.slice(1), { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true, env: { ...process.env, HARNESS_REQUIRE_ROLE: requireRole ? '1' : '' } }); } catch (e) { failed(e.code ?? e.message); return; }
     timer = setTimeout(() => { child.kill('SIGKILL'); failed('시간 초과'); }, timeoutMs);
     child.on('error', (e) => failed(e.code ?? e.message));
     child.stderr.setEncoding('utf8');

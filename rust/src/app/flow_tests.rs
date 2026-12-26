@@ -380,3 +380,18 @@ fn a_skipped_handoff_keeps_only_its_name() {
     let done = r.f.done_handoffs().expect("기준점");
     assert!(done.contains("h1") && done.contains("h2"), "앱을 켤 때 끝난(돌지 않는) 하달이 기준점");
 }
+
+#[test]
+fn windows_are_labelled_with_the_company_that_runs_them() {
+    let mut r = Run::new(&[42, 43]);
+    r.reset();
+    r.line("하달해줘");
+    r.guard(json!({ "tool_name": "Agent", "summary": "초안", "model": "opencode-go/kimi-k3" }));
+    for (h, pid, model) in [("h1", 42, json!("meta/muse-spark-1.3")), ("h2", 43, Value::Null)] {
+        r.dispatch(h, json!({ "team": "dev", "requested": [pid], "live": [pid] }));
+        r.session(h, json!({ "pid": pid, "issues": [pid], "model": model }));
+    }
+    r.tick();
+    let of = |id: &str| r.spawned().iter().find(|s| s["id"] == id).map(|s| s["model"].clone());
+    assert_eq!((of("adv-1"), of("op-h1"), of("op-h2")), (Some(json!("opencode")), Some(json!("muse")), Some(json!("claude"))));
+}

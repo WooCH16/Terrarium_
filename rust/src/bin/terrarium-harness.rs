@@ -20,6 +20,9 @@ fn main() {
     if name == "remote-agent" {
         std::process::exit(remote::agent::main(&argv, &env));
     }
+    if name == "pi-coordinator" {
+        std::process::exit(cmd::pi_coordinator::main(&argv, &env));
+    }
     if name == remote::server::COMMAND {
         std::process::exit(remote::server::main());
     }
