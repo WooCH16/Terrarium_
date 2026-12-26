@@ -96,7 +96,7 @@ fn a_handoff_on_another_computer_is_not_called_dead_when_only_the_link_died() {
 }
 
 #[test]
-fn only_the_last_handoff_counts_unless_an_older_one_still_runs() {
+fn a_redone_issue_forgets_its_old_failure_and_running_handoffs_stay() {
     let run = project();
     handoff(&run, 1, false, &[1], &[start(1, "claude"), end(1, "막힘")], json!({}));
     handoff(&run, 2, false, &[1, 2], &[start(1, "claude"), end(1, "완료"), start(2, "claude"), end(2, "완료")], json!({}));
@@ -108,8 +108,28 @@ fn only_the_last_handoff_counts_unless_an_older_one_still_runs() {
     handoff(&run, 3, false, &[6], &[start(6, "claude"), end(6, "막힘")], json!({}));
     let p = read(&run);
     let names: Vec<&str> = p["handoffs"].as_array().unwrap().iter().filter_map(|h| h["name"].as_str()).collect();
-    assert_eq!((&p["state"], names), (&json!("stop"), vec!["h3", "h2"]));
-    assert_eq!(issues(&p), json!([[5, "doing"], [6, "stuck"]]));
+    assert_eq!((&p["state"], names), (&json!("stop"), vec!["h3", "h2", "h1"]), "h2가 바뀌어 1번을 다시 맡은 하달이 없다");
+    assert_eq!(issues(&p), json!([[1, "stuck"], [5, "doing"], [6, "stuck"]]));
+}
+
+#[test]
+fn an_unfinished_issue_stays_until_a_newer_handoff_takes_it() {
+    let run = project();
+    let names = |p: &Value| json!(p["handoffs"].as_array().unwrap().iter().map(|h| h["name"].clone()).collect::<Vec<_>>());
+    handoff(&run, 1, false, &[5, 8], &[start(5, "claude"), end(5, "막힘"), start(8, "claude"), end(8, "결정필요")], json!({}));
+    for running in [true, false] {
+        handoff(&run, 2, running, &[6], &[start(6, "claude"), end(6, "완료")], json!({ "team": "design" }));
+        let p = read(&run);
+        assert_eq!((&p["state"], names(&p)), (&json!("ask"), json!(["h2", "h1"])), "뒤의 하달이 돌거나 끝나도 앞의 막힌 이슈를 숨기지 않는다");
+        assert_eq!(issues(&p), json!([[5, "stuck"], [6, "done"], [8, "ask"]]));
+    }
+    // 8번을 다시 맡기면 앞 하달에는 5번만 남는다
+    handoff(&run, 3, false, &[8], &[start(8, "claude"), end(8, "완료")], json!({}));
+    let p = read(&run);
+    assert_eq!((&p["state"], names(&p), issues(&p)), (&json!("stop"), json!(["h3", "h1"]), json!([[5, "stuck"], [8, "done"]])));
+    assert_eq!(p["handoffs"][1]["workers"].as_array().unwrap().len(), 1, "다시 맡긴 이슈의 옛 워커는 뺀다");
+    handoff(&run, 4, false, &[5], &[start(5, "claude"), end(5, "완료")], json!({}));
+    assert_eq!((read(&run)["state"].clone(), names(&read(&run))), (json!("wait"), json!(["h4"])));
 }
 
 #[test]

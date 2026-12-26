@@ -25,12 +25,12 @@ fn just_made(run: &str, name: &str, now: i64) -> bool {
     made.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).is_some_and(|t| now - (t.as_millis() as i64) < STARTING_MS)
 }
 
-/// 하달 하나: 상태(run·ask·stop·done), 멈춘 까닭, 워커, 이슈마다의 상태
-fn view(run: &str, h: &Value, now: i64) -> (Value, BTreeMap<i64, &'static str>) {
+/// 하달 하나: 상태(run·ask·stop·done), 멈춘 까닭, 워커, 이슈마다의 상태. taken(뒤의 하달이 다시 맡은 이슈)은 뺀다.
+fn view(run: &str, h: &Value, now: i64, taken: &BTreeMap<i64, &'static str>) -> (Value, BTreeMap<i64, &'static str>) {
     let on = |k: &str| truthy(get(h, k));
     let dispatch = &h["dispatch"];
     let research = h["mode"] == "research";
-    let recorded: Vec<&Value> = h["workers"].as_array().into_iter().flatten().collect();
+    let recorded: Vec<&Value> = h["workers"].as_array().into_iter().flatten().filter(|w| safe_int(w.get("issue")).is_none_or(|n| !taken.contains_key(&n))).collect();
     let over = on("endedAt") || on("stopped") || on("orphaned");
     let name = h["name"].as_str().unwrap_or("");
     let running = on("running") || (!over && just_made(run, name, now));
@@ -66,7 +66,7 @@ fn view(run: &str, h: &Value, now: i64) -> (Value, BTreeMap<i64, &'static str>) 
     };
     let mut issues: BTreeMap<i64, &'static str> = BTreeMap::new();
     for list in [&dispatch["requested"], &h["issues"]] {
-        issues.extend(list.as_array().into_iter().flatten().filter_map(|n| safe_int(Some(n))).filter(|n| !left_out.contains(n)).map(|n| (n, rest)));
+        issues.extend(list.as_array().into_iter().flatten().filter_map(|n| safe_int(Some(n))).filter(|n| !left_out.contains(n) && !taken.contains_key(n)).map(|n| (n, rest)));
     }
     issues.extend(recorded.iter().filter_map(|w| Some((safe_int(w.get("issue"))?, worker(w)))));
     let workers: Vec<Value> = recorded.iter().map(|w| json!({ "issue": w["issue"], "model": w.get("actualModel").unwrap_or(&w["model"]), "state": worker(w) })).collect();
@@ -77,18 +77,22 @@ fn view(run: &str, h: &Value, now: i64) -> (Value, BTreeMap<i64, &'static str>) 
     (json!({ "name": name, "team": team, "state": state, "trouble": trouble, "startedAt": h["startedAt"], "workers": workers }), issues)
 }
 
-/// 마지막 하달이 기준이다. 더 앞의 하달이 아직 돌면 거기까지 함께 본다.
+/// 마지막 하달과, 더 앞의 하달이 아직 돌면 거기까지 본다. 그보다 앞의 것은 끝내지 못한 이슈를 뒤의 하달이 다시 맡지 않았을 때만 남긴다
+/// (하달 여러 개가 동시에 돌면 막힌 것이 뒤의 하달에 가려진다).
 pub fn read_project(run: &str, alive: Alive, now: i64) -> Value {
     let config: Value = std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
-    let all: Vec<_> = read_handoffs(run, alive, Some(&older(run))).iter().filter(|h| h.get("skipped").is_none()).map(|h| view(run, h, now)).collect();
-    let last = all.iter().rposition(|(h, _)| h["state"] == "run").unwrap_or(0);
+    let all: Vec<Value> = read_handoffs(run, alive, Some(&older(run))).into_iter().filter(|h| h.get("skipped").is_none()).collect();
+    let last = all.iter().rposition(|h| view(run, h, now, &BTreeMap::new()).0["state"] == "run").unwrap_or(0);
     let mut handoffs = Vec::new();
+    let mut taken: BTreeMap<i64, &'static str> = BTreeMap::new();
     let mut issues: BTreeMap<i64, &'static str> = BTreeMap::new();
-    for (h, own) in all.into_iter().take(last + 1) {
-        for (n, state) in own {
-            issues.entry(n).or_insert(state); // 앞에 있는 것이 새 하달이다
+    for (at, record) in all.iter().enumerate() {
+        let (h, own) = view(run, record, now, &taken);
+        if at <= last || (h["state"] != "done" && !own.is_empty()) {
+            issues.extend(own.clone());
+            handoffs.push(h);
         }
-        handoffs.push(h);
+        taken.extend(own);
     }
     let state = ["ask", "stop", "run"].into_iter().find(|s| handoffs.iter().any(|h| h["state"] == *s)).unwrap_or("wait");
     json!({
