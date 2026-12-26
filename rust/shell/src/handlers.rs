@@ -10,7 +10,7 @@ use terrarium_harness::app::flow::FlowTracker;
 use terrarium_harness::app::models as choice;
 use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
-use terrarium_harness::app::{status, ui};
+use terrarium_harness::app::{projects, status, ui};
 #[cfg(feature = "testhooks")]
 use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
@@ -875,6 +875,20 @@ impl App {
                     let folders: Vec<Value> = runs.iter().map(|p| json!({ "name": basename(p), "path": p })).collect();
                     reply(self, json!({ "folders": folders, "current": current }));
                 }
+            }
+            // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태. 기록 파일만 읽는다
+            "projects:list" => {
+                let (runs, current, live) = (self.known_runs(), self.current_run(), self.term.is_some());
+                let work = move || {
+                    let one = |run: &String| {
+                        let mut p = projects::read_project(run, &status::pid_alive, sys::now_ms());
+                        p["name"] = json!(basename(run));
+                        p["current"] = json!(current.as_ref() == Some(run));
+                        p
+                    };
+                    json!({ "projects": runs.iter().map(one).collect::<Vec<_>>(), "live": live })
+                };
+                self.background(work, |app, _, v| reply(app, v));
             }
             "runs:add" => self.pick_run_folder(reply),
             "folders:pick" => self.pick_run_folder(Box::new(move |app, r| {

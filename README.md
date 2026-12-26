@@ -81,6 +81,8 @@ npm run dist         # Windows installer (Electron): app/dist/Terrarium Setup <v
 
 **Screen preview `/tpreview`:** see what the screen looks like while work is running, before running anything. Type `/tpreview` in the coordinator terminal and press Enter: for 1 minute the app shows made-up sessions, with a short explanation (in Korean) at the top. No real work is done. Three advisors and operators for all five teams appear, workers are added one every 0.8 seconds (n workers under the n-th team, 15 in all, all up within about 15 seconds), and the JEV marks light up every 6 seconds, alternating between the advisor and operator sides. After 1 minute they all disappear and the screen returns to what it showed before. The line is not sent to the coordinator, no model or GitHub call is made, and nothing is written to the run folder. It also works while the coordinator is not running. See "화면 미리보기 `/tpreview`" in [docs/app-screen.md](docs/app-screen.md).
 
+With several projects, **[모든 프로젝트]** (All projects) at the top left shows them on one screen. Pressing a card opens that project's operators, workers, and issues. The app switches to that project only when you press **[코디네이터 화면 열기]** (Open coordinator screen).
+
 Press the gear at the tower's top right, then **[설정 열기]** (Open settings), to switch the main window to the settings screen. The run folder choice, API keys, and designated repository take effect only after **[저장]** (Save) → **저장하기** (Save), which also returns you to the tower. **[앱으로 돌아가기]** (Back to app), ✕, or Esc returns without saving.
 
 First use:

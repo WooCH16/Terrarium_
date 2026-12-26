@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('terrarium', {
   setWorkerLimit: (run, value) => ipcRenderer.invoke('workers:limit:set', { run, value }),
   usage: { get: () => ipcRenderer.invoke('usage:get'), limits: () => ipcRenderer.invoke('limits:get') },
   account: { get: () => ipcRenderer.invoke('account:get') },
+  // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태(이 판에는 없어 null)
+  projects: { list: () => ipcRenderer.invoke('projects:list') },
   folders: {
     list: () => ipcRenderer.invoke('folders:list'),
     select: (path) => ipcRenderer.invoke('folders:select', { path }),

@@ -105,6 +105,8 @@
     setWorkerLimit: (run, value) => invoke('workers:limit:set', { run, value }),
     usage: { get: () => invoke('usage:get'), limits: () => invoke('limits:get') },
     account: { get: () => invoke('account:get') },
+    // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태
+    projects: { list: () => invoke('projects:list') },
     folders: {
       list: () => invoke('folders:list'),
       select: (path) => invoke('folders:select', { path }),

@@ -23,6 +23,7 @@
     "orchestrator.onEvent:function",
     "pickProject:function",
     "preflight:function",
+    "projects.list:function",
     "remote.check:function",
     "remote.clean:function",
     "remote.get:function",
@@ -231,6 +232,12 @@
             "sample": "preflight"
           }
         }
+      }
+    ],
+    "projects.list": [
+      {
+        "kind": "invoke",
+        "channel": "projects:list"
       }
     ],
     "remote.check": [

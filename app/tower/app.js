@@ -266,6 +266,20 @@ class Component extends DCLogic {
       if (this.state.activeWs === id) { this.pickFolder(rest[0], () => this.setState({ ws: this.state.ws.filter((w) => w.id !== id) }, this.saveTabs)); return; }
       this.setState({ ws: rest }, this.saveTabs);
     };
+    // 모든 프로젝트 화면(projects.js)은 이 화면 위에 겹쳐 뜬다. 이 화면과 터미널은 그대로 산다.
+    this.openProjects = () => {
+      const be = this.backend;
+      this.setState({ pop: null });
+      window.TerrariumProjects.open({
+        list: () => be.projects.list(),
+        titles: (path) => be.status(path).then((r) => { if (!r.ok) throw new Error(r.error); if (r.status.issuesError) throw new Error(r.status.issuesError); return r.status.issues; }),
+        openRun: (path) => this.pickFolder({ path }, () => window.TerrariumProjects.close()),
+        newProject: this.openNew,
+        openSettings: () => this.openSettings(),
+        usage: () => (this.limitRows || []).filter((r) => r.chip && r.pct !== null).map((r) => r.name + ' ' + r.pct + '%'),
+        closed: () => { const t = window.__terrariumTerm; if (t) t.focus(); }
+      });
+    };
     const togglePop = (k) => () => this.setState({ pop: this.state.pop === k ? null : k });
     this.toggleFolder = togglePop('folder');
     this.toggleSettings = togglePop('settings');
@@ -718,6 +732,7 @@ class Component extends DCLogic {
       this.checkRules();
       be.rules.onChanged(() => { this.setState({ rules: null, rulesNote: '' }); this.checkRules(); this.readFolders(); });
     }
+    if (be.projects && window.TerrariumProjects) be.projects.list().then((r) => { if (r) this.setState({ hasProjects: true }); }).catch(() => {});
     be.folders.list().then((r) => {
       if (!r) return;
       this.folderList = r.folders || [];
@@ -939,6 +954,7 @@ class Component extends DCLogic {
       }),
       wsCount: (s.ws || []).length,
       addWs: this.addWs,
+      hasProjects: Boolean(s.hasProjects), openProjects: this.openProjects,
       folder: s.folder ? ((this.folderList.find((f) => f.path === s.folder) || { name: String(s.folder).split(/[\\/]/).filter(Boolean).pop() || s.folder }).name) : '실행 폴더 없음',
       folderPath: s.folder || '실행 폴더 없음',
       folderNote: s.folderNote || '실행 폴더 = 하네스가 설치된 폴더(harness.json). 일반 프로젝트를 고르면 설치할지 묻습니다.',

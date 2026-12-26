@@ -28,6 +28,7 @@ step('단위 시험', 'cargo', ['test', '--release', '--features', 'testhooks'],
 step('업데이트 판정 시험', 'cargo', ['test', '--release', '--lib', 'updater'], resolve(shell, '..'));
 step('window.terrarium 계약', process.execPath, ['--test', join(here, 'bridge.test.mjs')]);
 node('스모크', 'smoke.mjs', exe);
+node('모든 프로젝트 화면', 'projects.mjs', exe);
 node('키 호환', 'keys-compat.mjs', exe);
 node('statusline', 'statusline.mjs', exe);
 // 배포 빌드가 같은 자리의 실행 파일을 덮어쓰므로 시험용을 옆으로 옮겨 둔다

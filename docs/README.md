@@ -46,6 +46,7 @@
 | [plan-remote-operator.md](plans/plan-remote-operator.md) | 오퍼레이터를 다른 컴퓨터에서 돌리기 |
 | [plan-operator-server.md](plans/plan-operator-server.md) | 오퍼레이터 서버를 계속 띄워 두고 1시간마다 확인하기 |
 | [plan-parallel-handoffs.md](plans/plan-parallel-handoffs.md) | 한 프로젝트에서 하달 여러 개를 동시에 돌리기 |
+| [plan-all-projects-screen.md](plans/plan-all-projects-screen.md) | 여러 프로젝트를 한 화면에서 보기 |
 | [plan-rust-port.md](plans/plan-rust-port.md) | 전체를 Rust로(화면은 그대로) |
 | [plan-rust-harness.md](plans/plan-rust-harness.md) | 그 전에 한 Rust·서버 방식 시험 |
 | [plan-agy-worker.md](plans/plan-agy-worker.md) | Gemini 워커를 `agy`로 |
