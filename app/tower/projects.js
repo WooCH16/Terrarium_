@@ -396,7 +396,7 @@
     ACT[b.dataset.act](b.dataset.v);
   }
   function onKey(e) {
-    if (e.key !== 'Escape') return;
+    if (!shown || e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     if (menu) { menu = false; sync('#pj-picker'); } else if (pick) ACT.all(); else close();
   }
@@ -482,7 +482,7 @@
     document.body.append(root);
     world = $('.world'); wires = $('.wires'); fx = $('.fx'); ctx = fx.getContext('2d');
     root.addEventListener('click', onClick, true);
-    root.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey); // 새 프로젝트 창이 닫히면 초점이 이 화면 밖에 남는다
     root.addEventListener('pointerdown', onDown);
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp);

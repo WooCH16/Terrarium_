@@ -232,6 +232,12 @@ async function main() {
   await key('Escape', 27);
   await until(() => js('!document.querySelector("dialog.np")'), 3000);
   check('새 프로젝트 창만 닫히고 이 화면은 남는다', (await state()).shown && (await state()).pick === notes);
+  await key('Escape', 27);
+  check('창이 닫힌 뒤에도 Esc가 이 화면에 듣는다', await until(async () => !(await state()).pick, 1500));
+  await still();
+  await click('#projects button.shell', 'lab-notes');
+  await until(async () => (await state()).pick === notes);
+  await still();
 
   // ---- 코디네이터 화면 열기: 거절하면 그대로, 허락하면 바뀐다 ----
   await test('answers', [1]);
