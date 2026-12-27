@@ -1,7 +1,7 @@
 //! 설정 화면 쪽: exec, install, rules, gemini, workerlimit, prefs, keys, statusline.
 use super::status::{read_handoffs, Alive};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
-use crate::port::agy::{usage_rows, verified_version};
+use crate::port::agy::{allowed_env, usage_rows, verified_version};
 use crate::port::exec::{env_get, new_command, set_env, Env};
 use crate::port::model_exec::launcher;
 use crate::port::{sys, worker_slots};
@@ -29,7 +29,9 @@ impl Out {
 pub struct Call<'a> {
     pub bin: &'a str,
     pub args: &'a [String],
-    /// 지금 환경에 더하는 변수
+    /// 이 환경만 준다. None이면 앱의 환경을 모두 준다
+    pub base: Option<&'a Env>,
+    /// 그 환경에 더하는 변수
     pub env: &'a [(String, String)],
     pub cwd: Option<&'a str>,
     pub timeout: Duration,
@@ -51,7 +53,7 @@ pub fn run(call: Call) -> Out {
         Err(code) => return failed(format!("spawn {} {code}", call.bin)),
     };
     command.args(call.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut env = crate::port::cmd::process_env();
+    let mut env = call.base.cloned().unwrap_or_else(crate::port::cmd::process_env);
     for (k, v) in call.env {
         env.retain(|name, _| !name.eq_ignore_ascii_case(k));
         env.insert(k.clone(), v.clone());
@@ -88,7 +90,7 @@ pub fn run(call: Call) -> Out {
 }
 fn call(exec: Exec, bin: &str, args: &[&str], env: &[(String, String)], cwd: Option<&str>, secs: u64) -> Out {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    exec(Call { bin, args: &args, env, cwd, timeout: Duration::from_secs(secs) })
+    exec(Call { bin, args: &args, base: None, env, cwd, timeout: Duration::from_secs(secs) })
 }
 
 // ---- install.mjs ----
@@ -267,19 +269,13 @@ pub fn write_gemini_cli(run_dir: &str, cli: &str) -> Result<(), String> {
     std::fs::write(&tmp, format!("{}\n", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, local_file(run_dir)).map_err(|e| e.to_string())
 }
-/// agy를 부른다. 없거나 실패하면 None.
-fn run_agy(env: &Env, args: &[&str], extra: &[(String, String)], exec: Exec) -> Option<String> {
+/// 앱이 agy를 부르는 하나뿐인 길. 워커와 같은 허용 목록의 환경만 준다(키·토큰이 agy에 보이지 않게). 없으면 None.
+pub fn run_agy(env: &Env, args: &[&str], extra: &[(String, String)], exec: Exec) -> Option<Out> {
     let l = launcher("agy", env)?;
     let mut full: Vec<String> = l.args.clone();
     full.extend(args.iter().map(|a| a.to_string()));
-    let mut merged: Vec<(String, String)> = env.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-    for (k, v) in extra {
-        merged.retain(|(name, _)| !name.eq_ignore_ascii_case(k));
-        merged.push((k.clone(), v.clone()));
-    }
     let cwd = crate::port::launch::tmp_dir(env);
-    let r = exec(Call { bin: &l.bin, args: &full, env: &merged, cwd: Some(&cwd), timeout: Duration::from_secs(30) });
-    r.ok().then_some(r.stdout)
+    Some(exec(Call { bin: &l.bin, args: &full, base: Some(&allowed_env(env)), env: extra, cwd: Some(&cwd), timeout: Duration::from_secs(30) }))
 }
 /// 이 실행 폴더에서 하달이 도는가
 pub fn run_busy(run_dir: &str, alive: Alive) -> bool {
@@ -291,7 +287,7 @@ pub fn gemini_state(run_dir: &str, env: &Env, alive: Alive, exec: Exec) -> Value
         Ok(c) => c,
         Err(e) => return json!({ "error": e }),
     };
-    let version = run_agy(env, &["--version"], &[], exec).and_then(|out| SEMVER.find(&out).map(|m| m.as_str().to_string()));
+    let version = run_agy(env, &["--version"], &[], exec).filter(Out::ok).and_then(|out| SEMVER.find(&out.stdout).map(|m| m.as_str().to_string()));
     let verified = verified_version(run_dir);
     let state = if cli != "agy" {
         "off"
@@ -311,7 +307,7 @@ pub fn agy_quota(env: &Env, exec: Exec) -> Value {
         return Value::Null;
     }
     let extra = [("USERPROFILE".to_string(), home.clone()), ("HOME".to_string(), home.clone())];
-    let rows = usage_rows(&run_agy(env, &["usage"], &extra, exec).unwrap_or_default());
+    let rows = usage_rows(&run_agy(env, &["usage"], &extra, exec).filter(Out::ok).map(|out| out.stdout).unwrap_or_default());
     let _ = std::fs::remove_dir_all(&home);
     if rows.is_empty() { Value::Null } else { Value::Array(rows) }
 }

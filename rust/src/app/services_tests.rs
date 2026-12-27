@@ -137,7 +137,7 @@ fn a_run_folder_of_another_harness_is_left_alone() {
 fn a_command_that_takes_too_long_says_so() {
     let cmd = |args: &[&str], ms: u64| {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-        run(Call { bin: "cmd", args: &args, env: &[], cwd: None, timeout: Duration::from_millis(ms) })
+        run(Call { bin: "cmd", args: &args, base: None, env: &[], cwd: None, timeout: Duration::from_millis(ms) })
     };
     let slow = cmd(&["/c", "ping", "-n", "6", "127.0.0.1"], 200);
     assert_eq!((slow.status, slow.timed_out), (None, true));
@@ -331,6 +331,15 @@ fn quota_reads_only_the_gemini_rows_or_nothing() {
         json!([{ "window": "Weekly", "remaining": 94, "resetsAt": "2026-12-08T13:19:19Z" }, { "window": "Five Hour", "remaining": 100, "resetsAt": "2026-12-05T10:01:35Z" }])
     );
     assert_eq!(agy_quota(&agy_env(&dir, false), &agy("1.5.24")), Value::Null);
+}
+
+#[test]
+fn agy_does_not_see_the_keys_in_the_apps_environment() {
+    let run = Temp::new("gm-secrets");
+    let env = crate::app::testing::env_with_secrets(&run);
+    assert_eq!(gemini_state(&run.0, &env, &seven, &super::run)["version"], "1.6.3");
+    assert_eq!(agy_quota(&env, &super::run)[0]["remaining"], 94);
+    assert_eq!(crate::app::testing::agy_calls_without_secrets(&run), ["--version", "usage"]);
 }
 
 #[test]

@@ -102,7 +102,7 @@ pub fn build_agy_home(a: &AgyHome) -> Result<Built, String> {
 }
 
 /// agy를 띄울 환경: 워커와 같은 허용 목록만(키·토큰이 agy에 보이지 않게).
-fn allowed_env(merged: &Env) -> Env {
+pub fn allowed_env(merged: &Env) -> Env {
     let base: Map<String, Value> = merged.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
     worker_env(&base).into_iter().map(|(k, v)| (k, js_str(Some(&v)))).collect()
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { runPreflight, formatReport, MIN_PROVIDERS } from '../../scripts/parity/oracle/preflight.mjs';
 import { parseUsage } from '../../scripts/parity/oracle/operator/agy-check.mjs';
@@ -202,6 +202,21 @@ test('agy 모델은 확인한 버전이고 로그인(한도를 읽을 수 있음
   const out = gemini(runPreflight({ run: 'R' }, { ...deps(), agyUsage: () => null }));
   assert.equal(out.ok, false);
   assert.match(out.detail, /로그인/);
+});
+
+test('실행되는지 볼 때도 agy는 키 환경 변수를 받지 않는다', (t) => {
+  const dir = mkdtempSync(`${tmpdir()}/pf-agy-`);
+  const fake = `${dir}/agy.mjs`;
+  writeFileSync(fake, "import { writeFileSync } from 'node:fs';\nwriteFileSync(new URL('seen.json', import.meta.url), JSON.stringify(Object.keys(process.env)));\nconsole.log('1.6.3');\n");
+  process.env.PF_TEST_TOKEN = 'secret';
+  t.after(() => { delete process.env.PF_TEST_TOKEN; rmSync(dir, { recursive: true, force: true }); });
+  const cfg = { allowedModels: ['gemini'], runners: { gemini: { cli: 'agy', command: ['agy'] } } };
+  const { exec, launcher, ...d } = deps({ env: { HARNESS_AGY_BIN: fake, HARNESS_GIT_BIN: `${dir}/none`, HARNESS_GH_BIN: `${dir}/none`, HARNESS_CLAUDE_BIN: `${dir}/none` } });
+  const res = runPreflight({}, { ...d, cfg });
+  assert.match(res.models[0].detail, /^1\.6\.3/);
+  const seen = JSON.parse(readFileSync(`${dir}/seen.json`, 'utf8')).map((n) => n.toUpperCase());
+  assert.ok(!seen.includes('PF_TEST_TOKEN'), '키가 agy에 보인다');
+  assert.ok(seen.includes('PATH'));
 });
 
 test('parseUsage: Gemini 한도 줄이 있어야 로그인으로 본다(종료 코드는 보지 않는다)', () => {

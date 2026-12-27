@@ -48,10 +48,10 @@ const NO_RUN: &str = "실행 폴더를 고르세요.";
 
 fn exec_call(bin: &str, args: &[&str], env: &[(String, String)], secs: u64) -> svc::Out {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    svc::run(svc::Call { bin, args: &args, env, cwd: None, timeout: Duration::from_secs(secs) })
+    svc::run(svc::Call { bin, args: &args, base: None, env, cwd: None, timeout: Duration::from_secs(secs) })
 }
 fn gh(args: &[String]) -> Result<String, String> {
-    let r = svc::run(svc::Call { bin: "gh", args, env: &[], cwd: None, timeout: Duration::from_secs(30) });
+    let r = svc::run(svc::Call { bin: "gh", args, base: None, env: &[], cwd: None, timeout: Duration::from_secs(30) });
     if r.ok() {
         return Ok(r.stdout);
     }
@@ -918,7 +918,7 @@ impl App {
                     move || {
                         let Some((bin, mut args)) = bin else { return json!("") };
                         args.push("--version".into());
-                        let r = svc::run(svc::Call { bin: &bin, args: &args, env: &[], cwd: None, timeout: Duration::from_secs(20) });
+                        let r = svc::run(svc::Call { bin: &bin, args: &args, base: None, env: &[], cwd: None, timeout: Duration::from_secs(20) });
                         let found = r.stdout.split(|c: char| !(c.is_ascii_digit() || c == '.')).find(|p| p.split('.').filter(|x| !x.is_empty()).count() >= 3).unwrap_or("");
                         json!(found.trim_matches('.').split('.').take(3).collect::<Vec<_>>().join("."))
                     },
