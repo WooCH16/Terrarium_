@@ -48,8 +48,8 @@
 
 - 대상: 결과 보고서, 완료 기준 한 줄마다
 - 묻는 말: Does `report` give a concrete evidence location for this completion criterion? Criterion: "{기준}"
-- 예: For this criterion the report names a file and line, a test name, or a command with its result.
-- 아니오: For this criterion the report gives no location, or only a general statement such as "done" or "checked".
+- 예: For this criterion the report names a file and line, a test name, or a command with its result. Only when the criterion itself says something is not added or not changed: the list of files that did change, or a search or diff with its result, also counts.
+- 아니오: For this criterion the report gives no location, or only a general statement such as "done", "passes", "checked" or "not changed", or a list of changed files for a criterion that asks for something to exist or to work.
 
 ### scope
 
