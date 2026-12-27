@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27 (Windows)
+ 노트: [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md).
+
 ### 바뀜 (앱)
 
 - 설정 화면을 왼쪽 메뉴(검색 포함)와 카드 목록으로 바꾸고 **에이전트** 화면을 더했다. Claude Code·Antigravity CLI·Pi의 감지 상태, 실행 파일, 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 회사 로고와 함께 보인다. 동시 워커 수와 Antigravity 워커 선택은 계정 탭에서 에이전트 화면으로 옮겼다.
@@ -21,7 +24,7 @@
 - **오퍼레이터를 Claude 말고 다른 모델로.** 설정의 오퍼레이터 탭에서 Meta와 OpenCode의 모델을 고를 수 있다. Pi로 돌고, 막는 규칙은 Claude와 같다. 읽을 수 있는 폴더는 더 좁다. 조사 하달은 아직 Claude다. [ADR 0023](docs/adr/0023-operator-on-other-models.md).
 - **코디네이터도 다른 모델로.** 설정의 코디네이터 탭에서 OpenCode와 Meta의 모델을 고를 수 있다. 고르지 않으면 전과 같이 Claude Code다. 어드바이저를 부르는 것과 하달하는 동안 대화하는 것은 같고, 이슈 loop와 구독 한도 표시는 Claude에서만 된다. [ADR 0024](docs/adr/0024-coordinator-on-other-models.md).
 - **오퍼레이터 서버.** 다른 컴퓨터에서 돌릴 때 첫 하달이 그 컴퓨터에 서버를 띄우고, 다 끝나고 10분 동안 일이 없으면 스스로 내려간다. 네트워크 포트를 열지 않고 토큰을 두지 않는다. 설정의 [지금 확인]으로 떠 있는지 볼 수 있다. 하달이 빨라지지는 않는다. [ADR 0022](docs/adr/0022-server-lifetime.md).
-- **코디네이터·오퍼레이터·워커가 쓸 모델을 설정에서 고른다**(설정 → 모델). 회사를 펼쳐 모델을 체크한다. 연결되지 않은 회사는 "비활성화"와 이유가 보이고, 목록에서 미리 골라 둘 수 있다. 목록이 긴 OpenCode에는 검색창이 있다. 코디네이터와 오퍼레이터는 아직 Claude만 된다. 워커는 회사마다 두 개까지이고, 둘이면 쉬운 일과 어려운 일로 나눈다. 체크하지 않은 회사는 쓰지 않는다. 실행 폴더마다 `models.local.json`에 저장하고, 고르지 않으면 전과 같다. 하달이 도는 동안에는 저장되지 않는다. [ADR 0017](docs/adr/0017-models-per-role.md).
+- **코디네이터·오퍼레이터·워커가 쓸 모델을 설정에서 고른다**(설정 → 모델). 회사를 펼쳐 모델을 체크한다. 연결되지 않은 회사는 "비활성화"와 이유가 보이고, 목록에서 미리 골라 둘 수 있다. 목록이 긴 OpenCode에는 검색창이 있다. 워커는 회사마다 두 개까지이고, 둘이면 쉬운 일과 어려운 일로 나눈다. 체크하지 않은 회사는 쓰지 않는다. 실행 폴더마다 `models.local.json`에 저장하고, 고르지 않으면 전과 같다. 하달이 도는 동안에는 저장되지 않는다. [ADR 0017](docs/adr/0017-models-per-role.md).
 - **오퍼레이터를 다른 Windows PC에서 돌릴 수 있다**(설정 → 오퍼레이터 컴퓨터 → 오퍼레이터를 돌릴 곳). 하달하면 오퍼레이터와 워커만 SSH로 닿는 그 PC에서 돌고, 진행 기록·브랜치·결과는 이 PC로 온다. 그 PC에는 로그인을 저장하지 않고 하달마다 토큰을 넘긴다. 연결이 끊겨도 하달은 계속 돌고 다시 붙어 결과를 받는다. 조사와 하달 이어받기는 이 PC에서만 된다. 켜지 않으면 전과 같다. [설계](docs/plans/plan-remote-operator.md). 실제 다른 PC에서 연결, 끊김, 중단과 진짜 이슈 하달(claude, gemini, muse 워커)을 확인했다.
 
 ### 고침 (앱)
@@ -42,7 +45,7 @@
 - **Electron 판을 지웠다**(`app/main.js`, `app/preload.cjs`, `app/lib/`와 그 시험). 앱은 Rust 판 하나다. 0.3.15에서 업데이트로 올라오는 길과 저장한 키를 읽는 길은 그대로다. 예전 코드는 `v0.3.15` 태그에 있다. [ADR 0021](docs/adr/0021-remove-electron.md).
 - 문서를 종류별로 나눠 옮겼다: 역할별 설계는 `docs/design/`, 계획은 `docs/plans/`, Rust 이식 기록은 `docs/checks/rust/`. 전체 목록은 [docs/README.md](docs/README.md)와 README의 문서 절에 있다. Rust로 옮기면서 없어진 파일 이름, 워커 모델 수, 대체 순서처럼 낡은 설명을 코드와 대조해 고쳤다. `scripts/check.js`가 깨진 문서 링크와 목록에 없는 문서를 잡는다.
 - 코드 서명을 준비했다(아직 서명하지 않는다): 손으로 시작하는 `Release build` 워크플로, 서명할 수 있게 나눈 빌드(`build-release.mjs --prepare`·`--from`), 서명 뒤 업데이트 해시를 맞추는 `seal-release.mjs`, 공개 [코드 서명 정책](docs/code-signing-policy.ko.md). `terrarium-harness.exe`에 제품 이름과 버전이 적힌다. [계획](docs/plans/plan-code-signing.md).
-- Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. Electron 판은 아직 지우지 않았다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.
+- Electron 판을 지워도 설치 파일·시험·릴리스 절차가 깨지지 않게 준비했다(`build-release.mjs`의 Electron 버전 고정, 앱 시험 목록을 폴더에서 읽기, `app/lib`가 없으면 그 대조만 건너뜀). 릴리스 절차와 문서는 Rust 판을 기본으로 적는다. CI의 앱 시험 목록에 빠져 있던 `workerlimit.test.mjs`가 이제 돈다.
 - 앱 로직 시험을 Rust로 옮겼다: 원본 `app/lib`의 기대값 2,400건을 `rust/tests/golden/fn-app.jsonl`에 얼리고, Rust 시험은 핵심 크레이트 33개에서 81개, 껍데기 2개에서 16개가 됐다. 원본 시험 75개 중 57개는 옮겼고 10개는 일부만, 화면 JS를 보는 8개는 `app/test/tower.test.mjs`로 모았다. [대응표](docs/checks/rust/app-test-port.md).
 - Rust 껍데기 시험이 Electron 코드와 `electron` 패키지 없이도 돈다(연결부 계약·statusline 기대값을 저장, 키 저장 모양을 직접 확인, 업데이트 연습의 Electron 판은 `v0.3.15` 태그에서 만듦). Electron과 화면을 눈으로 대조하던 `pair.mjs`·`compare.ps1`은 지웠다.
 - CI에 windows 러너의 `rust` 작업을 더했다. Rust 하네스·껍데기를 빌드하고 `cargo test`와 Node 판과의 대조를 돌린다. 작업 브랜치(`WooCH16/**`)에 푸시한 커밋도 같은 검사를 받는다. 대조가 느린 러너에서 흔들리던 시험 셋을 고쳤다(문제 기록 58).
