@@ -13,7 +13,7 @@ import { cleanupHandoff, pruneDeadPids } from './launch.mjs';
 const fwd = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '');
 const ONE_LINE = (text) => String(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
 const MAX_PIDS = 64;
-const ALLOWED_IMAGE = /^(node|claude)(\.exe)?$/i;
+const ALLOWED_IMAGE = /^(node|claude|agy|pi)(\.exe)?$/i;
 const run1 = (file, args) => execFileSync(file, args, { stdio: 'pipe', encoding: 'utf8', timeout: 10000 });
 
 class UsageError extends Error {}
@@ -25,14 +25,14 @@ function parseArgs(argv) {
 }
 
 // pid 하나를 프로세스 트리째 종료한다. 이미 없는 프로세스는 성공으로 본다.
-// 윈도우에서는 pid 재사용을 줄이려고 tasklist로 이미지 이름(node/claude)을 먼저 확인하고, 다르면 종료를 거부한다.
+// 윈도우에서는 pid 재사용을 줄이려고 tasklist로 이미지 이름(하네스가 띄우는 프로그램)을 먼저 확인하고, 다르면 종료를 거부한다.
 export function defaultKill(pid, { platform = process.platform, exec = run1 } = {}) {
   if (platform === 'win32') {
     const sys = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
     const imageOf = () => /^"([^"]*)"/.exec(String(exec(win32.join(sys, 'tasklist.exe'), ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'])).trim())?.[1];
     const image = imageOf();
     if (image === undefined) return; // 해당 pid의 프로세스 없음(이미 끝남)
-    if (!ALLOWED_IMAGE.test(image)) throw new Error(`pid ${pid}의 이미지가 ${ONE_LINE(image).slice(0, 40)}입니다(node/claude가 아니라 종료를 거부함)`);
+    if (!ALLOWED_IMAGE.test(image)) throw new Error(`pid ${pid}의 이미지가 ${ONE_LINE(image).slice(0, 40)}입니다(하네스가 띄우는 프로그램이 아니라 종료를 거부함)`);
     try {
       exec(win32.join(sys, 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)]);
     } catch (e) {

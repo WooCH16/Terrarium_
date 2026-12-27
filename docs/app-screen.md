@@ -26,7 +26,7 @@
 |---|---|---|
 | 어드바이저 `adv-<k>` | 코디네이터(`agent_type` 없음)의 `Agent` 도구 줄. 코디네이터는 advisor만 부를 수 있다(rust/src/policy.rs) | 어드바이저 줄이 오면 WORKING, `run-reviewer --advice`면 REVIEWING. Jev 조언 판정이 `허용`이거나 코디네이터가 Agent 아닌 도구를 다시 쓰면 DONE |
 | 오퍼레이터 `op-h<N>` | 앱을 켠 뒤(또는 새 실행 뒤) 새로 생긴 하달 폴더, 또는 앱을 켤 때 도는 하달 | 세션 프로세스가 살아 있으면 WORKING, 끝난 시각이 있으면 DONE(`sessionOk: false`면 ERROR), 멈춤(`stopped.json`)·끊김(프로세스 없음)은 ERROR |
-| 워커 `wk-h<N>-<이슈>` | `workers.jsonl`의 `start` 줄. 모델을 못 골라 `end`만 있는 이슈는 워커가 아니다 | `end`가 없으면 WORKING, `end`의 상태가 `완료`면 DONE, 그 밖(막힘, 실패)은 ERROR |
+| 워커 `wk-h<N>-<이슈>` | `workers.jsonl`의 `start` 줄. 모델을 못 골라 `end`만 있는 이슈는 워커가 아니다 | `end`가 없으면 WORKING이고, 그 하달이 멈췄거나 끊겼으면 ERROR. `end`의 상태가 `완료`면 DONE, 그 밖(막힘, 실패)은 ERROR |
 
 `guard.mjs`는 Agent 줄의 `summary`에 호출 설명(`description`)을 남깁니다. 어드바이저 창의 할 일 칸이 그 설명입니다.
 

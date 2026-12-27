@@ -18,9 +18,10 @@ use std::time::Duration;
 const MAX_PIDS: usize = 64;
 static HANDOFF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^h[1-9][0-9]{0,8}$").expect("regex"));
 static IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^"([^"]*)""#).expect("regex"));
-static ALLOWED_IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(node|claude)(\.exe)?$").expect("regex"));
+// 하네스가 직접 띄우는 프로그램(model_exec의 launcher). pi와 claude는 node로 뜰 수도 있다.
+static ALLOWED_IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(node|claude|agy|pi)(\.exe)?$").expect("regex"));
 
-/// pid 하나를 프로세스 트리째 종료한다. 이미 없으면 성공. 이미지가 node·claude가 아니면 거부한다(pid 재사용 대비).
+/// pid 하나를 프로세스 트리째 종료한다. 이미 없으면 성공. 이미지가 하네스가 띄우는 프로그램이 아니면 거부한다(pid 재사용 대비).
 fn default_kill(pid: u64) -> Result<(), String> {
     let root = std::env::var("SystemRoot").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| "C:\\Windows".into());
     let run = |tool: &str, args: &[String]| exec_file(&format!("{root}\\System32\\{tool}"), args, Opts { timeout: Some(Duration::from_secs(10)), ..Default::default() });
@@ -31,7 +32,7 @@ fn default_kill(pid: u64) -> Result<(), String> {
     };
     let Some(name) = image()? else { return Ok(()) };
     if !ALLOWED_IMAGE.is_match(&name) {
-        return Err(format!("pid {pid}의 이미지가 {}입니다(node/claude가 아니라 종료를 거부함)", utf16_prefix(&one_line(&name), 40)));
+        return Err(format!("pid {pid}의 이미지가 {}입니다(하네스가 띄우는 프로그램이 아니라 종료를 거부함)", utf16_prefix(&one_line(&name), 40)));
     }
     match run("taskkill.exe", &["/T".into(), "/F".into(), "/PID".into(), pid.to_string()]) {
         Ok(_) => Ok(()),

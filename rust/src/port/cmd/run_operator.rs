@@ -156,10 +156,10 @@ pub fn edit_no_report<T>(run: &str, edit: impl FnOnce(&mut Map<String, Value>) -
 }
 
 /// 하달 기록(결정 8-29). 만들어진 뒤의 실패는 끝을 채운다.
-struct Record {
-    run: String,
-    handoff: String,
-    data: Value,
+pub(super) struct Record {
+    pub(super) run: String,
+    pub(super) handoff: String,
+    pub(super) data: Value,
 }
 impl Record {
     fn merge(&mut self, extra: &[(&str, Value)]) {
@@ -167,7 +167,7 @@ impl Record {
             self.data[*k] = v.clone();
         }
     }
-    fn close(&mut self, failures: Vec<Value>, extra: &[(&str, Value)]) {
+    pub(super) fn close(&mut self, failures: Vec<Value>, extra: &[(&str, Value)]) {
         if !failures.is_empty() {
             self.data["prefetchFailed"] = Value::Array(failures);
         }

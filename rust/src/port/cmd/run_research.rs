@@ -1,6 +1,6 @@
 //! operator/run-research.mjs: 조사 모드 세션 시작.
 use super::issues::Issues;
-use super::run_operator::write_dispatch;
+use super::run_operator::{write_dispatch, Record};
 use super::Failure;
 use crate::jsx::{js_str, str_or_empty, truthy};
 use crate::port::config::load_operator_config;
@@ -19,7 +19,7 @@ use std::sync::LazyLock;
 const DEFAULT_TIMEOUT_MS: u64 = 2 * 60 * 60 * 1000;
 static ISSUE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[1-9][0-9]{0,8}$").expect("regex"));
 
-fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> {
+fn run(argv: &[String], env: &Env, host: &mut dyn Host, open: &mut Option<Record>) -> Result<i32, Failure> {
     let issue: u64 = match argv {
         [flag, n] if flag == "--issue" => {
             if !ISSUE.is_match(n) {
@@ -55,15 +55,10 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> 
     let mut gh = Issues::new(host, &js_str(config.get("designatedRepo")), env);
 
     let team = if gh.has(host, "fetchTeam") { gh.fetch_team(host, issue)? } else { None };
-    let mut record = json!({ "team": team, "mode": "research", "requested": [issue], "live": [issue], "excluded": [], "base": null, "issueBases": {}, "startedAt": sys::iso_from_ms(sys::now_ms()), "endedAt": null, "sessionOk": null, "rows": null });
-    write_dispatch(&run, &handoff, &record);
-    let mut end = |extra: &[(&str, Value)]| {
-        record["endedAt"] = json!(sys::iso_from_ms(sys::now_ms()));
-        for (k, v) in extra {
-            record[*k] = v.clone();
-        }
-        write_dispatch(&run, &handoff, &record);
-    };
+    let data = json!({ "team": team, "mode": "research", "requested": [issue], "live": [issue], "excluded": [], "base": null, "issueBases": {}, "startedAt": sys::iso_from_ms(sys::now_ms()), "endedAt": null, "sessionOk": null, "rows": null });
+    write_dispatch(&run, &handoff, &data);
+    // 여기서부터 ?로 나가면 main이 기록을 닫는다
+    let record = open.insert(Record { run: run.clone(), handoff: handoff.clone(), data });
     gh.ensure_labels(host)?;
     let timeout_ms = host.value("timeoutMs").and_then(|v| v.as_u64()).unwrap_or(DEFAULT_TIMEOUT_MS);
     // 한 번만 시도한다(재시작 없음)
@@ -80,7 +75,6 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> 
     };
     gh.refresh(host)?;
     if let Some(e) = result.get("spawnError") {
-        end(&[("sessionOk", json!(false))]);
         return Err(Failure::Other(format!("세션을 시작할 수 없습니다: {}. HARNESS_CLAUDE_BIN(기본 claude)은 실행 파일로 직접 실행할 수 있어야 합니다. claude.exe 또는 .js/.mjs 진입 파일 경로를 HARNESS_CLAUDE_BIN에 지정하세요(.cmd 래퍼는 지원하지 않습니다).", js_str(Some(e)))));
     }
     if is_stopped(&run, &handoff) {
@@ -96,13 +90,17 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Failure> 
     if let Some(url) = got.get("url") {
         row["url"] = url.clone();
     }
-    end(&[("sessionOk", json!(ok)), ("rows", json!([{ "number": issue, "state": state }]))]);
+    record.close(Vec::new(), &[("sessionOk", json!(ok)), ("rows", json!([{ "number": issue, "state": state }]))]);
     host.write(&format_line(Some(&row))?);
     Ok(exit_code(Some(&json!([row])), None)? as i32)
 }
 
 pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, String> {
-    Ok(run(argv, env, host).unwrap_or_else(|e| {
+    let mut open = None;
+    Ok(run(argv, env, host, &mut open).unwrap_or_else(|e| {
+        if let Some(record) = open.as_mut().filter(|r| r.data["endedAt"].is_null()) {
+            record.close(Vec::new(), &[("sessionOk", json!(false))]);
+        }
         host.write(&format!("오류: {}", one_line(&e.reason())));
         2
     }))

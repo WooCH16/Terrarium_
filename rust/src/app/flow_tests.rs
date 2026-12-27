@@ -276,6 +276,29 @@ fn stopped_and_cut_off_handoffs_are_errors_and_parallel_advisors_end_together() 
 }
 
 #[test]
+fn a_worker_without_an_end_line_is_an_error_once_its_handoff_was_stopped_or_cut_off() {
+    let mut r = Run::new(&[11, 12]);
+    r.reset();
+    r.line("둘 하달해줘");
+    for (h, pid, issue) in [("h1", 11, 1), ("h2", 12, 2)] {
+        r.dispatch(h, json!({ "team": "dev", "requested": [issue], "live": [issue] }));
+        r.session(h, json!({ "pid": pid, "issues": [issue] }));
+        r.worker(h, json!({ "event": "start", "issue": issue, "model": "claude" }));
+    }
+    r.tick();
+    assert_eq!(["wk-h1-1", "wk-h2-2"].map(|id| r.status_of(id)), ["WORKING", "WORKING"]);
+    // 중단 표시는 프로세스를 끝내기 전에 쓴다: 아직 살아 있으면 일하는 중이다
+    r.dir.write("handoffs/h1/stopped.json", "{}");
+    r.tick();
+    assert_eq!(r.status_of("wk-h1-1"), "WORKING", "아직 끝나지 않은 동안");
+    r.alive.borrow_mut().clear();
+    r.tick();
+    assert_eq!(["op-h1", "wk-h1-1", "op-h2", "wk-h2-2"].map(|id| r.status_of(id)), ["ERROR"; 4]);
+    let log: Vec<String> = r.of("coordinator.log").iter().map(|e| js_str(e.get("text"))).collect();
+    assert!(log.iter().any(|t| t == "✗ Worker #1 멈춤") && log.iter().any(|t| t == "✗ Worker #2 끊김"), "{log:?}");
+}
+
+#[test]
 fn a_passed_advisor_disappears_and_a_new_call_makes_a_new_one() {
     let mut r = Run::new(&[]);
     r.reset();
