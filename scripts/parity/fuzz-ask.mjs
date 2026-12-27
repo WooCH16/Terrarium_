@@ -22,7 +22,10 @@ const PRE = ['', '', '', 'sudo ', '& ', 'CI=1 ', 'A=b B="c d" ', 'sudo sudo ', '
 const GAP = [' ', ' ', ' ', '  ', '\t', '\u00a0', '\ufeff', '\u0085', '\u3000', '\u2028', '\r', '\v', '\f', '\u180e', '\u200b'];
 const JOIN = [' && ', ' || ', '; ', ' | ', '\n', ' & ', '&&', '\r\n', ' ; ; ', '&', ' 2>&1 ', ' &> ', '>&', '&&& '];
 const segment = () => pick(PRE) + pick(BINS) + some(WORDS, 6).map((w) => pick(GAP) + w).join('');
-const command = () => Array.from({ length: 1 + rand(3) }, segment).join(pick(JOIN));
+const plain = () => Array.from({ length: 1 + rand(3) }, segment).join(pick(JOIN));
+// 다른 셸에 통째로 넘기거나 묶은 명령. 겹쳐서도 만든다
+const WRAP = [['bash -c "', '"'], ["sh -lc '", "'"], ['bash -c -l "', '"'], ['bash run.sh ', ''], ['powershell -NoProfile -Command "', '"'], ['pwsh -ExecutionPolicy Bypass ', ''], ['powershell -File a.ps1 ', ''], ['PowerShell.exe -c "& { ', ' }"'], ['cmd /c ', ''], ['cmd.exe /d /s /c "', '"'], ['cmd //K"', '"'], ['cmd /s/c ', ''], ['wsl -- ', ''], ['env A=1 ', ''], ['eval "', '"'], ['iex \'', '\''], ['Invoke-Expression ', ''], ['(', ')'], ['$(', ')'], ['{ ', '; }'], ['echo `', '`'], ['bash -c "', '" _ tests/a.js']];
+const command = (deep = 0) => { if (deep > 4 || rand(3) > 0) return plain(); const [a, b] = pick(WRAP); return `${rand(4) === 0 ? `${segment()}${pick(JOIN)}` : ''}${a}${command(deep + 1)}${b}`; };
 
 const rows = [];
 const add = (fn, args) => {

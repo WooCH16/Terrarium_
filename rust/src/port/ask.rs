@@ -18,6 +18,10 @@ pub const JS_WS: &str = r"\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}
 
 static SEGMENTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"&&|\|\||[;|\n]").expect("regex"));
 static WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("\"[^\"]*\"|'[^']*'|[^{JS_WS}]+")).expect("regex"));
+static GROUPS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[;|&\n(){}`]").expect("regex"));
+static SH_FLAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^-[A-Za-z]*c$").expect("regex"));
+static CMD_FLAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:/{1,2}[A-Za-z])*?/{1,2}[CcKk]").expect("regex"));
+static FILE_FLAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^-[Ff]([Ii]([Ll]([Ee])?)?)?$").expect("regex"));
 static ASSIGN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*=").expect("regex"));
 static EXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(exe|cmd|bat|ps1)$").expect("regex"));
 // 원본은 대소문자를 가리지 않는다(ASCII): 소문자로 바꾼 글에 대고 본다
@@ -35,8 +39,7 @@ pub fn win_basename(path: &str) -> &str {
 fn unquote(t: &str) -> &str {
     let b = t.as_bytes();
     let quoted = b.len() >= 2 && (b[0] == b'"' || b[0] == b'\'') && b[b.len() - 1] == b[0];
-    // 원본의 `.`은 줄바꿈 문자를 받지 않는다
-    if quoted && !t.contains(['\r', '\u{2028}', '\u{2029}']) { &t[1..t.len() - 1] } else { t }
+    if quoted { &t[1..t.len() - 1] } else { t }
 }
 
 /// 홑 &를 명령을 나누는 줄바꿈으로 바꾼다. 출력 돌리기(2>&1, &>)의 &는 그대로 둔다.
@@ -90,16 +93,51 @@ fn manager_verbs(bin: &str) -> Option<&'static [&'static str]> {
 }
 
 /// 명령 한 줄에서 결정으로 보이는 것. 없으면 None. 돌려주는 값: { category, command }
-/// 셸마다 나누는 법이 달라 네 가지로 나눠 보고, 하나라도 결정으로 보이면 묻는다(pi-ask.js와 같은 순서).
+/// 셸마다 나누는 법이 달라 다섯 가지로 나눠 보고, 하나라도 결정으로 보이면 묻는다(pi-ask.js와 같은 순서).
 pub fn classify_command(command: Option<&Value>) -> Option<Value> {
     let text = match command {
         None | Some(Value::Null) => String::new(),
         v => js_str(v),
     };
-    classify_in(SEGMENTS.split(&text))
-        .or_else(|| classify_in(SEGMENTS.split(&split_ampersands(&text))))
-        .or_else(|| classify_in(split_outside_quotes(&text, false).into_iter()))
-        .or_else(|| classify_in(split_outside_quotes(&text, true).into_iter()))
+    classify_text(&text, 0)
+}
+fn classify_text(text: &str, depth: usize) -> Option<Value> {
+    classify_in(SEGMENTS.split(text), depth)
+        .or_else(|| classify_in(SEGMENTS.split(&split_ampersands(text)), depth))
+        .or_else(|| classify_in(split_outside_quotes(text, false).into_iter(), depth))
+        .or_else(|| classify_in(split_outside_quotes(text, true).into_iter(), depth))
+        .or_else(|| classify_in(GROUPS.split(text), depth))
+}
+const MAX_DEPTH: usize = 3;
+/// 명령을 통째로 넘겨받는 셸이면 넘겨받는 명령. 어디부터 명령인지 모르면 몇 가지를 낸다.
+fn handed_over(bin: &str, args: &[&str]) -> Vec<String> {
+    let mut list = args.to_vec();
+    match bin {
+        "bash" | "sh" | "dash" | "zsh" | "ksh" | "cmd" => {
+            let flag: &Regex = if bin == "cmd" { &CMD_FLAG } else { &SH_FLAG };
+            let Some(at) = args.iter().position(|a| flag.is_match(a)) else { return Vec::new() };
+            list = args[at + 1..].to_vec();
+            let glued = if bin == "cmd" { &args[at][flag.find(args[at]).map_or(0, |m| m.end())..] } else { "" };
+            if !glued.is_empty() {
+                list.insert(0, glued);
+            }
+        }
+        "powershell" | "pwsh" => list.truncate(args.iter().position(|a| FILE_FLAG.is_match(a)).unwrap_or(args.len())), // 뒤는 스크립트의 인자다
+        "wsl" | "env" | "eval" | "iex" | "invoke-expression" => {}
+        _ => return Vec::new(),
+    }
+    let mut out = Vec::new();
+    for i in 0..list.len() {
+        if list[i].starts_with('-') {
+            continue;
+        }
+        out.push(unquote(&list[i..].join(" ")).to_string());
+        // 깃발 바로 뒤는 그 깃발의 값일 수 있어 하나 더 본다
+        if i == 0 || !list[i - 1].starts_with('-') || out.len() == 4 {
+            break;
+        }
+    }
+    out
 }
 /// 따옴표 밖의 기호에서만 나눈다. escapes면 \와 `로 이스케이프한 글자도 뺀다.
 fn split_outside_quotes(text: &str, escapes: bool) -> Vec<&str> {
@@ -130,7 +168,7 @@ fn split_outside_quotes(text: &str, escapes: bool) -> Vec<&str> {
     out.push(&text[from..]);
     out
 }
-fn classify_in<'a>(segments: impl Iterator<Item = &'a str>) -> Option<Value> {
+fn classify_in<'a>(segments: impl Iterator<Item = &'a str>, depth: usize) -> Option<Value> {
     const PIP_VALUES: [&str; 11] = ["-r", "--requirement", "-e", "--editable", "-c", "--constraint", "-i", "--index-url", "--target", "-t", "--target"];
     for seg in segments {
         let seg = js_trim(seg);
@@ -144,6 +182,11 @@ fn classify_in<'a>(segments: impl Iterator<Item = &'a str>) -> Option<Value> {
         let Some(first) = w.first() else { continue };
         let bin = EXT.replace(&win_basename(first).to_lowercase(), "").into_owned();
         let mut rest: &[&str] = &w[1..];
+        if depth < MAX_DEPTH {
+            if let Some(inner) = handed_over(&bin, rest).iter().find_map(|t| classify_text(t, depth + 1)) {
+                return Some(inner);
+            }
+        }
         let python = bin == "python" || bin == "python3" || bin == "py";
         if python && rest.first() == Some(&"-m") && rest.get(1) == Some(&"pip") {
             rest = &rest[2..];

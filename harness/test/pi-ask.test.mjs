@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import piAsk, { classifyCommand, addedDependencies, createAsker, allowed } from '../worker/pi-ask.js';
+import piAsk, { simpleDecision, classifyCommand, addedDependencies, createAsker, allowed } from '../worker/pi-ask.js';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -180,4 +180,51 @@ test('따옴표 안이나 이스케이프된 기호에서 명령이 잘려도 �
   assert.ok(classifyCommand('bash -c "cd a; npm install left-pad"'));
   assert.ok(classifyCommand("echo it's; npm install left-pad"));
   for (const c of ['npm install; echo "a;b" tests/x.js', 'git commit -m "tests; rm"', 'node -e "a;b" tests/x.js', "echo it's; npm install; echo that's", 'cat "a|b" | grep "x;y"']) assert.equal(classifyCommand(c), null, JSON.stringify(c));
+});
+
+test('다른 셸에 통째로 넘기거나 괄호로 묶은 명령도 안을 본다', () => {
+  const caught = [
+    "bash -c \"npm install left-pad\"",
+    "sh -c 'rm tests/a.js'",
+    "bash -lc \"npm install left-pad\"",
+    "bash -c -l \"npm install left-pad\"",
+    "/usr/bin/env bash -c \"npm install left-pad\"",
+    "\"C:/Program Files/Git/bin/bash.exe\" -c \"npm install left-pad\"",
+    "powershell -NoProfile -Command \"npm install left-pad\"",
+    "pwsh -c \"Remove-Item tests/a.js\"",
+    "powershell -ExecutionPolicy Bypass npm install left-pad",
+    "powershell -Command \"& { npm install left-pad }\"",
+    "cmd /c npm install left-pad",
+    "cmd.exe /d /s /c \"npm install left-pad\"",
+    "cmd //c \"del tests\\a.js\"",
+    "cmd /c\"npm install left-pad\"",
+    "wsl npm install left-pad",
+    "wsl -- rm tests/a.js",
+    "eval \"npm install left-pad\"",
+    "Invoke-Expression \"npm install left-pad\"",
+    "iex \"npm install left-pad\"",
+    "bash -c \"powershell -c 'npm install left-pad'\"",
+    "cd a && bash -c \"cd b && npm install left-pad\"",
+    "bash -c 'rm \"$1\"' _ tests/a.js",
+    "(npm install left-pad)",
+    "$(npm install left-pad)",
+    "{ rm tests/a.js; }",
+    "if (1) { npm install left-pad }",
+    "echo `npm install left-pad`",
+  ];
+  for (const c of caught) assert.ok(classifyCommand(c), c);
+  const quiet = [
+    "bash -c \"npm test\"",
+    "bash run.sh npm install left-pad",
+    "powershell -File build.ps1 npm install left-pad",
+    "powershell -NoProfile -Command \"npm ci\"",
+    "cmd /c npm run build",
+    "bash -c \"cat tests/a.js\"",
+    "wsl ls tests",
+    "node -e \"console.log(rm, tests)\"",
+    "eval \"$(ssh-agent)\"",
+  ];
+  for (const c of quiet) assert.equal(classifyCommand(c), null, c);
+  // Pi 워커에서는 가드가 늘 막는 모양이다. 묻고 여는 길로 바뀌지 않는다
+  for (const c of caught) assert.equal(simpleDecision(c, classifyCommand(c)), false, c);
 });
