@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isolatedApp } from './isolated.mjs';
 import assert from 'node:assert/strict';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
@@ -26,7 +27,8 @@ const stop = async (child) => { spawnSync('taskkill', ['/PID', String(child.pid)
 const clean = (dir) => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 웹뷰가 아직 잡고 있음 */ } };
 
 const dir = mkdtempSync(join(tmpdir(), 'terrarium-window-'));
-const child = spawn(exe, [], { cwd: root, stdio: 'ignore', env: { ...process.env, TERRARIUM_APP_DIR: join(root, 'app'), TERRARIUM_USER_DATA: dir, TERRARIUM_SMOKE: dir, TERRARIUM_CDP_PORT: String(port) } });
+const { appDir, env: baseEnv } = isolatedApp(root, join(dir, 'repo'));
+const child = spawn(exe, [], { cwd: root, stdio: 'ignore', env: { ...baseEnv, TERRARIUM_APP_DIR: appDir, TERRARIUM_USER_DATA: dir, TERRARIUM_SMOKE: dir, TERRARIUM_CDP_PORT: String(port) } });
 try {
   let target;
   for (let i = 0; i < 100 && !target; i++) {
@@ -64,7 +66,7 @@ if (packaged) {
   // APPDATA를 임시 폴더로 바꿔 진짜 %APPDATA%\Terrarium을 건드리지 않는다.
   const appdata = mkdtempSync(join(tmpdir(), 'terrarium-packaged-'));
   const decoy = join(appdata, 'decoy');
-  const env = { ...process.env, APPDATA: appdata, TERRARIUM_SMOKE: appdata, TERRARIUM_USER_DATA: decoy, TERRARIUM_CDP_PORT: String(port + 1) };
+  const env = { ...baseEnv, APPDATA: appdata, TERRARIUM_SMOKE: appdata, TERRARIUM_USER_DATA: decoy, TERRARIUM_CDP_PORT: String(port + 1) };
   const app = spawn(resolve(packaged), [], { cwd: appdata, stdio: 'ignore', env });
   try {
     await wait(6000);

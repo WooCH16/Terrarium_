@@ -7,21 +7,21 @@ import { join, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { isolatedApp } from './isolated.mjs';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..', '..');
-const appDir = join(root, 'app');
-const harnessDir = join(root, 'harness').replace(/\\/g, '/');
 const exe = resolve(process.argv[2] ?? '');
 if (!process.argv[2] || !existsSync(exe)) { console.error('사용법: node smoke.mjs <Terrarium.exe> [--out <폴더>]'); process.exit(2); }
 const outArg = process.argv.indexOf('--out');
 const sizeArg = process.argv.indexOf('--size');
-const out = resolve(outArg > 0 ? process.argv[outArg + 1] : join(appDir, 'out', 'smoke-rust'));
+const out = resolve(outArg > 0 ? process.argv[outArg + 1] : join(root, 'app', 'out', 'smoke-rust'));
 mkdirSync(out, { recursive: true });
 rmSync(join(out, 'results.json'), { force: true });
 
 const tmp = mkdtempSync(join(tmpdir(), 'terrarium-smoke-'));
+const { appDir, harnessDir, env: baseEnv } = isolatedApp(root, join(tmp, 'repo'));
 const userData = join(tmp, 'userdata');
 const run = join(tmp, 'smoke-run').replace(/\\/g, '/');
 mkdirSync(userData, { recursive: true });
@@ -43,7 +43,7 @@ const child = spawn(exe, [], {
   cwd: root,
   stdio: ['ignore', 'inherit', 'inherit'],
   env: {
-    ...process.env,
+    ...baseEnv,
     TERRARIUM_APP_DIR: appDir,
     TERRARIUM_USER_DATA: userData,
     TERRARIUM_SMOKE: out,
@@ -619,7 +619,7 @@ try {
 if (child.exitCode === null) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
 await wait(1500);
-try { rmSync(tmp, { recursive: true, force: true }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
 const failed = results.filter((x) => !x.ok).length;
 console.log(failed ? `SMOKE FAILED: ${failed} of ${results.length}` : `SMOKE OK: ${results.length} checks`);
 process.exit(failed ? 1 : 0);

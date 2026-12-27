@@ -124,7 +124,7 @@
 ## 8. 시험
 
 - `cd app && npm test`: 관제탑 화면 JS의 시험(`tower.test.mjs`)을 브라우저 없이 돕니다. 기록 읽기, 이벤트, 한도, 설치, 업데이트 판정은 `cargo test`가 봅니다(`rust/src/app/`).
-- `node rust/shell/test/run.mjs`: Rust 판의 단위 시험, 연결부 계약, 스모크, 모든 프로젝트 화면(`projects.mjs`), 키 저장, statusline, 창 시험을 돌립니다. 진짜 앱 창을 띄우고 마우스와 글쇠로 움직이며, 코디네이터는 가짜(`app/test/fake-coordinator.mjs`)라 모델과 네트워크를 부르지 않습니다. 스모크 그림은 `app/out/smoke-rust/`.
+- `node rust/shell/test/run.mjs`: Rust 판의 단위 시험, 연결부 계약, 스모크, 모든 프로젝트 화면(`projects.mjs`), 키 저장, statusline, 창 시험을 돌립니다. 진짜 앱 창을 띄우고 마우스와 글쇠로 움직이며, 코디네이터는 가짜(`app/test/fake-coordinator.mjs`)라 모델과 네트워크를 부르지 않습니다. 앱은 `.env`가 없는 임시 사본에서 뜨므로 개발자의 API 키를 읽지 않습니다. 스모크 그림은 `app/out/smoke-rust/`.
 - 실제 모델로 도는 종단 시험은 `harness/e2e/`(비용 발생)입니다.
 
 ## 9. 예전 관제탑에서 빠진 것
