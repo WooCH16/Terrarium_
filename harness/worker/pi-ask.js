@@ -50,10 +50,30 @@ const plainArgs = (args, valueFlags = []) => {
 };
 
 // 명령 한 줄에서 결정으로 보이는 것. 없으면 null.
-// 못 찾으면 홑 &에서도 나눠 다시 본다(출력 돌리기 2>&1, &>의 &는 빼고). 먼저 나누면 따옴표 안의 &에서 잘려 놓치는 것이 생긴다.
+// 셸마다 나누는 법이 달라 네 가지로 나눠 보고, 하나라도 결정으로 보이면 묻는다. 한 가지로 줄이면 다른 셸에서 놓치는 것이 생긴다.
+//   기호마다 / 홑 &에서도(출력 돌리기 2>&1, &>의 &는 빼고) / 따옴표 밖에서만 / 따옴표 밖에서만, \와 `로 이스케이프한 글자도 빼고
 export function classifyCommand(command) {
   const text = String(command ?? '');
-  return classifyIn(text.split(/&&|\|\||[;|\n]/)) ?? classifyIn(text.split(/&&|\|\||[;|\n]|(?<!>)&(?!>)/));
+  return classifyIn(text.split(/&&|\|\||[;|\n]/)) ?? classifyIn(text.split(/&&|\|\||[;|\n]|(?<!>)&(?!>)/))
+    ?? classifyIn(splitOutsideQuotes(text, false)) ?? classifyIn(splitOutsideQuotes(text, true));
+}
+function splitOutsideQuotes(text, escapes) {
+  const escape = (i) => escapes && (text[i] === '\\' || text[i] === '`');
+  const out = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (escape(i)) i++;
+    else if (c === '"' || c === "'") {
+      let end = i + 1;
+      while (end < text.length && text[end] !== c) end += c === '"' && escape(end) ? 2 : 1;
+      if (end < text.length) i = end; // 닫히지 않은 따옴표는 그냥 글자로 본다
+    } else if (c === ';' || c === '|' || c === '\n' || (c === '&' && text[i - 1] !== '>' && text[i + 1] !== '>')) {
+      out.push(text.slice(from, i));
+      from = i + 1;
+    }
+  }
+  return [...out, text.slice(from)];
 }
 function classifyIn(segments) {
   for (const seg of segments) {

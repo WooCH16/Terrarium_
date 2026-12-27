@@ -172,3 +172,12 @@ test('홑 &로 이은 명령도 하나씩 본다. 출력 돌리기(2>&1, &>)의 
   assert.equal(classifyCommand('echo a & npm install left-pad').command, 'npm install left-pad');
   for (const c of ['npm test 2>&1', 'npm test & npm run build', 'curl "http://x/?a=1&b=2"']) assert.equal(classifyCommand(c), null, c);
 });
+
+test('따옴표 안이나 이스케이프된 기호에서 명령이 잘려도 뒤의 인자를 놓치지 않는다', () => {
+  for (const c of ['rm "a;b" tests/x.js', "rm 'a|b' tests/x.js", 'rm "a\nb" tests/x.js', 'rm "a && b" tests/x.js', 'pip install -r "a;b.txt" left-pad', 'echo ok; rm "a;b" tests/x.js',
+    'rm "a\\";b" tests/x.js', 'rm "a`";b" tests/x.js', 'rm a\\;b tests/x.js', 'rm "C:\\a;b\\" tests/x.js', 'rm \\\n tests/x.js']) assert.ok(classifyCommand(c), JSON.stringify(c));
+  // 따옴표 안에 든 명령도 전처럼 잡는다
+  assert.ok(classifyCommand('bash -c "cd a; npm install left-pad"'));
+  assert.ok(classifyCommand("echo it's; npm install left-pad"));
+  for (const c of ['npm install; echo "a;b" tests/x.js', 'git commit -m "tests; rm"', 'node -e "a;b" tests/x.js', "echo it's; npm install; echo that's", 'cat "a|b" | grep "x;y"']) assert.equal(classifyCommand(c), null, JSON.stringify(c));
+});

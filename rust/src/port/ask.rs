@@ -90,17 +90,49 @@ fn manager_verbs(bin: &str) -> Option<&'static [&'static str]> {
 }
 
 /// 명령 한 줄에서 결정으로 보이는 것. 없으면 None. 돌려주는 값: { category, command }
-/// 못 찾으면 홑 &에서도 나눠 다시 본다. 먼저 나누면 따옴표 안의 &에서 잘려 놓치는 것이 생긴다.
+/// 셸마다 나누는 법이 달라 네 가지로 나눠 보고, 하나라도 결정으로 보이면 묻는다(pi-ask.js와 같은 순서).
 pub fn classify_command(command: Option<&Value>) -> Option<Value> {
     let text = match command {
         None | Some(Value::Null) => String::new(),
         v => js_str(v),
     };
-    classify_text(&text).or_else(|| classify_text(&split_ampersands(&text)))
+    classify_in(SEGMENTS.split(&text))
+        .or_else(|| classify_in(SEGMENTS.split(&split_ampersands(&text))))
+        .or_else(|| classify_in(split_outside_quotes(&text, false).into_iter()))
+        .or_else(|| classify_in(split_outside_quotes(&text, true).into_iter()))
 }
-fn classify_text(text: &str) -> Option<Value> {
+/// 따옴표 밖의 기호에서만 나눈다. escapes면 \와 `로 이스케이프한 글자도 뺀다.
+fn split_outside_quotes(text: &str, escapes: bool) -> Vec<&str> {
+    let b = text.as_bytes();
+    let escape = |i: usize| escapes && matches!(b[i], b'\\' | b'`');
+    let mut out = Vec::new();
+    let (mut i, mut from) = (0, 0);
+    while i < b.len() {
+        match b[i] {
+            _ if escape(i) => i += 1,
+            c @ (b'"' | b'\'') => {
+                let mut end = i + 1;
+                while end < b.len() && b[end] != c {
+                    end += if c == b'"' && escape(end) { 2 } else { 1 };
+                }
+                if end < b.len() {
+                    i = end; // 닫히지 않은 따옴표는 그냥 글자로 본다
+                }
+            }
+            c if matches!(c, b';' | b'|' | b'\n') || (c == b'&' && (i == 0 || b[i - 1] != b'>') && b.get(i + 1) != Some(&b'>')) => {
+                out.push(&text[from..i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&text[from..]);
+    out
+}
+fn classify_in<'a>(segments: impl Iterator<Item = &'a str>) -> Option<Value> {
     const PIP_VALUES: [&str; 11] = ["-r", "--requirement", "-e", "--editable", "-c", "--constraint", "-i", "--index-url", "--target", "-t", "--target"];
-    for seg in SEGMENTS.split(text) {
+    for seg in segments {
         let seg = js_trim(seg);
         let mut w: Vec<&str> = WORDS.find_iter(seg).map(|m| unquote(m.as_str())).collect();
         while w.first().is_some_and(|x| ASSIGN.is_match(x)) {
