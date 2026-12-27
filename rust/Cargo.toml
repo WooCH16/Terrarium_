@@ -22,10 +22,6 @@ name = "realpath-probe"
 path = "src/bin/realpath_probe.rs"
 
 [[bin]]
-name = "trial-server"
-path = "src/bin/trial_server.rs"
-
-[[bin]]
 name = "job-run"
 path = "src/bin/job_run.rs"
 

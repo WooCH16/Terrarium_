@@ -1,4 +1,4 @@
-//! Windows Job 개체: 안의 프로세스 트리를 한꺼번에 끝낸다. trial-server(3단계)와 job-run(감독자)이 함께 쓴다.
+//! Windows Job 개체: 안의 프로세스 트리를 한꺼번에 끝낸다. 프로세스가 살아 있는지 보는 함수는 하네스와 앱이 함께 쓴다.
 use std::process::Child;
 
 #[repr(C)]
