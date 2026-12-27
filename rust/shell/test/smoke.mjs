@@ -470,8 +470,10 @@ async function smoke() {
   // OpenCode: 검색해서 고르고, 연결하기 전에도 저장된다
   const openLines = () => sjs("({ shown: [...document.querySelectorAll('#tab-worker [data-company=opencode] .mo-model')].filter((l) => !l.hidden).map((l) => l.querySelector('span').textContent), count: document.querySelector('#tab-worker .mo-search span')?.textContent })");
   const search = (q) => sjs(`{ const i = document.querySelector('#tab-worker [data-key="worker/opencode/search"]'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); }`);
+  // 앞에서 그린 목록에 표시를 해 두고, 다시 읽어 새로 그린 목록이 나올 때까지 기다린다(옛 목록을 보고 넘어가면 다시 그리는 틈에 걸린다)
+  await sjs("document.querySelector('#tab-worker [data-company=opencode]').dataset.before = '1'");
   await test('openSettings', 'worker');
-  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("document.getElementById('dirty').hidden")) ? true : null), 20000);
+  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("!document.querySelector('#tab-worker [data-company=opencode]')?.dataset.before && document.getElementById('dirty').hidden")) ? true : null), 20000);
   await sjs("document.querySelector('#tab-worker [data-company=opencode]').open = true");
   await wait(200);
   await search('KIMI pro');

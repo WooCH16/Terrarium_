@@ -73,11 +73,12 @@ T.onSettingsTab(async (msg) => {
 });
 
 // 일반 프로젝트 폴더를 골랐을 때(설정의 열기… 또는 관제탑 오른쪽 패널의 폴더…): 설치 탭에 대상 프로젝트와 실행 폴더 이름을 채운다.
+let filledName = ''; // 마지막으로 채워 준 이름. 직접 친 이름은 바꾸지 않는다
 function prefillInstall(project) {
   $('in-project').value = project;
   const base = project.split('/').filter(Boolean).pop() ?? '';
   const name = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 60);
-  if (!$('in-name').value) $('in-name').value = name ? `${name}-run` : '';
+  if ([filledName, ''].includes($('in-name').value)) $('in-name').value = filledName = name ? `${name}-run` : '';
   const out = $('in-result');
   out.className = 'card muted';
   out.textContent = `대상 프로젝트로 ${project}를 채웠습니다. 지정 저장소와 실행 폴더 이름을 확인하고 [설치]를 누르세요.`;
@@ -123,8 +124,8 @@ $('wl-select').addEventListener('change', async (e) => {
   const run = currentRun;
   e.target.disabled = true;
   const r = await T.setWorkerLimit(run, e.target.value);
-  if (!r.ok) $('wl-state').textContent = r.error;
-  else await loadWorkerLimit();
+  if (run === currentRun) await loadWorkerLimit(); // 저장하지 못했으면 저장돼 있는 값으로 되돌린다
+  if (!r.ok && run === currentRun) $('wl-state').textContent = r.error;
 });
 
 // ---- Gemini 워커 (실행 폴더마다) ----
@@ -393,10 +394,17 @@ $('in-run').addEventListener('click', async () => {
 
 // ---- 진행 ----
 const LABEL_CLASS = { 진행중: 'info', 리뷰대기: 'info', 허용됨: 'ok', 반영됨: 'ok', 미완료: 'warn', 보류: 'warn', 대기: 'warn', 막힘: 'bad', 거부목록: 'bad', 취소: 'muted', 결정대기: 'warn', 결정필요: 'warn' };
+let progressSeq = 0;
 async function refreshProgress() {
-  if (!currentRun) return;
+  const seq = ++progressSeq;
+  if (!currentRun) {
+    $('pg-time').textContent = '';
+    for (const id of ['pg-issues', 'pg-handoffs', 'pg-advice', 'pg-guard']) { $(id).className = 'muted'; $(id).textContent = '실행 폴더를 고르세요.'; }
+    return;
+  }
   $('pg-time').textContent = '읽는 중…';
   const r = await T.status(currentRun);
+  if (seq !== progressSeq) return; // 그 사이 폴더를 바꿨거나 다시 읽었다
   $('pg-time').textContent = new Date().toLocaleTimeString('ko-KR');
   if (!r.ok) { $('pg-issues').textContent = r.error; return; }
   const s = r.status;

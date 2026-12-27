@@ -80,6 +80,16 @@ fn agent_list(env: &Env, harness: &str) -> Value {
     json!({ "agents": agents, "tools": term::TOOLS.split(' ').collect::<Vec<_>>() })
 }
 
+/// 설정과 관제탑의 실행 폴더 목록. current는 저장된 폴더이고, 없거나 사라졌으면 null이다.
+fn run_list(runs: &[String], saved: Option<&str>, folders: bool) -> Value {
+    let current = saved.filter(|c| runs.iter().any(|r| r == c)).map(str::to_string);
+    if !folders {
+        return json!({ "runs": runs, "current": current });
+    }
+    let folders: Vec<Value> = runs.iter().map(|p| json!({ "name": basename(p), "path": p })).collect();
+    json!({ "folders": folders, "current": current })
+}
+
 /// 기다리는 줄에 더한다. 첫 번째면 true(점검을 시작할 차례). 같은 때에 여러 번 불러도 점검은 한 번이다.
 fn join_waiting<T>(slot: &mut Option<Vec<T>>, then: T) -> bool {
     match slot {
@@ -836,14 +846,7 @@ impl App {
             "install" => self.install(if arg.is_object() { arg.clone() } else { json!({}) }, reply),
             "runs:list" | "folders:list" => {
                 let runs = self.known_runs();
-                let current = self.prefs().get("currentRun").and_then(Value::as_str).filter(|c| runs.iter().any(|r| r == c)).map(str::to_string);
-                if channel == "runs:list" {
-                    let current = current.or_else(|| runs.first().cloned());
-                    reply(self, json!({ "runs": runs, "current": current }));
-                } else {
-                    let folders: Vec<Value> = runs.iter().map(|p| json!({ "name": basename(p), "path": p })).collect();
-                    reply(self, json!({ "folders": folders, "current": current }));
-                }
+                reply(self, run_list(&runs, self.prefs().get("currentRun").and_then(Value::as_str), channel == "folders:list"));
             }
             // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태. 기록 파일만 읽는다
             "projects:list" => {

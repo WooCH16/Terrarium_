@@ -63,6 +63,11 @@ class Component extends DCLogic {
     ];
     this.modelKey = (d) => d.model || 'claude';
     this.modelInfo = (key) => this.models.find((m) => m.k === key) || { k: key, name: key, bg: '#4a4844' };
+    // 워커 목록의 아이콘. 그림은 index.html에 있다
+    this.modelFlags = (key) => {
+      const md = this.modelInfo(key);
+      return { model: md.name, bg: md.bg, isCodex: md.k === 'codex', isGemini: md.k === 'gemini', isMuse: md.k === 'muse', isClaude: md.k === 'claude', isOpencode: md.k === 'opencode' };
+    };
     this.opPanel = {};
     this.lastTap = null;
     this.nodeTap = {};
@@ -894,10 +899,6 @@ class Component extends DCLogic {
       SPAWNING: ['starting', '#f4d58d', 'rgba(244,213,141,0.12)'],
       DONE: ['done', '#5fd0b5', 'rgba(95,208,181,0.14)']
     }[st] || ['idle', '#8a877f', 'rgba(138,135,127,0.14)']);
-    const mFlags = (key) => {
-      const md = this.modelInfo(key);
-      return { model: md.name, bg: md.bg, isCodex: md.k === 'codex', isGemini: md.k === 'gemini', isMuse: md.k === 'muse', isClaude: md.k === 'claude' };
-    };
     const opPanels = this.defs.filter((d) => d.role === 'op' && this.opPanel[d.id] && (this.ns[d.id] || {}).on).map((opDef) => {
       const id = opDef.id;
       const pp = geo.pos[id];
@@ -907,7 +908,7 @@ class Component extends DCLogic {
         const st = (this.ns[d.id] || {}).st || '';
         const pl = st === 'ERROR' ? ['error', '#f07a73', 'rgba(240,122,115,0.14)'] : pillOf(st);
         if (pl[0] === 'running') running++;
-        return Object.assign(mFlags(this.modelKey(d)), {
+        return Object.assign(this.modelFlags(this.modelKey(d)), {
           sub: d.label + ' · ' + (d.task || ''),
           status: pl[0], pillC: pl[1], pillBg: pl[2]
         });
