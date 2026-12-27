@@ -13,10 +13,11 @@ const root = join(here, '..', '..');
 const args = process.argv.slice(2);
 const cargo = args.includes('--cargo') ? args[args.indexOf('--cargo') + 1] : 'cargo';
 const quick = args.includes('--quick');
-// CI에서 둘로 나눠 병렬로 돌린다(각각 cargo build부터). 기본은 all(전부).
-//   core: cargo test(골든 재생 포함)·코퍼스·무작위 대조·직접 대조  commands: 명령 시험·워커 대조·guard 파일시스템
+// CI에서 넷으로 나눠 병렬로 돌린다(각각 cargo build부터). 기본은 all(전부).
+//   core: cargo test(골든 재생 포함)·코퍼스·무작위 대조·guard 파일시스템  commands-1·commands-2: 명령 시험의 반씩  live: 직접 대조·워커 대조
+const GROUPS = ['all', 'core', 'commands-1', 'commands-2', 'live'];
 const group = args.includes('--group') ? args[args.indexOf('--group') + 1] : 'all';
-if (!['all', 'core', 'commands'].includes(group)) throw new Error(`--group은 all, core, commands 중 하나여야 한다: ${group}`);
+if (!GROUPS.includes(group)) throw new Error(`--group은 ${GROUPS.join(', ')} 중 하나여야 한다: ${group}`);
 const want = (g) => group === 'all' || group === g;
 const rel = join(root, 'rust', 'target', 'release');
 const work = mkdtempSync(join(tmpdir(), 'parity-'));
@@ -56,14 +57,14 @@ try {
   // 앱 로직은 얼린 rust/tests/golden/fn-app.jsonl을 cargo test가 재생한다(원본인 Electron 판은 지웠다)
 if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), quick ? '2000' : '30000')) node('무작위 명령 판별', 'replay-fn.mjs', file('a.jsonl'), '--cmd', fnReplay);
   if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
-    node('직접 대조', 'live-diff.mjs', fnReplay);
+    node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
     }
-    if (want('commands')) {
-    node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
+    for (const n of ['1', '2']) if (want(`commands-${n}`)) node(`명령 시험(Rust main) ${n}/2`, 'command-tests.mjs', join(rel, 'cmd-replay.exe'), '--shard', n);
+    if (want('live')) {
+    node('직접 대조', 'live-diff.mjs', fnReplay);
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
     // 진입 파일을 Node 쪽으로 돌려 비교하던 대조 여섯(진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인)은 결정 8-77에서 지웠다.
     // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/rust/node-removal-inventory.md.
-    node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
     }
   }
 } finally {

@@ -3,7 +3,7 @@
 // 기준 구현을 지운 시험은 이 도우미로 곧바로 부른다. 인자·환경·주입한 가짜 함수는 예전 main과 같은 모양이다.
 // 실행 파일: TERRARIUM_PARITY_EXE(scripts/parity/command-tests.mjs가 정한다) 또는 rust/target/release/cmd-replay.exe.
 // 없으면 시험을 건너뛴다(ubuntu harness-unit). command-tests.mjs는 실행 파일 없이는 돌지 않고(종료 코드 2) 명령마다 호출이 한 번 이상이어야 통과하므로,
-// 건너뛰어서 초록이 되는 일은 그쪽(CI의 rust (commands))에서 막힌다.
+// 건너뛰어서 초록이 되는 일은 그쪽(CI의 rust (commands-1)·(commands-2))에서 막힌다.
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

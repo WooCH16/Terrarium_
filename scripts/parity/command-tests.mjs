@@ -1,5 +1,6 @@
 // 옮긴 명령의 기존 Node 시험을 Rust main으로 돌린다. 시험 파일과 제품 코드는 그대로다.
-//   node scripts/parity/command-tests.mjs <cmd-replay 실행 파일>
+//   node scripts/parity/command-tests.mjs <cmd-replay 실행 파일> [--shard 1|2]
+// --shard: CI에서 둘로 나눠 돌린다. 2는 아래 SHARD2에 적은 파일, 1은 나머지 전부(새 시험 파일은 저절로 1에 들어간다).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,8 +29,13 @@ export const PORTED = {
   'local-adapter': ['operator-merge.test.mjs'],
   'run-worker': ['run-worker.test.mjs', 'operator-worker.test.mjs', 'operator-launch.test.mjs', 'operator-policy.test.mjs', 'roles-base.test.mjs', 'run8-fixes.test.mjs', 'skills.test.mjs'],
 };
-const commands = Object.keys(PORTED);
-const files = [...new Set(Object.values(PORTED).flat())].map((f) => join(root, 'harness', 'test', f));
+// 오래 걸리는 것 가운데 operator-merge는 1에 두고 이 셋을 2로 보내 두 쪽의 시간을 맞춘다(2026-12-27 CI에서 잰 값)
+const SHARD2 = ['github-flow.test.mjs', 'operator-worker.test.mjs', 'run-worker.test.mjs'];
+const shard = process.argv.includes('--shard') ? process.argv[process.argv.indexOf('--shard') + 1] : null;
+if (shard !== null && !['1', '2'].includes(shard)) { process.stderr.write('--shard는 1 또는 2여야 한다\n'); process.exit(2); }
+const mine = (f) => shard === null || SHARD2.includes(f) === (shard === '2');
+const commands = Object.keys(PORTED).filter((c) => PORTED[c].some(mine));
+const files = [...new Set(Object.values(PORTED).flat())].filter(mine).map((f) => join(root, 'harness', 'test', f));
 const work = mkdtempSync(join(tmpdir(), 'cmdt-'));
 const counter = join(work, 'calls.log');
 const env = {

@@ -97,7 +97,7 @@
 
 ## CI (2026-12-18, 결정 8-76·8-77)
 CI에 `rust` 작업을 더했다(`.github/workflows/ci.yml`). 전에는 CI가 Rust를 빌드하지 않았다.
-- **무엇을 돌리나:** windows 러너, 툴체인 `1.100.1-x86_64-pc-windows-gnu`(로컬 빌드와 같은 버전·GNU 타깃), 다섯 갈래를 병렬로. `core`(cargo 빌드·`cargo test`(골든 재생 포함)·코퍼스·무작위·직접 대조), `commands`(명령 시험·워커 대조·guard 파일시스템), `shell`(껍데기 빌드·단위 시험·라이선스 재생성 뒤 diff 없음), `harness-fast`·`harness-slow`(실행 파일을 만든 뒤 하네스 Node 시험 전체. 8-77부터). 대조 스크립트는 `node scripts/parity/run-all.mjs --group <갈래>`다.
+- **무엇을 돌리나:** windows 러너, 툴체인 `1.100.1-x86_64-pc-windows-gnu`(로컬 빌드와 같은 버전·GNU 타깃), 일곱 갈래를 병렬로(2026-12-27에 다섯에서 늘림). `core`(cargo 빌드·`cargo test`(골든 재생 포함)·코퍼스·무작위·guard 파일시스템), `commands-1`·`commands-2`(명령 시험의 반씩), `live`(직접 대조·워커 대조), `shell`(껍데기 빌드·단위 시험·라이선스 재생성 뒤 diff 없음), `harness-fast`·`harness-slow`(실행 파일을 만든 뒤 하네스 Node 시험 전체. 8-77부터). 대조 스크립트는 `node scripts/parity/run-all.mjs --group <갈래>`다.
 - **걸린 시간(러너 속도에 따라 다름):** 가장 긴 갈래가 약 9~13분. 한 줄로 돌리면 19~25분이다.
 - **넣지 않은 것:** 화면이 필요한 `rust/shell/test/run.mjs`(흔들림)와 설치·업그레이드 연습(`upgrade.mjs`)은 로컬에서만 돈다.
 - **러너와 로컬의 차이:** 러너의 MinGW는 gcc 15.2.0이고 로컬 배포 빌드는 WinLibs 16.2.0이다. 같은 소스·같은 툴체인 버전이지만 컴파일러가 달라 CI 산출물과 배포 산출물이 같다고는 못 한다(문제 기록 58).
