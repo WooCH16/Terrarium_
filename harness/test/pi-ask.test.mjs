@@ -165,3 +165,10 @@ test('createAsker: 같은 번호의 옛 답 파일은 이번 답이 아니다(�
   const r = await createAsker(env).ask('질문', '?');
   assert.equal(r.answer, undefined);
 });
+
+test('홑 &로 이은 명령도 하나씩 본다. 출력 돌리기(2>&1, &>)의 &에서는 나누지 않는다', () => {
+  for (const c of ['echo a & npm install left-pad', 'echo a&npm install left-pad', '& npm install left-pad', 'npm test & rm tests/a.js', 'rm 2>&1 tests/a.js', 'rm &> log tests/a.js',
+    'rm "a&b" tests/x.js', 'pip install -r "a&b.txt" left-pad']) assert.ok(classifyCommand(c), c);
+  assert.equal(classifyCommand('echo a & npm install left-pad').command, 'npm install left-pad');
+  for (const c of ['npm test 2>&1', 'npm test & npm run build', 'curl "http://x/?a=1&b=2"']) assert.equal(classifyCommand(c), null, c);
+});

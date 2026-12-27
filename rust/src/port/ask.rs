@@ -39,6 +39,27 @@ fn unquote(t: &str) -> &str {
     if quoted && !t.contains(['\r', '\u{2028}', '\u{2029}']) { &t[1..t.len() - 1] } else { t }
 }
 
+/// 홑 &를 명령을 나누는 줄바꿈으로 바꾼다. 출력 돌리기(2>&1, &>)의 &는 그대로 둔다.
+fn split_ampersands(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut plain) = (0, 0);
+    while i < b.len() {
+        if b[i] == b'&' && b.get(i + 1) == Some(&b'&') {
+            i += 2;
+            continue;
+        }
+        if b[i] == b'&' && (i == 0 || b[i - 1] != b'>') && b.get(i + 1) != Some(&b'>') {
+            out.push_str(&text[plain..i]);
+            out.push('\n');
+            plain = i + 1;
+        }
+        i += 1;
+    }
+    out.push_str(&text[plain..]);
+    out
+}
+
 fn plain_args<'a>(args: &[&'a str], value_flags: &[&str]) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -69,13 +90,17 @@ fn manager_verbs(bin: &str) -> Option<&'static [&'static str]> {
 }
 
 /// 명령 한 줄에서 결정으로 보이는 것. 없으면 None. 돌려주는 값: { category, command }
+/// 못 찾으면 홑 &에서도 나눠 다시 본다. 먼저 나누면 따옴표 안의 &에서 잘려 놓치는 것이 생긴다.
 pub fn classify_command(command: Option<&Value>) -> Option<Value> {
     let text = match command {
         None | Some(Value::Null) => String::new(),
         v => js_str(v),
     };
+    classify_text(&text).or_else(|| classify_text(&split_ampersands(&text)))
+}
+fn classify_text(text: &str) -> Option<Value> {
     const PIP_VALUES: [&str; 11] = ["-r", "--requirement", "-e", "--editable", "-c", "--constraint", "-i", "--index-url", "--target", "-t", "--target"];
-    for seg in SEGMENTS.split(&text) {
+    for seg in SEGMENTS.split(text) {
         let seg = js_trim(seg);
         let mut w: Vec<&str> = WORDS.find_iter(seg).map(|m| unquote(m.as_str())).collect();
         while w.first().is_some_and(|x| ASSIGN.is_match(x)) {

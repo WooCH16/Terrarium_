@@ -9,9 +9,6 @@
 // 오퍼레이터가 <지정 저장소 클론>/.drafts/answer-<n>-h<N>.md에 결정을 쓰고 --answer yes로 다시 부르면 같은 워크트리·브랜치에서 이어 한다.
 // 이어 하기는 질문 기록(handoffs/h<N>/question-<n>.json, 오퍼레이터가 쓰지 못하는 곳)이 있을 때만 된다. 같은 하달 재작업 통로가 아니다. 질문은 이슈마다 MAX_QUESTIONS번까지.
 // 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
-import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = runNative('run-worker', process.argv.slice(2));
-}
+process.exitCode = runNative('run-worker', process.argv.slice(2));

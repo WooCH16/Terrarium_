@@ -14,9 +14,6 @@
 //   rebuilt: 다시 만든 통합 브랜치면 { from, to, kept, returned: [{ issue, reason }], held: [{ issue, reason }] }, 아니면 null.
 // 종료 코드: 0 CI 통과, 1 CI 실패(재작업), 2 설정·인자·검사 실패(올리지 않음), 4 대상 원격·워크플로 없음(로컬 흐름, CI 없음), 5 기다림 한도 초과, 8 분리 실행 진행 중.
 // 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
-import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = runNative('push-branch', process.argv.slice(2));
-}
+process.exitCode = runNative('push-branch', process.argv.slice(2));

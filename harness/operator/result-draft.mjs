@@ -4,9 +4,6 @@
 // 기준 칸은 고치지 않는다(리뷰어 코드 검사가 글자까지 비교한다, run-8 R8-2).
 // 종료 코드: 0 성공, 2 인자·설정·이슈 읽기 실패.
 // 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
-import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = runNative('result-draft', process.argv.slice(2));
-}
+process.exitCode = runNative('result-draft', process.argv.slice(2));

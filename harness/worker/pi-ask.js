@@ -50,8 +50,13 @@ const plainArgs = (args, valueFlags = []) => {
 };
 
 // 명령 한 줄에서 결정으로 보이는 것. 없으면 null.
+// 못 찾으면 홑 &에서도 나눠 다시 본다(출력 돌리기 2>&1, &>의 &는 빼고). 먼저 나누면 따옴표 안의 &에서 잘려 놓치는 것이 생긴다.
 export function classifyCommand(command) {
-  for (const seg of String(command ?? '').split(/&&|\|\||[;|\n]/)) {
+  const text = String(command ?? '');
+  return classifyIn(text.split(/&&|\|\||[;|\n]/)) ?? classifyIn(text.split(/&&|\|\||[;|\n]|(?<!>)&(?!>)/));
+}
+function classifyIn(segments) {
+  for (const seg of segments) {
     let w = words(seg.trim());
     while (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) w = w.slice(1); // 앞의 VAR=값
     if (w[0] === 'sudo' || w[0] === '&') w = w.slice(1); // & 는 PowerShell의 실행 연산자(agy 워커의 셸)

@@ -5,9 +5,6 @@
 // stdout 한 줄: `어드바이저 답: <내용>` (종료 코드 0) | `어드바이저 답할 수 없음: <이유>` (1). 인자·설정 오류는 `오류: …` (2).
 // 실패(세션 시작 실패, 시간 초과, 이상한 출력)는 답으로 보지 않는다. 같은 질문에는 한 번만 부른다.
 // 진입 파일: 실행은 하네스 실행 파일(Rust)이 한다. 실행 파일이 없으면 닫힌다(결정 8-77). Node 구현은 제품 폴더 밖 scripts/parity/oracle/에 시험 기준으로만 있다.
-import { pathToFileURL } from 'node:url';
 import { runNative } from '../native.mjs';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = runNative('ask-advisor', process.argv.slice(2));
-}
+process.exitCode = runNative('ask-advisor', process.argv.slice(2));

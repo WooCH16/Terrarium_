@@ -17,10 +17,10 @@ const some = (a, max) => Array.from({ length: rand(max) }, () => pick(a));
 
 const BINS = ['npm', 'NPM.cmd', 'pnpm', 'bun', 'yarn', 'cargo', 'poetry', 'gem', 'composer', 'conda', 'go', 'pip', 'pip3', 'Pip.exe', 'python', 'python3', 'py', 'uv', 'dotnet', 'rm', 'del', 'erase', 'rmdir', 'rd', 'unlink', 'Remove-Item', 'ri', 'git', 'ls', 'echo', 'node', 'constructor', 'toString', '__proto__',
   'C:\\tools\\npm.cmd', '/usr/bin/pip', './yarn', 'C:npm', 'npm/', 'npm\\', '"npm"', "'npm'", '"C:\\Program Files\\nodejs\\npm.cmd"', 'npm.bat', 'npm.ps1', 'npm.sh', 'npm.exe.exe', 'ＮＰＭ'];
-const WORDS = ['install', 'i', 'add', 'isntall', 'get', 'require', 'rm', 'package', 'test', '-m', 'pip', '-r', 'req.txt', '-e', '.', '-t', '--target', '-D', '--save-dev', 'lodash', '"a b"', "'x'", '""', '-', 'tests/a.js', 'test', 'src\\__tests__\\x.ts', 'spec', 'a.test.mjs', 'A.SPEC.TS', 'x_test.go', 'test_x.py', 'TEST_X.PY', 'testing/a', 'latest', 'contest.js', '__TESTS__', 'ſpecs/a', 'x.ｔest.js', 'VAR=1', 'run', 'build', '\\', 'a\r', 'b\u2028c'];
+const WORDS = ['"a&b"', 'a&b', "'x & y'", 'install', 'i', 'add', 'isntall', 'get', 'require', 'rm', 'package', 'test', '-m', 'pip', '-r', 'req.txt', '-e', '.', '-t', '--target', '-D', '--save-dev', 'lodash', '"a b"', "'x'", '""', '-', 'tests/a.js', 'test', 'src\\__tests__\\x.ts', 'spec', 'a.test.mjs', 'A.SPEC.TS', 'x_test.go', 'test_x.py', 'TEST_X.PY', 'testing/a', 'latest', 'contest.js', '__TESTS__', 'ſpecs/a', 'x.ｔest.js', 'VAR=1', 'run', 'build', '\\', 'a\r', 'b\u2028c'];
 const PRE = ['', '', '', 'sudo ', '& ', 'CI=1 ', 'A=b B="c d" ', 'sudo sudo ', '1X=2 '];
 const GAP = [' ', ' ', ' ', '  ', '\t', '\u00a0', '\ufeff', '\u0085', '\u3000', '\u2028', '\r', '\v', '\f', '\u180e', '\u200b'];
-const JOIN = [' && ', ' || ', '; ', ' | ', '\n', ' & ', '&&', '\r\n', ' ; ; '];
+const JOIN = [' && ', ' || ', '; ', ' | ', '\n', ' & ', '&&', '\r\n', ' ; ; ', '&', ' 2>&1 ', ' &> ', '>&', '&&& '];
 const segment = () => pick(PRE) + pick(BINS) + some(WORDS, 6).map((w) => pick(GAP) + w).join('');
 const command = () => Array.from({ length: 1 + rand(3) }, segment).join(pick(JOIN));
 
