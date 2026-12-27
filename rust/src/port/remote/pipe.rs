@@ -1,5 +1,6 @@
 //! 이 컴퓨터 안에서만, 같은 Windows 사용자만 여는 이름 있는 파이프. 오퍼레이터 서버(server.rs)가 듣는 문이다.
 //! 한쪽에서 읽으면서 동시에 쓰므로 겹친(overlapped) 입출력을 쓴다. 보통 핸들은 읽기를 기다리는 동안 쓰기도 막힌다.
+use crate::job::process_alive;
 use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -73,9 +74,20 @@ fn overlapped(file: Handle, limit: Option<Duration>, start: impl FnOnce(*mut Ove
         let mut late = false;
         let mut result = if start(&mut o) != 0 { Ok(()) } else { Err(Error::last_os_error()) };
         if result.as_ref().is_err_and(|e| e.raw_os_error() == Some(PENDING)) {
-            if limit.is_some_and(|l| WaitForSingleObject(event, l.as_millis().min(u128::from(u32::MAX - 1)) as u32) != 0) {
-                late = true;
-                CancelIoEx(file, &mut o);
+            if let Some(limit) = limit {
+                let asked = Instant::now();
+                // Windows의 기다림은 시계 눈금 하나만큼 일찍 깰 수 있다: 정한 시간이 정말 지날 때까지 다시 기다린다
+                late = loop {
+                    let left = limit.saturating_sub(asked.elapsed());
+                    match WaitForSingleObject(event, left.as_millis().min(u128::from(u32::MAX - 2)) as u32 + 1) {
+                        0 => break false,
+                        0x102 /* WAIT_TIMEOUT */ if asked.elapsed() < limit => {}
+                        _ => break true,
+                    }
+                };
+                if late {
+                    CancelIoEx(file, &mut o);
+                }
             }
             result = Ok(());
         }
@@ -240,17 +252,22 @@ pub fn same_program(pid: u32) -> bool {
     let me = program_of(std::process::id());
     me.is_some() && program_of(pid).map(|p| p.to_lowercase()) == me.map(|p| p.to_lowercase())
 }
-/// 같은 실행 파일로 도는 그 pid만 끝낸다.
+/// 같은 실행 파일로 도는 그 pid만 끝낸다. 다른 쪽이 먼저 끝냈으면 그것도 끝낸 것이다(여럿이 함께 부른다).
 pub fn end_same_program(pid: u32) -> bool {
-    if pid == std::process::id() || !same_program(pid) {
+    if pid == std::process::id() {
         return false;
+    }
+    if !same_program(pid) {
+        return !process_alive(pid);
     }
     unsafe {
         let p = OpenProcess(0x1 | 0x0010_0000 /* TERMINATE | SYNCHRONIZE */, 0, pid);
         if p.is_null() {
-            return false;
+            return !process_alive(pid);
         }
-        let ended = TerminateProcess(p, 1) != 0 && WaitForSingleObject(p, 5000) == 0;
+        // 끝나는 중인 프로세스에는 TerminateProcess가 거부된다: 그 답이 아니라 정말 끝났는지를 본다
+        TerminateProcess(p, 1);
+        let ended = WaitForSingleObject(p, 5000) == 0;
         CloseHandle(p);
         ended
     }
@@ -309,6 +326,55 @@ mod tests {
         assert!(l.accept(Duration::from_secs(1)).unwrap().is_some());
         assert!(Listener::claim(&n).is_err());
         drop(first);
+    }
+
+    /// 일찍 돌아오면 서버를 묻는 쪽(server.rs)이 멈춘 서버를 없는 것으로 읽는다(문제 90)
+    #[test]
+    fn a_timed_out_read_never_returns_before_its_limit() {
+        let n = name("limit");
+        let _l = Listener::claim(&n).unwrap();
+        let mut p = Pipe::connect(&n).unwrap();
+        let limit = Duration::from_millis(20);
+        p.limit = Some(limit);
+        let early = (0..200)
+            .filter(|i| {
+                // 기다림은 시계 눈금(약 15.6ms)에 맞춰 깨므로, 눈금 사이의 여러 자리에서 시작한다
+                let from = Instant::now();
+                while from.elapsed() < Duration::from_micros(i % 16 * 1000) {
+                    std::hint::spin_loop();
+                }
+                let asked = Instant::now();
+                assert_eq!(p.read(&mut [0; 8]).err().map(|e| e.kind()), Some(ErrorKind::TimedOut));
+                asked.elapsed() < limit
+            })
+            .count();
+        assert_eq!(early, 0, "200번 가운데 정한 시간보다 일찍 돌아온 수");
+    }
+
+    /// 멈춘 서버처럼, 떠 있지만 아무것도 하지 않는 같은 실행 파일
+    fn frozen() -> std::process::Child {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new(std::env::current_exe().unwrap()).arg("--list").stdout(std::process::Stdio::null()).creation_flags(0x4 /* CREATE_SUSPENDED */).spawn().unwrap()
+    }
+
+    /// 하달 여럿이 멈춘 서버 하나를 함께 끝내면, 늦은 쪽도 끝낸 것으로 안다(문제 90)
+    #[test]
+    fn ending_a_program_that_another_already_ended_is_a_success() {
+        let mut child = frozen();
+        let pid = child.id();
+        assert!(end_same_program(pid));
+        assert!(end_same_program(pid), "이미 끝난 것");
+        child.wait().unwrap();
+        for _ in 0..20 {
+            let mut child = frozen();
+            let pid = child.id();
+            let start = Arc::new(std::sync::Barrier::new(4));
+            let all: Vec<_> = (0..4).map(|_| (start.clone(), pid)).map(|(s, pid)| std::thread::spawn(move || { s.wait(); end_same_program(pid) })).collect();
+            let ended: Vec<bool> = all.into_iter().map(|t| t.join().unwrap()).collect();
+            let _ = child.kill();
+            child.wait().unwrap();
+            assert_eq!(ended, [true; 4]);
+        }
     }
 
     #[test]
