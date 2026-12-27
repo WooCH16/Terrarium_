@@ -86,3 +86,12 @@ test('push나 병합이 실패하면 그 뒤를 하지 않는다', async () => {
   assert.equal((await prMerge(opts, g)).ok, false);
   assert.ok(!did(g, 'git branch -d'));
 });
+
+test('기다리는 시간이 숫자가 아니면 올리기 전에 멈춘다(끝없이 기다리지 않게)', async () => {
+  const f = fake({ checks: [[]] });
+  let naps = 0;
+  const r = await prMerge({ ...opts, waitSeconds: Number('15m') }, { ...f, sleep: async () => { if (++naps > 100) throw new Error('끝나지 않는다'); } }).catch((e) => ({ ok: null, reason: e.message }));
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /--wait-seconds/);
+  assert.ok(!did(f, 'git push'));
+});

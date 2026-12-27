@@ -193,3 +193,13 @@ test('M7: --dry는 저장소 이름을 실행 폴더의 harness.json(designatedR
   const src = readFileSync(smoke, 'utf8');
   assert.doesNotMatch(src, /WooCH16/);
 });
+
+test('--dry에 --out을 주지 않으면 화면에만 보이고, 저장소와 실행 폴더에 아무것도 쓰지 않는다', () => {
+  const run = join(tmp(), 'run');
+  mkdirSync(run);
+  const r = sh(['--run', run, '--dry']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /통과 \d+ \/ 실패 0/);
+  assert.deepEqual(readdirSync(run), []);
+  assert.ok(!existsSync(join(dirname(smoke), '..', '..', '..', 'docs', 'history')));
+});

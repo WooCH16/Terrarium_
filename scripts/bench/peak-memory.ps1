@@ -18,14 +18,17 @@ for ($i = 0; $i -lt $Runs; $i++) {
   $psi.RedirectStandardError = $true
   $psi.CreateNoWindow = $true
   $p = [System.Diagnostics.Process]::Start($psi)
+  # 출력은 도는 동안 읽는다. 파이프가 차면 프로그램이 쓰기에서 멈춰 끝나지 않는다
+  $out = $p.StandardOutput.ReadToEndAsync()
+  $err = $p.StandardError.ReadToEndAsync()
   $p.StandardInput.Write($InputText)
   $p.StandardInput.Close()
   $max = 0
   while (-not $p.HasExited) {
     try { $p.Refresh(); if ($p.PeakWorkingSet64 -gt $max) { $max = $p.PeakWorkingSet64 } } catch { }
   }
-  $null = $p.StandardOutput.ReadToEnd()
-  $null = $p.StandardError.ReadToEnd()
+  $null = $out.Result
+  $null = $err.Result
   $peaks += $max
 }
 $sorted = $peaks | Sort-Object

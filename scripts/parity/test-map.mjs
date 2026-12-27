@@ -21,7 +21,7 @@ export function classify(dir, name, src) {
   const base = name.replace(/\.test\.(mjs|js|cjs)$/, '');
   if (dir === 'app/test') return '앱';
   if (KEEP.has(base)) return '남김';
-  if (/from '\.\.\/(operator\/profiles|policy)\.mjs'/.test(src)) return '판정';
+  if (/from '[^']*\/parity\/oracle\/(operator\/profiles|policy)\.mjs'/.test(src)) return '판정';
   if (/(spawnSync|execFileSync)\([^)]*(guard|setup|preflight|verify|stub)[\w-]*\.mjs/.test(src) || /'(guard|setup|preflight|verify|advisor-stub|operator-stub)\.mjs'/.test(src)) return '명령';
   return '함수';
 }

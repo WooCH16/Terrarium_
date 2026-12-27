@@ -25,6 +25,7 @@ export async function prMerge({ base = 'WooCH16/beta', title, bodyFile, required
 
   try {
     if (!title || !bodyFile) return stop('--title과 --body-file이 필요합니다');
+    if (!(waitSeconds >= 0)) return stop('--wait-seconds는 0 이상의 숫자(초)여야 합니다');
     if (base === 'main' || base === 'master') return stop(`${base} 병합은 이 스크립트가 하지 않습니다`);
     const branch = must('git', 'rev-parse', '--abbrev-ref', 'HEAD');
     if (!branch.startsWith('bundle/')) return stop(`bundle/* 브랜치에서만 돕니다 (지금 ${branch})`);

@@ -167,3 +167,12 @@ test('열린 PR이 한도를 넘으면 경고만 하고 계속한다', async () 
   assert.deepEqual(r.merged, [1, 2, 3]);
   assert.ok(lines.some((l) => /묶/.test(l)));
 });
+
+test('기다리는 시간이 숫자가 아니면 시작하지 않는다(끝없이 기다리지 않게)', async () => {
+  const f = fake({ 3: { checks: [] } });
+  let naps = 0;
+  const r = await mergeQueue({ prs: [3], waitSeconds: Number('15m') }, { ...f, sleep: async () => { if (++naps > 100) throw new Error('끝나지 않는다'); } });
+  assert.equal(r.ok, false);
+  assert.match(r.dropped[0].reason, /--wait-seconds/);
+  assert.equal(f.calls.length, 0);
+});

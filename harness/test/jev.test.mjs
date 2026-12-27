@@ -94,3 +94,8 @@ test('#25: 3번 모두 일시적 실패면 시도 횟수를 붙여 던지고, 40
     assert.equal(g.calls.length, 1);
   }
 });
+
+test('응답 머리만 오고 본문이 멈춰도 시간 제한이 지나면 JevError(시간 초과)', async () => {
+  const stuck = async (url, init) => ({ status: 200, text: () => new Promise((_, reject) => { const t = setTimeout(() => reject(new Error('시간 제한이 걸리지 않았다')), 1000); init.signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); }); }) });
+  await assert.rejects(askJev({ jev: { ...JEV, timeoutMs: 50 }, key: 'k', state: 's', questions: Q, fetchImpl: stuck }), /시간 초과/);
+});

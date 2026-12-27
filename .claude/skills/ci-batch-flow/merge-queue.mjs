@@ -32,6 +32,8 @@ export async function mergeQueue({ base, repo, prs, required = ['check', 'harnes
   if (repo !== undefined && !REPO.test(repo)) return stop('--repo는 소유자/이름 모양이어야 합니다');
   if (deletePrefix && (!/^[A-Za-z0-9._-]+\/$/.test(deletePrefix) || deletePrefix.includes('..'))) return stop('--delete-prefix는 `이름/` 모양이어야 합니다');
 
+  if (!(waitSeconds >= 0)) return stop('--wait-seconds는 0 이상의 숫자(초)여야 합니다');
+
   const target = repo ? ['--repo', repo] : [];
   const gh = (...args) => run('gh', [...args, ...target]);
   const view = (n) => {

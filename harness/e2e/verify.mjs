@@ -60,7 +60,7 @@ const projectName = config.projectName ?? 'memo';
 const results = [];
 const check = (name, pass, detail = '') => results.push({ name, pass: Boolean(pass), detail });
 const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }).trim();
-const MODELS = ['claude', 'gemini', 'muse'];
+const MODELS = ['claude', 'gemini', 'muse', 'opencode'];
 
 function gh(args) {
   const custom = process.env.HARNESS_GH_BIN;
