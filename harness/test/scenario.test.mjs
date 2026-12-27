@@ -17,7 +17,9 @@ test('T12: 대본은 12개이고 모두 입력 원문·대역 설정·수치 경
     assert.ok(sc.checks.length > 0, `${n}`);
     assert.ok(sc.checks.some((c) => c.kind === '자동') || n === 10, `${n}: 자동 검사가 하나 이상`);
   }
-  for (const n of [6, 9, 12]) assert.match(readFileSync(scenarioFile(n), 'utf8'), /재작업: 이슈당 2회까지, 3번째에 막힘/);
+  // 대본에 적힌 한도는 설정값과 같아야 한다
+  const { rejectLimit } = JSON.parse(readFileSync(new URL('../operator/operator.config.json', import.meta.url), 'utf8'));
+  for (let n = 1; n <= 12; n++) assert.ok(readFileSync(scenarioFile(n), 'utf8').includes(`- 재작업: 이슈당 ${rejectLimit}회까지, 넘으면 거부목록`), `${n}`);
 });
 
 test('T12: verify --scenario N --dry는 검사 항목을 나열하고 0으로 끝난다', () => {

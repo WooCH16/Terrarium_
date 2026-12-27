@@ -1,10 +1,11 @@
-// Rust 껍데기의 스모크 시험. app/main.js의 smoke()와 같은 검사를 같은 이름·같은 순서로 하되, 화면은 개발자 도구 규약(CDP)으로 움직인다.
+// Rust 껍데기의 스모크 시험. 화면은 개발자 도구 규약(CDP)으로 움직인다.
 //   node rust/shell/test/smoke.mjs <Terrarium.exe> [--out <폴더>] [--size <폭>x<높이>]   (size: 원본과 화면을 대조할 때 안쪽 크기 맞추기)
 // 임시 앱 데이터 폴더와 임시 실행 폴더만 쓴다(사용자의 %APPDATA%\Terrarium은 건드리지 않는다). 코디네이터는 가짜다.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
@@ -32,6 +33,11 @@ const fakeSsh = join(userData, 'fake-ssh.mjs');
 writeFileSync(fakeSsh, "console.error('ssh: connect to host x port 22: Connection timed out'); process.exit(255);");
 const readPrefs = () => JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8'));
 
+// 가짜 Sentry: 받은 것을 모으기만 한다
+const reported = [];
+const sentry = createServer((req, res) => { let body = ''; req.on('data', (d) => { body += d; }); req.on('end', () => { reported.push({ url: req.url, auth: req.headers['x-sentry-auth'], body }); res.end('{}'); }); });
+await new Promise((ok) => sentry.listen(0, '127.0.0.1', ok));
+
 const port = 9300 + (process.pid % 500);
 const child = spawn(exe, [], {
   cwd: root,
@@ -44,10 +50,14 @@ const child = spawn(exe, [], {
     TERRARIUM_CDP_PORT: String(port),
     TERRARIUM_FAKE_CLAUDE: join(appDir, 'test', 'fake-coordinator.mjs'),
     HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'),
+    HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), // 설정의 모델 탭이 묻는 곳. 코디네이터는 위의 가짜로 뜬다
+    HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs'),
     HARNESS_SSH_BIN: fakeSsh, // 진짜 컴퓨터에 접속하지 않는다
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
     TERRARIUM_TESTGO_MS: '15000',
+    TERRARIUM_SENTRY_DSN: `http://smoke@127.0.0.1:${sentry.address().port}/7`,
+    TERRARIUM_REPORT_MS: '700',
   },
 });
 
@@ -145,7 +155,7 @@ async function smoke() {
   check('배경 끌기로 화면이 움직인다', d.cam.x === 180 && d.cam.y === -60, d.cam);
   await js('document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))');
   await wait(100);
-  const bar = await rectOf('[aria-label="Claude Code terminal session"] > div');
+  const bar = await rectOf('[aria-label="코디네이터 터미널"] > div');
   const before = (await debug()).win;
   await mouse('mouseDown', bar.x - 120, bar.y);
   for (let i = 1; i <= 5; i++) { await mouse('mouseMove', bar.x - 120 + i * 10, bar.y + i * 6, { down: true }); await wait(16); }
@@ -168,6 +178,16 @@ async function smoke() {
   const folders = await js(`[...document.querySelectorAll('[role="dialog"][aria-label="실행 폴더"] button')].map((b) => b.textContent)`);
   check('실행 폴더 목록에 실제 실행 폴더가 있다', folders.some((t) => t.includes('smoke-run')), folders);
   await click(folderBtn.x, folderBtn.y);
+  // 새 프로젝트 창: 만들지는 않는다(gh와 네트워크를 쓴다)
+  const plus = await rectOf('button[aria-label="새 프로젝트 만들기"]');
+  await click(plus.x, plus.y);
+  await wait(400);
+  const np = await js(`(() => { const d = document.querySelector('dialog.np'); return d && { open: d.open, text: d.innerText, inputs: [...d.querySelectorAll('input')].map((i) => i.name), focused: d.contains(document.activeElement), create: [...d.querySelectorAll('button')].find((b) => b.textContent.startsWith('생성')).disabled }; })()`);
+  check('[+]를 누르면 새 프로젝트 창(프로젝트·저장소·이름·코디네이터 모델)이 뜨고, 이름이 비면 만들 수 없다', np && np.open && np.focused && np.create === true && np.inputs.join() === 'repo,name' && ['프로젝트', '이름', '코디네이터', '고급'].every((t) => np.text.includes(t)), np);
+  await shot('01b-new-project');
+  for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await wait(200);
+  check('Esc를 누르면 새 프로젝트 창이 닫힌다', !(await js(`Boolean(document.querySelector('dialog.np'))`)));
   const gear = await rectOf('button[aria-label="Settings"]');
   await click(gear.x, gear.y);
   await wait(200);
@@ -243,11 +263,17 @@ async function smoke() {
   const jevSeen = { adv: false, ops: false };
   const jevPoll = setInterval(() => { debug().then((x) => { if (x?.jev?.adv) jevSeen.adv = true; if (x?.jev?.ops) jevSeen.ops = true; }).catch(() => {}); }, 150);
   const logFrom = (await flowLog()).length;
+  const hold = `${run}/.smoke-hold`; // 있는 동안 가짜 하달이 끝나지 않는다: 누르는 사이에 창이 움직이지 않게(문제 기록 88)
+  writeFileSync(hold, '');
   await typeInTerminal('정렬 기능 하달해줘');
   d = await until(async () => { const x = await debug(); return x && x.sessions.filter((s) => s.role === 'wk' && s.st === 'WORKING').length === 2 ? x : null; }, 12000);
   check('하달하면 워커가 일하는 중으로 뜬다', Boolean(d), d && d.sessions.map((s) => `${s.id}:${s.st}`));
-  await until(async () => { const a = await debug(); await wait(250); const b = await debug(); return a && b && JSON.stringify(a.cam) === JSON.stringify(b.cam); }, 4000);
-  const op1 = await rectOf('[aria-label="개발 Operator"] > div');
+  // 어드바이저 창이 사라지면 오퍼레이터 창이 옮겨 간다. 사라지고 멈춘 뒤에 누른다
+  const opHead = () => rectOf('[aria-label="개발 Operator"] > div');
+  const op1 = await until(async () => {
+    const a = await opHead(); await wait(500); const b = await opHead(); const now = await debug();
+    return a && now && !now.sessions.some((s) => s.role === 'adv') && JSON.stringify(a) === JSON.stringify(b) ? b : null;
+  }, 12000);
   if (op1) {
     await click(op1.x, op1.y); await click(op1.x, op1.y);
     await wait(300);
@@ -266,6 +292,7 @@ async function smoke() {
   const asked = st.asked.slice(askedBefore);
   check('세션이 도는 동안 실행 폴더를 바꾸면 묻고, 돌아가기면 폴더와 코디네이터가 그대로다', switchedAway === false && asked.length === 2 && readPrefs().currentRun === folderBefore && st.term, { asked: asked.length, switchedAway });
   check('세션이 도는 동안 창을 닫으면 "진행중인 세션이 있습니다." 경고와 [확인]·[돌아가기]가 뜨고, 돌아가기면 창이 남는다', asked[0]?.message === '진행중인 세션이 있습니다.' && JSON.stringify(asked[0].buttons) === '["확인","돌아가기"]' && !st.closing && child.exitCode === null, asked.map((o) => o.message));
+  rmSync(hold);
   d = await until(async () => { const x = await debug(); return x && x.coordSt === 'DONE' ? x : null; }, 25000);
   d = d ?? await debug();
   const runEvents = (await flowLog()).slice(logFrom);
@@ -371,12 +398,45 @@ async function smoke() {
   const saved = await until(async () => { const x = await gm(); return x.cli === 'agy' && x.state.includes('켜짐') ? x : null; }, 15000);
   check('다시 열면 agy가 골라져 있고 "확인 필요"로 보인다', saved && saved.state === '상태: 켜짐 · 확인 필요', saved ?? await gm());
   await sjs("document.querySelector('[data-tab=agents]').click()");
-  const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('.agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, icons: [...document.images].length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
+  const agents = await until(async () => { const x = await sjs("({ count: document.getElementById('ag-count').textContent, states: [...document.querySelectorAll('#tab-agents .agent .state')].map((e) => e.textContent), tools: document.querySelectorAll('#ag-tools code').length, icons: [...document.images].length, broken: [...document.images].filter((i) => !i.complete || !i.naturalWidth).map((i) => i.getAttribute('src')) })"); return /감지됨/.test(x.count) && !x.broken.length ? x : null; }, 15000);
   check('설정의 에이전트 화면: 세 에이전트의 감지 상태, 허용 도구, 회사 아이콘이 보인다', agents && agents.states.length === 3 && agents.states.filter((s) => s === '감지됨').length === Number(agents.count.split('개')[0]) && agents.tools > 5 && agents.icons > 5, agents);
   await wait(400); // 탭을 바꾼 뒤 다시 그려질 때까지
   writeFileSync(join(out, '10-settings-agents.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const found = await sjs("(() => { const s = document.getElementById('nav-search'); s.value = 'Jev 키'; s.dispatchEvent(new Event('input')); const shown = [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).map((b) => b.dataset.tab); s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const crumb = document.getElementById('crumb').textContent; s.value = ''; s.dispatchEvent(new Event('input')); return { shown, crumb, after: [...document.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).length }; })()");
-  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 5, found);
+  check('설정 검색: "Jev 키"를 치면 계정만 남고 Enter로 열리며, 지우면 메뉴가 돌아온다', JSON.stringify(found.shown) === '["accounts"]' && found.crumb === '계정' && found.after === 9, found);
+  // ---- 설정 화면: 오류 기록 ----
+  await sjs("document.querySelector('[data-tab=errors]').click()");
+  const er = () => sjs("({ on: document.getElementById('er-send').checked, can: !document.getElementById('er-send').disabled, none: document.getElementById('er-none').hidden, rows: [...document.querySelectorAll('.report')].map((r) => r.textContent) })");
+  const erFirst = await until(async () => { const x = await er(); return x.can ? x : null; }, 10000);
+  check('오류 기록 탭: 보내기는 처음에 꺼져 있다', erFirst && !erFirst.on && erFirst.none, erFirst ?? await er());
+  const SECRET = '시험용 화면 오류 비밀값';
+  const throwInPage = () => sjs(`setTimeout(() => { throw new Error(${JSON.stringify(SECRET)}); }, 0); Promise.reject(new Error(${JSON.stringify(SECRET)})); 0`);
+  await throwInPage();
+  const broken = await sjs("window.__terrariumBridge.invoke('test:panic').then(() => '답함', (e) => e.message)");
+  const brokenTold = await until(async () => (await state()).asked.find((a) => /오류가 나 끝내지 못했습니다/.test(a.message)), 5000);
+  check('뒤에서 돌던 일이 죽으면 화면이 기다리지 않고 실패를 받고, 사용자에게 알린다', /오류가 나 끝내지 못했습니다/.test(broken) && Boolean(brokenTold), { broken, brokenTold });
+  const erRows = await until(async () => { await sjs("document.getElementById('er-refresh').click()"); await wait(200); const x = await er(); return x.rows.length >= 2 ? x.rows : null; }, 5000);
+  check('화면 오류와 panic이 기록에 남고 난 자리가 보인다', erRows?.some((t) => t.includes('화면 오류') && t.includes(SECRET)) && erRows.some((t) => /하던 일이 끊김.*rust\/shell\/src\/handlers\.rs:\d+/.test(t)), erRows);
+  await wait(1500);
+  check('꺼져 있으면 아무것도 보내지 않는다', reported.length === 0, reported.length);
+  await sjs("document.getElementById('er-send').click()");
+  await until(async () => (readPrefs().sendErrors === true ? true : null), 5000);
+  await wait(1500);
+  check('켜기 전의 기록은 보내지 않는다', reported.length === 0, reported.length);
+  await throwInPage();
+  await until(async () => (reported.length ? true : null), 8000);
+  const sentEvent = reported[0] && JSON.parse(reported[0].body.split('\n')[2]);
+  check('켠 뒤에 난 오류는 메시지 없이 보낸다', reported.length === 1 && reported[0].url === '/api/7/envelope/' && /sentry_key=smoke/.test(reported[0].auth) && sentEvent.tags.kind === 'screen' && !reported[0].body.includes('비밀값'), reported);
+  await sjs("document.querySelector('#tab-errors details').open = true; document.querySelector('main').scrollTop = 0");
+  await wait(300);
+  writeFileSync(join(out, '18-settings-errors.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs("document.getElementById('er-send').click()");
+  await until(async () => (readPrefs().sendErrors === false ? true : null), 5000);
+  await sjs("document.getElementById('er-clear').click()");
+  const erEmpty = await until(async () => { const x = await er(); return x.rows.length === 0 && !x.on ? x : null; }, 5000);
+  check('끄고 [모두 지우기]를 누르면 기록이 없어진다', Boolean(erEmpty), erEmpty ?? await er());
+  // 일부러 낸 오류는 아래의 "화면 오류 없음" 검사에서 뺀다
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes(SECRET)) errors.splice(i, 1);
   await sjs("document.querySelector('[data-tab=agents]').click()");
   await sjs("document.getElementById('ag-claude').open = false; document.getElementById('ag-agy').open = true; document.getElementById('gm-box').scrollIntoView({ block: 'center' })");
   await wait(300);
@@ -384,6 +444,78 @@ async function smoke() {
   await sjs("document.getElementById('gm-verify').click()");
   const verified = await until(async () => { const x = await sjs("({ text: document.getElementById('gm-result').textContent, verify: document.getElementById('gm-verify').disabled })"); return /실패: agy를 쓰지 않습니다/.test(x.text) && !x.verify ? x : null; }, 60000);
   check('[agy 확인하기]는 확인 명령을 돌려 결과를 화면에 보이고 단추를 다시 켠다', Boolean(verified), verified ?? await sjs("document.getElementById('gm-result').textContent"));
+  // ---- 설정 화면: 역할마다 모델 고르기 ----
+  const saveModels = async () => { await sjs("document.getElementById('save').click()"); await wait(300); const text = await sjs("document.getElementById('confirm-detail').textContent"); await sjs("document.getElementById('confirm-yes').click()"); return text; };
+  const modelFile = () => { try { return JSON.parse(readFileSync(`${rowsRun}/models.local.json`, 'utf8')); } catch { return null; } };
+  const moRows = (tab) => sjs(`[...document.querySelectorAll('#tab-${tab} .mo-list > .agent')].map((r) => ({ id: r.dataset.company, name: r.querySelector('b').textContent, open: r.tagName === 'DETAILS', text: r.textContent }))`);
+  const moPick = (tab, id) => sjs(`document.querySelector('#tab-${tab} [data-key="${tab}/${id}"]').click()`);
+  await test('openSettings', 'worker');
+  const workerRows = await until(async () => { const x = await moRows('worker'); return x.length === 4 ? x : null; }, 20000);
+  check('워커 탭: 회사 넷이 모두 펼쳐지고, 연결 안 된 회사는 "비활성화"와 이유가 뜬다', workerRows && workerRows.map((r) => r.name).join() === 'Claude,Antigravity,Meta,OpenCode' && workerRows.every((r) => r.open) && /비활성화 · agy 확인 필요/.test(workerRows[1].text) && /Gemini Neon/.test(workerRows[1].text) && /비활성화 · API 키 없음/.test(workerRows[3].text) && !/비활성화/.test(workerRows[0].text + workerRows[2].text), workerRows);
+  await sjs("document.querySelectorAll('#tab-worker details').forEach((d) => { d.open = true; })");
+  await wait(200);
+  await moPick('worker', 'claude-haiku-5-5');
+  await moPick('worker', 'claude-opus-5-6');
+  await moPick('worker', 'meta/muse-spark-1.3-contributor');
+  const third = await sjs("document.querySelector('#tab-worker [data-key=\"worker/claude-fable-5-2\"]').disabled");
+  writeFileSync(join(out, '15-settings-worker.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await sjs('window.__alert = undefined; window.alert = (m) => { window.__alert = m; };');
+  await saveModels();
+  const refused = await until(() => sjs('window.__alert ?? null'), 20000);
+  check('권한이 없는 모델은 저장하지 않고 이유를 보인다. 회사마다 둘까지만 체크된다', third === true && /muse-spark-1\.3-contributor/.test(refused ?? '') && modelFile() === null && (await attached()), { third, refused });
+  await moPick('worker', 'meta/muse-spark-1.3-contributor');
+  const workerText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('고른 워커 모델이 그 실행 폴더의 models.local.json에 적힌다', modelFile()?.workers?.claude?.쉬움 === 'claude-sonnet-5-5' && modelFile().workers.claude.어려움 === 'claude-opus-5-6' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && !modelFile().workers.opencode && !modelFile().workers.gemini && /쓰지 않음: Antigravity, OpenCode/.test(workerText), { workerText, file: modelFile() });
+  // OpenCode: 검색해서 고르고, 연결하기 전에도 저장된다
+  const openLines = () => sjs("({ shown: [...document.querySelectorAll('#tab-worker [data-company=opencode] .mo-model')].filter((l) => !l.hidden).map((l) => l.querySelector('span').textContent), count: document.querySelector('#tab-worker .mo-search span')?.textContent })");
+  const search = (q) => sjs(`{ const i = document.querySelector('#tab-worker [data-key="worker/opencode/search"]'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); }`);
+  await test('openSettings', 'worker');
+  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("document.getElementById('dirty').hidden")) ? true : null), 20000);
+  await sjs("document.querySelector('#tab-worker [data-company=opencode]').open = true");
+  await wait(200);
+  await search('KIMI pro');
+  const one = await openLines();
+  await moPick('worker', 'opencode-go/kimi-k3.1-pro');
+  await search('glm');
+  const kept = await openLines();
+  await sjs("document.querySelector('#tab-worker .mo-search').scrollIntoView({ block: 'center' })");
+  await wait(200);
+  writeFileSync(join(out, '17-settings-opencode-search.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const openText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('OpenCode는 검색해서 고르고, 체크한 것은 검색과 상관없이 보이며, 연결 전에도 저장된다', one.shown.join() === 'kimi-k3.1-pro' && one.count === '1개 찾음' && kept.shown.join() === 'glm-5.3,kimi-k3.1-pro' && modelFile()?.workers?.opencode?.모두 === 'opencode-go/kimi-k3.1-pro' && modelFile().workers.muse?.모두 === 'meta/muse-spark-1.3' && /아직 연결 안 됨: OpenCode/.test(openText), { one, kept, openText, file: modelFile() });
+  await test('openSettings', 'coordinator');
+  await wait(900); // 앞에서 그린 목록이 아니라 다시 읽은 목록을 보게
+  const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
+  const coRow = (name) => coRows?.find((r) => r.text.includes(name))?.text ?? '';
+  check('코디네이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', coRows && coRows[0].open && /연결됨 · 사용 안 함/.test(coRow('Meta')) && /비활성화.*계정에서 연결/.test(coRow('OpenCode')) && /아직 열지 않았습니다/.test(coRow('Antigravity')), coRows);
+  await sjs("document.querySelector('#tab-coordinator details').open = true");
+  await wait(200);
+  await moPick('coordinator', 'claude-opus-5-6');
+  writeFileSync(join(out, '16-settings-coordinator.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const coText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  const again = await until(async () => { const x = await debug(); return x && x.term === 'running' ? x : null; }, 15000);
+  check('코디네이터 모델을 저장하면 터미널이 다시 뜬다', modelFile()?.coordinator === 'claude-opus-5-6' && Boolean(modelFile()?.workers) && /다시 뜹니다\. 대화는 이어집니다/.test(coText) && Boolean(again), { coText, file: modelFile() });
+  // 오퍼레이터: 연결된 다른 회사도 고를 수 있고, 연결 전인 회사와 아직 열지 않은 회사는 고를 수 없다
+  await test('openSettings', 'operator');
+  await wait(900);
+  const opRows = await until(async () => { const x = await moRows('operator'); return x.length === 4 ? x : null; }, 20000);
+  const opRow = (name) => opRows?.find((r) => r.text.includes(name))?.text ?? '';
+  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /아직 열지 않았습니다/.test(opRow('Antigravity')), opRows);
+  await sjs("document.querySelector('#tab-operator details[data-company=muse]').open = true");
+  await wait(200);
+  await moPick('operator', 'meta/muse-spark-1.3');
+  await wait(200);
+  writeFileSync(join(out, '18-settings-operator.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const opText = await saveModels();
+  await until(async () => ((await attached()) ? null : true), 20000);
+  check('오퍼레이터를 Meta 모델로 저장하면 적히고, 조사는 Claude로 한다고 알린다', modelFile()?.operator === 'meta/muse-spark-1.3' && modelFile().coordinator === 'claude-opus-5-6' && /muse-spark-1\.3 \(다음 하달부터\. 조사는 Claude로 합니다\)/.test(opText), { opText, file: modelFile() });
+  await test('openSettings', 'agents');
+  await wait(900); // 설정이 저장된 값을 다시 읽을 때까지
+  const usedLine = await until(async () => { const x = await sjs("document.querySelector('#ag-claude .models').parentElement.textContent"); return /이 실행 폴더/.test(x) ? x : null; }, 20000);
+  check('에이전트 탭의 워커 모델은 이 실행 폴더에서 고른 것이다', /claude-opus-5-6/.test(usedLine ?? '') && !/haiku/.test(usedLine ?? ''), usedLine);
   // ---- 설정 화면: 오퍼레이터 컴퓨터 ----
   await sjs("document.querySelector('[data-tab=computers]').click(); document.getElementById('pc-add').click(); document.getElementById('pc-add').click()");
   const pcFill = (rows) => sjs(`(() => { const rows = ${JSON.stringify(rows)}; [...document.querySelectorAll('.computer')].forEach((row, i) => [...row.querySelectorAll('input')].forEach((input, j) => { if (rows[i]) { input.value = rows[i][j]; input.dispatchEvent(new Event('input')); } })); })()`);
@@ -422,6 +554,16 @@ async function smoke() {
   await test('openSettings', 'computers');
   await wait(900);
   await until(async () => (await sjs("document.getElementById('rm-where').value")) === '작업실 PC', 15000);
+  // 오퍼레이터 서버: 다른 컴퓨터를 고른 뒤에만 보이고, 누를 때만 확인하며, 닿지 못하면 까닭을 보인다
+  const sv = () => sjs("({ hidden: document.getElementById('sv-box').hidden, quiet: document.getElementById('sv-state').hidden, busy: document.getElementById('sv-check').disabled, says: document.getElementById('sv-state').textContent })");
+  const svFirst = await until(async () => { const x = await sv(); return x.hidden ? null : x; }, 10000);
+  check('오퍼레이터 서버 칸은 켤 것 없이 보이고, 누르기 전에는 확인하지 않는다', svFirst?.quiet === true && !svFirst.busy, svFirst);
+  await sjs("document.getElementById('sv-check').click()");
+  const svSeen = await until(async () => { const x = await sv(); return /닿지 못함/.test(x.says) ? x : null; }, 30000);
+  check('[지금 확인]은 서버를 보고, 닿지 못하면 까닭을 보인다', /닿지 못함\n.*닿지 못했습니다/.test(svSeen?.says ?? '') && !svSeen.busy, svSeen ?? await sv());
+  await sjs("document.getElementById('sv-box').scrollIntoView({ block: 'end' })");
+  await wait(300);
+  writeFileSync(join(out, '15-settings-server.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const [pcW, pcH] = await test('size');
   await test('resize', [720, 520]);
   await wait(700);

@@ -8,7 +8,7 @@ use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{GetLastError, LocalFree, ERROR_ALREADY_EXISTS, FILETIME, HLOCAL, HWND, LPARAM, LRESULT, RECT, SYSTEMTIME, WPARAM};
 use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
-use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use windows::Win32::UI::Controls::{TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW, TD_INFORMATION_ICON, TD_WARNING_ICON};
@@ -227,6 +227,19 @@ impl Safe for SafeStorage {
             _ => dpapi(bytes, false)?,
         };
         String::from_utf8(plain).map_err(|e| e.to_string())
+    }
+}
+
+/// Windows 버전("10.0.26300"). 읽지 못하면 "0"
+pub fn os_version() -> String {
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn RtlGetVersion(info: *mut OSVERSIONINFOW) -> i32;
+    }
+    let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
+    match unsafe { RtlGetVersion(&mut info) } {
+        0 => format!("{}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber),
+        _ => "0".into(),
     }
 }
 

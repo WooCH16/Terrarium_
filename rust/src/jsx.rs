@@ -24,14 +24,6 @@ pub fn get<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.as_object().and_then(|o| o.get(key))
 }
 
-pub fn get_path<'a>(v: &'a Value, keys: &[&str]) -> Option<&'a Value> {
-    let mut cur = v;
-    for k in keys {
-        cur = get(cur, k)?;
-    }
-    Some(cur)
-}
-
 /// 자바스크립트의 숫자 → 문자열(정수는 정수로).
 fn js_number(n: &serde_json::Number) -> String {
     if let Some(i) = n.as_i64() {

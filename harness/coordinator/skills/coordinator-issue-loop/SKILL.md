@@ -31,7 +31,7 @@ description: 사용자가 "이슈 loop 7일", "이슈 loop N일 하겠다"처럼
 ① **상태 점검.** 하달 기록(`handoffs/h<N>/session.json`, `dispatch.json`)을 읽는다.
    - `endedAt`이 없는 하달이 2시간 넘게 이어지면 "멈춘 하달"로 기록하고 이번에는 새로 하달하지 않는다(`stop-operator`는 사용자에게 묻고 한다).
    - 지난 점검 뒤에 `막힘`·`거부목록`이 된 이슈가 있으면 기록한다. 모음 보고 한도(`coordinator-exceptions`)를 넘으면 사용자에게 알린다.
-   - 지금 돌고 있는 하달이 있으면 ③·④는 하지 않는다(하달은 한 번에 하나).
+   - 지금 돌고 있는 하달이 있으면 ③·④는 하지 않는다(loop는 사용자가 보지 않는 동안 도니 하달을 겹치지 않는다).
 
 ② **사용자 결정 받기.** `gh issue list --repo {{REPO}} --label 결정필요 --state open --json number,title,body,comments`로 결정 이슈를 읽는다.
    - 결정 이슈의 댓글은 사용자의 답이다(하네스는 결정 이슈에 댓글을 달지 않는다). 댓글이 없으면 아직 기다린다.

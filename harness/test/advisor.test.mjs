@@ -93,6 +93,6 @@ test('결정 8-27: 주관적 지시는 대리 기준으로 바꾸고 원래 목�
   assert.match(proposal, /결정 8-27/);
   const panel = read('../advisor/skills/advisor-panel/SKILL.md');
   assert.match(panel, /\| c \|[^\n]*대리 기준[^\n]*8-27/);
-  assert.match(read('../../docs/advisor.md'), /주관적 지시의 완료 기준\(결정 8-27\)/);
+  assert.match(read('../../docs/design/advisor.md'), /주관적 지시의 완료 기준\(결정 8-27\)/);
   assert.match(read('../../docs/checks/owner-decisions.md'), /^\| 8-27 \| 주관적 지시의 완료 기준 \|.*\| 2026-11-22 대화, run-18 h22 \|/m);
 });

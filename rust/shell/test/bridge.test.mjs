@@ -1,12 +1,12 @@
 // window.terrarium 계약: rust/shell/src/preload.js(wry)가 bridge-contract.json에 적힌 이름의 함수를 갖고,
 // 적힌 채널에 적힌 인자를 보내고, 적힌 채널의 알림을 받는지 본다. 앱을 띄우지 않는다.
-// 계약은 Electron 판(app/preload.cjs)에서 뽑은 것이다. preload.cjs가 있는 동안에는 그것도 계약과 같은지 본다.
+// 처음 계약은 Electron 판(0.3.15까지)에서 뽑았다. 통로를 더하거나 바꿀 때는 --freeze로 다시 뽑고 달라진 줄을 눈으로 본다.
 //   node --test rust/shell/test/bridge.test.mjs
-//   node rust/shell/test/bridge.test.mjs --freeze   (preload.cjs에서 계약을 다시 뽑는다)
+//   node rust/shell/test/bridge.test.mjs --freeze   (preload.js에서 계약을 다시 뽑는다)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,24 +15,6 @@ const root = join(here, '..', '..', '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const contractFile = join(here, 'bridge-contract.json');
 const BASE = 'app://base/@xterm';
-const ELECTRON = 'app/preload.cjs';
-const noElectron = existsSync(join(root, ELECTRON)) ? false : 'app/preload.cjs가 없다(Electron 판을 지움)';
-
-function electron() {
-  const sent = [];
-  const listeners = new Map();
-  let api;
-  const ipcRenderer = {
-    invoke: (channel, arg) => { sent.push({ kind: 'invoke', channel, arg }); return Promise.resolve(); },
-    send: (channel, arg) => sent.push({ kind: 'send', channel, arg }),
-    sendSync: () => BASE,
-    on: (channel, fn) => { if (!listeners.has(channel)) listeners.set(channel, new Set()); listeners.get(channel).add(fn); },
-    removeListener: (channel, fn) => listeners.get(channel)?.delete(fn),
-  };
-  const contextBridge = { exposeInMainWorld: (_name, value) => { api = value; } };
-  vm.runInNewContext(read(ELECTRON), { require: () => ({ contextBridge, ipcRenderer }) });
-  return { api, sent, emit: (channel, payload) => { for (const fn of listeners.get(channel) ?? []) fn({}, payload); } };
-}
 
 function shell() {
   const sent = [];
@@ -83,7 +65,7 @@ function listens(make, label) {
 }
 
 if (process.argv.includes('--freeze')) {
-  writeFileSync(contractFile, `${JSON.stringify(describe(electron()), null, 2)}\n`);
+  writeFileSync(contractFile, `${JSON.stringify(describe(shell()), null, 2)}\n`);
   console.log(`계약을 다시 뽑았습니다: ${contractFile}`);
   process.exit(0);
 }
@@ -112,9 +94,4 @@ test('화면이 다리를 바꾸지 못한다', () => {
 test('보내는 채널마다 Rust에 처리기가 있다', () => {
   const handlers = read('rust/shell/src/handlers.rs');
   for (const { channel } of Object.values(contract.sends).flat()) assert.ok(new RegExp(`"${channel}"( \\| "[a-z:-]+")* =>|\\| "${channel}" =>`).test(handlers), channel);
-});
-
-test('Electron 판의 다리도 계약과 같다', { skip: noElectron }, () => {
-  assert.deepEqual(describe(electron()), contract);
-  listens(electron, 'electron');
 });

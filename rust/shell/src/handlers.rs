@@ -1,4 +1,5 @@
-//! 화면이 부르는 통로(app/main.js의 ipcMain)와 관제탑 흐름·미리보기·터미널.
+//! 화면이 부르는 통로와 관제탑 흐름·미리보기·터미널.
+use crate::report::{note, or_if_broken, Answer, BROKEN};
 use crate::{fwd, term, win, App, Remembered, Term, UserEvent, View};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowHandle, WindowsDisplayHandle};
 use serde_json::{json, Value};
@@ -6,13 +7,16 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopWindowTarget;
 use terrarium_harness::app::flow::FlowTracker;
+use terrarium_harness::app::models as choice;
+use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
-use terrarium_harness::app::{status, ui};
+use terrarium_harness::app::{projects, status, ui};
 #[cfg(feature = "testhooks")]
 use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
+use terrarium_harness::port::models;
 use terrarium_harness::port::remote;
 use terrarium_harness::port::sys;
 
@@ -24,6 +28,19 @@ pub struct TermSpec {
     pub env: Vec<(String, String)>,
     pub size: (u16, u16),
     pub settings_file: String,
+    /// 이 실행 폴더에서 고른 코디네이터 모델
+    pub model: Option<String>,
+}
+
+impl TermSpec {
+    /// Claude가 아닌 모델이면 하네스의 pi-coordinator가 Pi를 띄운다(ADR 0024)
+    fn via_pi(&self) -> bool {
+        self.model.as_deref().is_some_and(|m| !models::is_claude_id(m))
+    }
+}
+/// 이어 열 대화를 기억하는 이름. 도구가 다르면 대화 파일도 달라 따로 기억한다
+fn session_key(run: &str, via_pi: bool) -> String {
+    if via_pi { format!("{run}#pi") } else { run.to_string() }
 }
 
 type Reply = Box<dyn FnOnce(&mut App, Value) + Send>;
@@ -47,7 +64,7 @@ fn basename(path: &str) -> String {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_string()
 }
 
-/// 설정 화면의 에이전트 목록(app/lib/agents.mjs와 같은 값). 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
+/// 설정 화면의 에이전트 목록. 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
 fn agent_list(env: &Env, harness: &str) -> Value {
     let config: Value = std::fs::read_to_string(format!("{harness}/operator/operator.config.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
     let agents: Vec<Value> = ["claude", "agy", "pi"]
@@ -128,7 +145,7 @@ impl App {
             let _ = proxy.send_event(UserEvent::Do(Box::new(move |app, target| done(app, target, result))));
         });
     }
-    fn prefs_file(&self) -> String {
+    pub(crate) fn prefs_file(&self) -> String {
         format!("{}/prefs.json", self.paths.data)
     }
     pub fn prefs(&self) -> Value {
@@ -136,7 +153,7 @@ impl App {
     }
     fn write_prefs(&self, patch: Value) {
         if let Err(e) = svc::write_prefs(&self.prefs_file(), &patch) {
-            eprintln!("설정을 적지 못함: {e}");
+            note(Kind::Settings, &format!("설정을 적지 못함: {e}"));
         }
     }
     fn known_runs(&self) -> Vec<String> {
@@ -231,7 +248,7 @@ impl App {
         entry.at = Some(Instant::now());
         entry.value = None;
         entry.waiting.push(then);
-        self.background(work, move |app, _, value| {
+        self.background(move || or_if_broken(work, Value::Null), move |app, _, value| {
             let entry = app.remembered.entry(key).or_insert_with(Remembered::default);
             entry.value = Some(value.clone());
             for waiting in std::mem::take(&mut entry.waiting) {
@@ -343,7 +360,12 @@ impl App {
         let generation = self.term_generation;
         let session = resume.clone().unwrap_or_else(win::uuid);
         let mut args = spec.pre_args.clone();
-        args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file));
+        if spec.via_pi() {
+            // 있으면 이어 열고 없으면 만든다
+            args.extend(["pi-coordinator", "--status", &self.status_file(), "--session-id", &session].map(str::to_string));
+        } else {
+            args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref()));
+        }
         let data = self.proxy.clone();
         let exit = self.proxy.clone();
         let pty = term::spawn(
@@ -359,10 +381,10 @@ impl App {
                 let _ = exit.send_event(UserEvent::Do(Box::new(move |app, _| app.term_exit(generation, code))));
             },
         )?;
-        let run = spec.run.clone();
+        let (run, key) = (spec.run.clone(), session_key(&spec.run, spec.via_pi()));
         self.term = Some(Term { pty, generation, head: String::new(), resuming: resume.is_some(), spec });
         let mut sessions = self.prefs().get("sessions").and_then(Value::as_object).cloned().unwrap_or_default();
-        sessions.insert(run.clone(), json!(session));
+        sessions.insert(key, json!(session));
         self.write_prefs(json!({ "sessions": sessions }));
         Ok(json!({ "ok": true, "run": run, "resumed": resume.is_some() }))
     }
@@ -393,7 +415,7 @@ impl App {
         if self.term.is_some() {
             return reply(self, json!({ "ok": true, "running": true }));
         }
-        let no_run = || json!({ "ok": false, "error": "실행 폴더가 없습니다. 왼쪽 목록 맨 아래 [설정]의 설치 탭에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요." });
+        let no_run = || json!({ "ok": false, "error": "실행 폴더가 없습니다. 오른쪽 위 톱니 → [설정 열기]의 실행 폴더 설치에서 설치하거나 기존 폴더를 고른 뒤 [저장]하세요." });
         if self.current_run().is_none() {
             return reply(self, no_run());
         }
@@ -405,23 +427,29 @@ impl App {
             let prefs = app.prefs();
             let Some(run) = app.allowed_run(prefs.get("currentRun")) else { return reply(app, no_run()) };
             if ui::preflight_state(&prefs, &app.version) != "passed" {
-                return reply(app, json!({ "ok": false, "error": "사전 점검을 먼저 통과하세요. 왼쪽 목록 맨 아래 [설정]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다)." }));
+                return reply(app, json!({ "ok": false, "error": "사전 점검을 먼저 통과하세요. 오른쪽 위 톱니 → [설정 열기]의 계정 탭에서 합니다(워커 모델 계정 1곳 이상과 Jev 키가 필요합니다)." }));
             }
-            let Some((bin, pre_args)) = app.claude_bin() else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
+            let model = match models::role_model(&run, "coordinator") {
+                Ok(m) => m,
+                Err(e) => return reply(app, json!({ "ok": false, "error": e })),
+            };
+            let via_pi = model.as_deref().is_some_and(|m| !models::is_claude_id(m));
+            let found = if via_pi { Some((app.harness_exe(), Vec::new())) } else { app.claude_bin() };
+            let Some((bin, pre_args)) = found else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
             if app.term.is_some() {
                 return reply(app, json!({ "ok": true, "running": true }));
             }
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
             extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
-            if pre_args.is_empty() {
+            if pre_args.is_empty() && !via_pi {
                 extra.push(("HARNESS_CLAUDE_BIN".into(), bin.clone()));
             }
             for (k, v) in extra {
                 env.retain(|(name, _)| !name.eq_ignore_ascii_case(&k));
                 env.push((k, v));
             }
-            let resume = if truthy(arg.get("fresh")) { None } else { prefs.get("sessions").and_then(|s| s.get(run.as_str())).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
+            let resume = if truthy(arg.get("fresh")) { None } else { prefs.get("sessions").and_then(|s| s.get(session_key(&run, via_pi))).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
             // 앱이 더하는 설정: statusline 명령 하나. 실행 폴더의 훅·권한 설정은 그대로다
             let settings_file = format!("{}/coordinator-settings.json", app.paths.data);
             let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();
@@ -431,7 +459,7 @@ impl App {
                 return reply(app, json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             }
             let number = |k: &str, d: u16| arg.get(k).and_then(Value::as_u64).filter(|n| *n > 0 && *n <= 500).map_or(d, |n| n as u16);
-            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file };
+            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file, model };
             let result = app.start_term(spec, resume).unwrap_or_else(|e| json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             reply(app, result);
         }));
@@ -482,7 +510,7 @@ impl App {
         }
         let saved = self.prefs().get("designatedRepo").and_then(Value::as_str).filter(|r| svc::is_repo_name(r)).map(str::to_string);
         let job = self.preflight_job(saved);
-        self.background(job, |app, _, r| {
+        self.background(move || or_if_broken(job, json!({ "ok": false, "error": BROKEN })), |app, _, r| {
             let (passed, failed) = recheck_outcome(&r);
             if let Some(ok) = passed {
                 app.write_prefs(svc::preflight_record(ok, &app.version));
@@ -635,13 +663,17 @@ impl App {
             return;
         }
         match message.get("id").and_then(Value::as_u64) {
-            Some(id) => self.invoke(&channel, arg, Box::new(move |app, value| app.reply(view, id, Ok(value)))),
+            Some(id) => {
+                let answer = Answer::new(self, view, id);
+                self.invoke(&channel, arg, Box::new(move |app, value| answer.give(app, value)));
+            }
             None => self.send(&channel, arg),
         }
     }
 
     fn send(&mut self, channel: &str, arg: Value) {
         match channel {
+            "reports:error" => self.screen_error(&arg),
             "term:input" => {
                 let Some(data) = arg.as_str().filter(|d| d.encode_utf16().count() <= 100_000) else { return };
                 let (line, forward, fire) = ui::scan_testgo(&self.test_line, data);
@@ -753,9 +785,36 @@ impl App {
                 }
                 self.verifying = true;
                 let harness = self.paths.harness.clone();
-                self.background(move || svc::verify_agy(&run, &harness, &status::pid_alive, &svc::run), |app, _, v| {
+                self.background(move || or_if_broken(|| svc::verify_agy(&run, &harness, &status::pid_alive, &svc::run), json!({ "ok": false, "output": BROKEN })), |app, _, v| {
                     app.verifying = false;
                     reply(app, v);
+                });
+            }
+            "models:get" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "supported": true, "error": NO_RUN })) };
+                let (harness, env, keys) = (self.paths.harness.clone(), self.env.clone(), self.keys_env());
+                self.background(move || choice::state(&choice::Ask { run: &run, harness: &harness, env: &env, keys: &keys, exec: &svc::run }, &status::pid_alive), |app, _, v| reply(app, v));
+            }
+            "models:set" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let (harness, env, keys) = (self.paths.harness.clone(), self.env.clone(), self.keys_env());
+                let pick = field("pick").unwrap_or(Value::Null);
+                let folder = run.clone();
+                self.background(move || choice::save(&choice::Ask { run: &run, harness: &harness, env: &env, keys: &keys, exec: &svc::run }, &status::pid_alive, &pick), move |app, _, r| {
+                    if let Err(e) = r {
+                        return reply(app, json!({ "ok": false, "error": e }));
+                    }
+                    // 코디네이터의 모델이 바뀌었으면 터미널을 다시 띄운다. 대화는 이어 연다
+                    let now = models::role_model(&folder, "coordinator").unwrap_or_default();
+                    if app.term.as_ref().is_some_and(|t| t.spec.run == folder && t.spec.model != now) {
+                        // 도구가 바뀌면 앞 도구가 남긴 모델과 한도를 보이지 않는다
+                        if app.term.as_ref().is_some_and(|t| t.spec.via_pi()) != now.as_deref().is_some_and(|m| !models::is_claude_id(m)) {
+                            let _ = std::fs::remove_file(app.status_file());
+                        }
+                        app.stop_term();
+                        app.to_tower("term:retry", &json!({ "stopped": true }));
+                    }
+                    reply(app, json!({ "ok": true }));
                 });
             }
             "workers:limit" => {
@@ -786,6 +845,30 @@ impl App {
                     reply(self, json!({ "folders": folders, "current": current }));
                 }
             }
+            // 모든 프로젝트 화면: 아는 실행 폴더마다의 상태. 기록 파일만 읽는다
+            "projects:list" => {
+                let (runs, current, live) = (self.known_runs(), self.current_run(), self.term.is_some());
+                let work = move || {
+                    let one = |run: &String| {
+                        let mut p = projects::read_project(run, &status::pid_alive, sys::now_ms());
+                        p["name"] = json!(basename(run));
+                        p["current"] = json!(current.as_ref() == Some(run));
+                        p
+                    };
+                    json!({ "projects": runs.iter().map(one).collect::<Vec<_>>(), "live": live })
+                };
+                self.background(work, |app, _, v| reply(app, v));
+            }
+            "projects:titles" => {
+                let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "ok": false, "error": NO_RUN })) };
+                let numbers = arg.get("numbers").and_then(Value::as_array).cloned().unwrap_or_default();
+                self.background(move || projects::read_titles(&run, &numbers, &gh), |app, _, r| {
+                    reply(app, match r {
+                        Ok(titles) => json!({ "ok": true, "titles": titles }),
+                        Err(e) => json!({ "ok": false, "error": e }),
+                    })
+                });
+            }
             "runs:add" => self.pick_run_folder(reply),
             "folders:pick" => self.pick_run_folder(Box::new(move |app, r| {
                 let out = if truthy(r.get("ok")) {
@@ -812,12 +895,18 @@ impl App {
             },
             "app:info" => {
                 let run = self.current_run();
+                // Claude가 아닌 모델을 고른 폴더는 Pi로 돈다(ADR 0024)
+                let other = run.as_deref().and_then(|r| models::role_model(r, "coordinator").ok().flatten()).filter(|m| !models::is_claude_id(m));
+                if let (Some(run), Some(model)) = (&run, other) {
+                    let name = model.split('/').next_back().unwrap_or_default();
+                    return reply(self, json!({ "user": basename(run), "sub": format!("Pi · {name}"), "product": "Pi", "version": "", "model": model, "claude": false }));
+                }
                 let line = self.status_line();
                 let finish = move |app: &mut App, version: String| {
                     let v = if version.is_empty() { "모름".to_string() } else { format!("v{version}") };
                     let model = line.get("model").filter(|m| !m.is_null()).cloned().unwrap_or_else(|| json!("모름(코디네이터가 한 번 답하면 보입니다)"));
                     let sub = if version.is_empty() { "Claude Code".to_string() } else { format!("Claude Code v{version}") };
-                    reply(app, json!({ "user": run.as_deref().map(basename).unwrap_or_else(|| "실행 폴더 없음".into()), "sub": sub, "product": "Claude Code", "version": v, "model": model }));
+                    reply(app, json!({ "user": run.as_deref().map(basename).unwrap_or_else(|| "실행 폴더 없음".into()), "sub": sub, "product": "Claude Code", "version": v, "model": model, "claude": true }));
                 };
                 if let Some(version) = self.status_line().get("version").filter(|v| !v.is_null()).map(|v| js_str(Some(v))) {
                     return finish(self, version);
@@ -970,12 +1059,30 @@ impl App {
             "term:start" => self.term_start(arg.clone(), reply),
             "agents:list" => reply(self, agent_list(&self.env, &self.paths.harness)),
             "settings:open" => {
-                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["agents", "accounts", "computers", "install", "progress"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
+                let tab = field("tab").and_then(|t| t.as_str().map(str::to_string)).filter(|t| ["coordinator", "operator", "worker", "agents", "accounts", "computers", "install", "progress", "errors"].contains(&t.as_str())).unwrap_or_else(|| "accounts".into());
                 self.open_settings(&tab, None);
                 reply(self, json!({ "ok": true }));
             }
             "settings:close" => {
                 self.close_settings();
+                reply(self, json!({ "ok": true }));
+            }
+            "reports:get" => {
+                let state = self.reports_state();
+                reply(self, state);
+            }
+            "reports:set" => {
+                let result = self.reports_set(field("on") == Some(Value::Bool(true)));
+                reply(self, result);
+            }
+            "reports:clear" => {
+                self.reports_clear();
+                reply(self, json!({ "ok": true }));
+            }
+            "reports:open" => {
+                if let Some(dir) = self.reports_dir() {
+                    self.open_url(&dir);
+                }
                 reply(self, json!({ "ok": true }));
             }
             "computers:get" => {
@@ -1015,6 +1122,13 @@ impl App {
                     Ok(()) => json!({ "ok": true }),
                     Err(e) => json!({ "ok": false, "error": e }),
                 });
+            }
+            // 떠 있는지만 본다. 띄우는 것은 하달이고, 다 끝나면 서버가 스스로 내려간다(ADR 0022)
+            "server:check" => {
+                let Ok(Some(target)) = remote::read_target(&self.remote_file()) else { return reply(self, Value::Null) };
+                let (exe, env) = (self.harness_exe(), self.env.clone());
+                let look = move || remote::server_look(&target, &exe, &env, false);
+                self.background(move || or_if_broken(look, json!({ "state": "failed", "why": BROKEN })), |app, _, v| reply(app, v));
             }
             "remote:check" => {
                 let name = field("name").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
@@ -1133,6 +1247,8 @@ impl App {
                 }
                 reply(self, Value::Null);
             }
+            // 뒤에서 도는 일이 죽는 것을 흉내 낸다
+            "test:panic" => self.background(|| panic!("시험용 panic"), |app, _, ()| reply(app, Value::Null)),
             "test:openSettings" => {
                 self.open_settings(arg.as_str().unwrap_or("accounts"), None);
                 reply(self, Value::Null);

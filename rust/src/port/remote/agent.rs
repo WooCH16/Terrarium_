@@ -2,16 +2,21 @@
 //! 하달은 고치지 않은 run-operator를 분리 실행한다. 연결이 끊겨도 하달은 계속 돈다.
 //! 토큰은 begin의 머리로만 들어와 자식의 환경 변수로만 나간다. 파일에 쓰지 않는다.
 use super::files::{self, git, handoff_refs, is_handoff, is_safe_rel, sha256, write_file};
+use super::secrets::{CLAUDE_TOKEN, CLAUDE_WORKER_TOKEN};
 use super::wire::{recv, send, Msg};
 use crate::jsx::{get, js_str};
 use crate::port::background::{last_wait_file, start_and_wait, wait_for, Entry, Start, Waited};
+use crate::port::cmd::run_operator::edit_no_report;
 use crate::port::exec::{exec_file, Env, Opts};
 use crate::port::launch::{cleanup_handoff, default_git, fwd, handoff_running, is_stopped};
+use crate::port::config::LOCAL_CONFIG_NAME;
 use crate::port::model_exec::launcher;
+use crate::port::models::MODELS_FILE;
 use crate::port::sys;
+use crate::port::worker_slots::{setting_file, write_setting};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -25,9 +30,24 @@ fn hex(s: &str, len: usize) -> bool {
     s.len() == len && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-struct Agent {
-    root: String,
-    env: Env,
+pub struct Agent {
+    pub root: String,
+    pub env: Env,
+    /// 오퍼레이터 서버 안이면 그 서버가 뜬 시각(server.rs)
+    pub server: Option<String>,
+}
+
+/// 이 실행 폴더에서 도는 하달
+fn running(run: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(format!("{run}/handoffs")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.retain(|h| is_handoff(h) && handoff_running(run, h));
+    names
+}
+
+/// 이 컴퓨터의 모든 실행 폴더에서 도는 하달
+pub fn running_all(root: &str) -> Vec<Value> {
+    let runs = std::fs::read_dir(format!("{root}/runs")).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    runs.flat_map(|id| running(&format!("{root}/runs/{id}")).into_iter().map(move |h| json!({ "run": id, "handoff": h }))).collect()
 }
 
 impl Agent {
@@ -57,6 +77,11 @@ impl Agent {
         out.insert("memoryMb".into(), json!([total / 1_048_576, free / 1_048_576]));
         out.insert("cores".into(), json!(sys::cores()));
         Value::Object(out)
+    }
+
+    /// 서버의 상태: 언제 떴고 무엇이 도는가. 모델이나 GitHub를 부르지 않는다.
+    fn status(&self) -> Value {
+        json!({ "pid": std::process::id(), "startedAt": self.server, "handoffs": running_all(&self.root) })
     }
 
     /// 하네스 파일 목록을 받아 없거나 다른 것의 이름을 돌려준다. 실행 파일은 자기 자신과 같으면 복사한다.
@@ -102,7 +127,8 @@ impl Agent {
         Ok(json!({ "main": main }))
     }
 
-    fn begin(&self, m: &Msg) -> Result<Value, String> {
+    /// 토큰이 들어오는 유일한 부탁이다. 계속 떠 있는 서버는 받지 않고, 연결과 함께 끝나는 프로세스가 처리한다(server.rs의 relay).
+    pub fn begin(&self, m: &Msg) -> Result<Value, String> {
         let (head, run, handoff) = (&m.head, self.run_dir(&m.head)?, Agent::handoff(&m.head)?);
         let (harness, project) = (self.harness_dir(head)?, self.project(&run, head)?);
         let refs = head.get("refs").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -112,6 +138,13 @@ impl Agent {
         }
         if handoff_running(&run, &handoff) {
             return Err(format!("원격에서 {handoff}가 아직 돌고 있습니다."));
+        }
+
+        // 도는 하달은 이 폴더의 harness.json을 읽는다. 그사이 앱이 바뀌었으면 끝날 때까지 기다린다
+        let old = std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|c| text(&c, "harnessDir")).unwrap_or_default();
+        let others = running(&run);
+        if !others.is_empty() && !old.is_empty() && old != harness {
+            return Err(format!("앱이 업데이트됐는데 원격에서 {}가 옛 버전으로 아직 돌고 있습니다. 그 하달이 끝난 뒤 다시 하달하세요.", others.join(", ")));
         }
 
         // 대상 프로젝트: main을 체크아웃하지 않아야 다음에 main을 옮길 수 있다
@@ -142,11 +175,26 @@ impl Agent {
         });
         let pretty = |v: &Value| serde_json::to_string_pretty(v).unwrap_or_default().into_bytes();
         write_file(&format!("{run}/harness.json"), &pretty(&config))?;
-        match head.get("local").filter(|v| v.is_object()) {
-            Some(local) => write_file(&format!("{run}/operator.local.json"), &pretty(local))?,
-            None => drop(std::fs::remove_file(format!("{run}/operator.local.json"))),
+        for (key, name) in [("local", LOCAL_CONFIG_NAME), ("models", MODELS_FILE)] {
+            match head.get(key).filter(|v| v.is_object()) {
+                Some(v) => write_file(&format!("{run}/{name}"), &pretty(v))?,
+                None => drop(std::fs::remove_file(format!("{run}/{name}"))),
+            }
         }
-        write_file(&format!("{run}/handoffs/no-report.json"), &pretty(head.get("noReport").filter(|v| v.is_object()).unwrap_or(&json!({}))))?;
+        match head.get("workerLimit").and_then(Value::as_i64) {
+            Some(n) => write_setting(&run, Some(n))?,
+            None => drop(std::fs::remove_file(setting_file(&run))),
+        }
+        // 결과 없음 횟수는 이 하달의 이슈만 맞춘다: 함께 도는 하달의 것은 그 하달이 적는다
+        let issues: Vec<String> = head.get("issues").and_then(Value::as_array).into_iter().flatten().map(|n| js_str(Some(n))).collect();
+        edit_no_report(&run, |all| {
+            for n in &issues {
+                match head.get("noReport").and_then(|r| r.get(n)) {
+                    Some(v) => drop(all.insert(n.clone(), v.clone())),
+                    None => drop(all.shift_remove(n)),
+                }
+            }
+        })?;
         for (h, train) in head.get("trains").and_then(Value::as_object).into_iter().flatten().filter(|(h, _)| is_handoff(h)) {
             write_file(&format!("{run}/handoffs/{h}/train.json"), &pretty(train))?;
         }
@@ -155,7 +203,7 @@ impl Agent {
         let entry = Entry { exe: format!("{harness}/{EXE}"), command: "run-operator".into(), script: "run-operator.mjs".into() };
         let env = self.child_env(&run, head);
         let mut said = Vec::new();
-        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true }, &mut |l| said.push(l.to_string()))?;
+        start_and_wait(Start { run: &run, harness_dir: &harness, entry: &entry, args: &args, env: &env, record: Some("last-wait"), wait_ms: Some(0.0), outside_job: true, most: None }, &mut |l| said.push(l.to_string()))?;
         let token = std::fs::read(last_wait_file(&run, "last-wait")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| text(&v, "token")).unwrap_or_default();
         if token.is_empty() {
             return Err("원격에서 하달을 시작하지 못했습니다.".into());
@@ -175,9 +223,13 @@ impl Agent {
             let up = k.to_uppercase();
             !(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "GITHUB_TOKEN", "HARNESS_RUN_DIR", "HARNESS_FOREGROUND", "HARNESS_BG_WAIT_MS", "HARNESS_OPERATOR_REMOTE"].contains(&up.as_str())
                 || up.starts_with("CLAUDE_CODE_")
+                || up == CLAUDE_WORKER_TOKEN
                 || tokens.contains_key(&up))
         });
         env.extend(tokens.iter().map(|(k, v)| (k.clone(), js_str(Some(v)))));
+        if let Some(v) = tokens.get(CLAUDE_TOKEN) {
+            env.insert(CLAUDE_WORKER_TOKEN.into(), js_str(Some(v)));
+        }
         env.insert("HARNESS_RUN_DIR".into(), run.into());
         // Pi는 저장된 로그인을 환경 변수보다 먼저 쓴다: 빈 설정 폴더를 준다
         env.insert("PI_CODING_AGENT_DIR".into(), format!("{}/pi", self.root));
@@ -265,11 +317,8 @@ impl Agent {
     /// 이 PC의 실행 폴더에 해당하는 원격 사본을 모두 지운다.
     fn clean(&self, head: &Value) -> Result<Value, String> {
         let run = self.run_dir(head)?;
-        for e in std::fs::read_dir(format!("{run}/handoffs")).into_iter().flatten().flatten() {
-            let h = e.file_name().to_string_lossy().into_owned();
-            if is_handoff(&h) && handoff_running(&run, &h) {
-                return Err(format!("{h}가 아직 돌고 있어 지우지 않았습니다."));
-            }
+        if let Some(h) = running(&run).first() {
+            return Err(format!("{h}가 아직 돌고 있어 지우지 않았습니다."));
         }
         match std::fs::remove_dir_all(&run) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("원격 사본을 지우지 못했습니다: {e}")),
@@ -292,40 +341,58 @@ fn branches(run: &str, project: &str, handoff: &str, base: &str) -> Result<(Map<
     Ok((refs, bundle))
 }
 
-pub fn main(env: &Env) -> i32 {
+/// remote-agent [server…]. 인자가 있으면 이 컴퓨터의 오퍼레이터 서버에 이어 준다.
+pub fn main(args: &[String], env: &Env) -> i32 {
+    match args.first() {
+        Some(mode) => super::server::relay(mode, env),
+        None => direct(env, Value::Null),
+    }
+}
+/// 서버 없이 이 프로세스가 처리한다. server는 서버를 쓰지 못한 까닭.
+pub fn direct(env: &Env, server: Value) -> i32 {
     let root = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| fwd(&d.to_string_lossy()))).unwrap_or_default();
-    let agent = Agent { root, env: env.clone() };
+    let agent = Agent { root, env: env.clone(), server: None };
     let mut out = std::io::stdout();
-    let mut input = std::io::BufReader::new(std::io::stdin());
-    if send(&mut out, &json!({ "hello": PROTOCOL }), &[]).is_err() {
+    if send(&mut out, &json!({ "hello": PROTOCOL, "server": server }), &[]).is_err() {
         return 1;
     }
+    serve(&agent, &mut std::io::BufReader::new(std::io::stdin()), &mut out)
+}
+
+/// 부탁을 차례로 처리한다. 상대가 닫으면 끝난다.
+pub fn serve(agent: &Agent, input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
     loop {
-        let m = match recv(&mut input, &|| {}) {
+        let m = match recv(input, &|| {}) {
             Ok(Some(m)) => m,
             Ok(None) => return 0,
             Err(e) => {
-                let _ = send(&mut out, &json!({ "error": e }), &[]);
+                let _ = send(out, &json!({ "error": e }), &[]);
                 return 1;
             }
         };
         let answer = match text(&m.head, "op").as_str() {
             "check" => Ok(agent.tools()),
+            "status" => Ok(agent.status()),
+            "quit" if agent.server.is_some() => {
+                let _ = send(out, &json!({}), &[]);
+                super::server::leave(&agent.root);
+            }
             "sync" => agent.sync(&m.head),
             "put" => agent.put(&m),
             "refs" => agent.refs(&m.head),
+            "begin" if agent.server.is_some() => Err("서버는 토큰이 든 부탁을 받지 않습니다.".into()),
             "begin" => agent.begin(&m),
             "settle" => agent.settle(&m.head),
             "stop" => agent.stop(&m.head),
             "clean" => agent.clean(&m.head),
-            "follow" => match agent.follow(&m.head, &mut out) {
+            "follow" => match agent.follow(&m.head, out) {
                 Ok(()) => continue,
                 Err(e) => Err(e),
             },
             _ => Err("원격 프로그램이 모르는 부탁입니다. 앱을 업데이트하세요.".into()),
         };
         let reply = answer.unwrap_or_else(|e| json!({ "error": e }));
-        if send(&mut out, &reply, &[]).is_err() {
+        if send(out, &reply, &[]).is_err() {
             return 1;
         }
     }

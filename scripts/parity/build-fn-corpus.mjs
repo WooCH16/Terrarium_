@@ -34,7 +34,7 @@ for (const f of readdirSync(dir).filter((n) => /^fn-\d+\.jsonl$/.test(n))) {
   }
 }
 // worker-env는 실제 환경을 기록하지 않는다. 가짜 환경만 Node 원본에 넣어 만든다.
-const { workerEnv } = await import(pathToFileURL(join(root, 'harness/operator/worker-env.mjs')).href);
+const { workerEnv } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/operator/worker-env.mjs')).href);
 const names = ['PATH', 'Path', 'pathext', 'SystemRoot', 'TEMP', 'HOME', 'USERPROFILE', 'PROGRAMFILES(X86)', 'LC_ALL', 'PI_X', 'GIT_CONFIG_COUNT', 'TYPESAFE_API_KEY', 'ANTHROPIC_API_KEY', 'GH_TOKEN', 'NODE_OPTIONS', 'HARNESS_RUN_DIR', 'HARNESS_CLI_TRAP_LOG', 'FAKE_DIR', 'FAKE_X', 'MY_KEY', ''];
 for (const pass of [undefined, '', 'FAKE_DIR', 'fake_*', ' MY_KEY , FAKE_DIR ', '*']) {
   for (let k = 0; k <= names.length; k += 1) {

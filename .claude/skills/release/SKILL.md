@@ -12,7 +12,6 @@ metadata:
 ## 시작 전에 확인 (한 번에 묻는다)
 
 - 버전 번호. 정식(`X.Y.Z`)인지 미리보기(`X.Y.Z-beta.N`)인지.
-- `app/main.js`가 아직 있으면: Rust 판(기본)인지 Electron 판인지("Electron 판" 절).
 - 릴리스에는 `main` 병합이 들어간다는 것. 사용자의 말에 없으면 승인을 받는다.
 
 요청에 이미 있는 것은 묻지 않는다.
@@ -46,14 +45,6 @@ metadata:
    미리보기면 `--latest` 대신 `--prerelease`, 제목 끝에 ` (미리보기)`.
 8. **올린 뒤 확인:** `gh release view v<버전> --json tagName,isPrerelease,assets`로 자산 이름 세 개를 본다. `gh release download v<버전> --pattern latest.yml`을 빈 임시 폴더에 받아 6단계의 것과 같은지 본다.
 9. **보고:** 링크, 자산 3개, 돌린 시험, 확인하지 않은 것(설치판 자동 업데이트는 사용자의 설치본에서만 확인된다).
-
-## Electron 판
-
-`app/main.js`가 있는 동안에만, 그리고 Electron 판을 내기로 했을 때만 아래가 바뀐다. 나머지 순서는 같다.
-
-- **4단계:** `app/`에서 `npm run dist`. 결과는 `app/dist`.
-- **5단계:** `app/`에서 `npm test`, `npm run smoke`.
-- **6단계:** `--dist app/dist`를 붙인다.
 
 ## 멈추는 조건
 

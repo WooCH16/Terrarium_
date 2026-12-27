@@ -1,4 +1,4 @@
-// 확인 명령(docs/plan-agy-worker.md 결정 3): 가짜 agy로 통과·실패 판정을 본다. 실제 샌드박스는 여기서 확인하지 않는다.
+// 확인 명령(docs/plans/plan-agy-worker.md 결정 3): 가짜 agy로 통과·실패 판정을 본다. 실제 샌드박스는 여기서 확인하지 않는다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';

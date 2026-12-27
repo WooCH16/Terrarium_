@@ -15,23 +15,32 @@
     "install:function",
     "keyStatus:function",
     "listRuns:function",
+    "models.get:function",
+    "models.set:function",
     "onSettingsTab:function",
     "openLogin:function",
     "openUrl:function",
     "orchestrator.onEvent:function",
     "pickProject:function",
     "preflight:function",
+    "projects.list:function",
+    "projects.titles:function",
     "remote.check:function",
     "remote.clean:function",
     "remote.get:function",
     "remote.set:function",
     "remote.token:function",
+    "reports.clear:function",
+    "reports.get:function",
+    "reports.open:function",
+    "reports.set:function",
     "rules.apply:function",
     "rules.onChanged:function",
     "rules.status:function",
     "saveComputers:function",
     "saveSettings:function",
     "selectRun:function",
+    "server.check:function",
     "setGemini:function",
     "setKey:function",
     "setWorkerLimit:function",
@@ -161,6 +170,29 @@
         "channel": "runs:list"
       }
     ],
+    "models.get": [
+      {
+        "kind": "invoke",
+        "channel": "models:get",
+        "arg": {
+          "run": {
+            "sample": "models.get"
+          }
+        }
+      }
+    ],
+    "models.set": [
+      {
+        "kind": "invoke",
+        "channel": "models:set",
+        "arg": {
+          "run": {
+            "sample": "models.set"
+          },
+          "pick": "second"
+        }
+      }
+    ],
     "openLogin": [
       {
         "kind": "invoke",
@@ -197,6 +229,24 @@
           "repo": {
             "sample": "preflight"
           }
+        }
+      }
+    ],
+    "projects.list": [
+      {
+        "kind": "invoke",
+        "channel": "projects:list"
+      }
+    ],
+    "projects.titles": [
+      {
+        "kind": "invoke",
+        "channel": "projects:titles",
+        "arg": {
+          "run": {
+            "sample": "projects.titles"
+          },
+          "numbers": "second"
         }
       }
     ],
@@ -251,6 +301,35 @@
         }
       }
     ],
+    "reports.clear": [
+      {
+        "kind": "invoke",
+        "channel": "reports:clear"
+      }
+    ],
+    "reports.get": [
+      {
+        "kind": "invoke",
+        "channel": "reports:get"
+      }
+    ],
+    "reports.open": [
+      {
+        "kind": "invoke",
+        "channel": "reports:open"
+      }
+    ],
+    "reports.set": [
+      {
+        "kind": "invoke",
+        "channel": "reports:set",
+        "arg": {
+          "on": {
+            "sample": "reports.set"
+          }
+        }
+      }
+    ],
     "rules.apply": [
       {
         "kind": "invoke",
@@ -292,6 +371,12 @@
             "sample": "selectRun"
           }
         }
+      }
+    ],
+    "server.check": [
+      {
+        "kind": "invoke",
+        "channel": "server:check"
       }
     ],
     "setGemini": [

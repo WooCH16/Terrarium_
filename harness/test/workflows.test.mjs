@@ -13,6 +13,9 @@ const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(harnessDir, 'github', 'workflows');
 const read = (n) => readFileSync(join(dir, n), 'utf8').replace(/\r\n/g, '\n');
 const FILES = ['harness-issue-pr.yml', 'harness-handoff-pr.yml', 'harness-train.yml', 'harness-ci.yml'];
+// Windows의 PowerShell에서는 이름만 부르면 WSL의 bash가 잡힌다: git에 딸린 것을 쓴다
+const gitBash = join(spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim(), '..', '..', '..', 'bin', 'bash.exe');
+const BASH = process.platform === 'win32' && existsSync(gitBash) ? gitBash : 'bash';
 const yamlPath = join(harnessDir, '..', 'app', 'node_modules', 'js-yaml', 'index.js');
 const yaml = existsSync(yamlPath) ? (await import(pathToFileURL(yamlPath).href)).default : null;
 
@@ -95,7 +98,7 @@ test('S14: YAML로 읽힌다(js-yaml이 있으면), 작업과 단계 모양', { 
 
 // 결정 8-35: 옛 브랜치·PR 닫기. 지우기는 safe_delete 하나로만, 세 모양만(main 아님). 트레인은 main에 올린 뒤에만 지우고 실패 길에는 지우기가 없다.
 const SAFE_RE = '^(h[1-9][0-9]{0,8}/issue-[1-9][0-9]{0,8}|integration/h[1-9][0-9]{0,8}|train/[0-9]{8}-[0-9]{1,9})$';
-const hasBash = spawnSync('bash', ['--version']).status === 0;
+const hasBash = spawnSync(BASH, ['--version']).status === 0;
 
 test('8-35: 지우기는 safe_delete 하나로만, 세 브랜치 모양 정규식, 이슈 PR·트레인 워크플로에 닫기·지우기 단계', () => {
   for (const f of ['harness-issue-pr.yml', 'harness-train.yml']) {
@@ -147,7 +150,7 @@ test('8-35: safe_delete를 bash로 돌려 보면 세 모양만 지우고 main·�
       const p = join(tmp, `${f}.sh`);
       writeFileSync(p, `REPO=o/r\ngh() { echo "CALL $*"; }\n${fn}\nfor b in "$@"; do safe_delete "$b"; done\n`);
       const names = ['main', 'refs/heads/main', 'feature/x', 'h1/issue-2', 'integration/h3', 'train/20261122-1', 'integration/main', 'h0/issue-1', 'h1/issue-1/x', 'train/x', 'main/x', 'h1/issue-1 main'];
-      const r = spawnSync('bash', [p, ...names], { encoding: 'utf8' });
+      const r = spawnSync(BASH, [p, ...names], { encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr);
       const deleted = r.stdout.split('\n').filter((l) => l.startsWith('CALL ')).map((l) => /refs\/heads\/(\S+)/.exec(l)[1]);
       assert.deepEqual(deleted, ['h1/issue-2', 'integration/h3', 'train/20261122-1'], f);
@@ -178,7 +181,7 @@ test('8-35: close-older 단계를 가짜 gh로 bash에서 돌린다(같은 이�
   try {
     const p = join(tmp, 'close.sh');
     writeFileSync(p, `${stub}${step}`);
-    const runIt = (branch) => spawnSync('bash', [p], { encoding: 'utf8', env: { ...process.env, REPO: 'o/r', BRANCH: branch } });
+    const runIt = (branch) => spawnSync(BASH, [p], { encoding: 'utf8', env: { ...process.env, REPO: 'o/r', BRANCH: branch } });
     const r = runIt('h3/issue-2');
     assert.equal(r.status, 0, r.stderr + r.stdout);
     const calls = r.stdout.split('\n').filter((l) => l.startsWith('CALL '));
@@ -198,7 +201,7 @@ test('8-35: close-older 단계를 가짜 gh로 bash에서 돌린다(같은 이�
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('S14: run: 스크립트가 bash 문법을 통과한다(bash -n)', { skip: (!yaml || spawnSync('bash', ['--version']).status !== 0) && 'bash나 js-yaml이 없다' }, () => {
+test('S14: run: 스크립트가 bash 문법을 통과한다(bash -n)', { skip: (!yaml || spawnSync(BASH, ['--version']).status !== 0) && 'bash나 js-yaml이 없다' }, () => {
   const tmp = mkdtempSync(join(tmpdir(), 'wf-bash-'));
   try {
     for (const f of FILES) {
@@ -209,7 +212,7 @@ test('S14: run: 스크립트가 bash 문법을 통과한다(bash -n)', { skip: (
           assert.doesNotMatch(s.run, /\$\{\{/, `${f} ${job} ${i}: run: 안의 \${{ }}`);
           const p = join(tmp, `${f}-${job}-${i}.sh`);
           writeFileSync(p, s.run);
-          const r = spawnSync('bash', ['-n', p], { encoding: 'utf8' });
+          const r = spawnSync(BASH, ['-n', p], { encoding: 'utf8' });
           assert.equal(r.status, 0, `${f} ${job} ${i}: ${r.stderr}`);
         }
       }
@@ -239,7 +242,7 @@ test('run-19: attempt를 bash로 돌리면 종료 코드는 그대로이고, 마
     const p = join(tmp, 'a.sh');
     // 가짜 git: merge는 늘 통과. 시험 명령은 쌓인 하달 수가 2 이상이면 실패.
     writeFileSync(p, `set -uo pipefail\nRUNNER_TEMP="${tmp.replace(/\\/g, '/')}"\nFAIL_LOG="$RUNNER_TEMP/fail.log"; : > "$FAIL_LOG"; FAIL_STAGE=""; FAIL_HANDOFF=""\nTRAIN=train/x; MAIN_BEFORE=m; LIST=(h1 h2)\ngit() { :; }\nHARNESS_TEST_COMMAND='if [ "$COUNT" -ge 2 ]; then echo "not ok $COUNT"; exit 1; fi; echo "ok $COUNT"'\n${fn}\nexport COUNT=2; attempt 2; echo "rc2=$?"\nexport COUNT=1; attempt 1; echo "rc1=$?"\necho "stage=$FAIL_STAGE"; echo "log=$(cat "$FAIL_LOG")"\n`);
-    const r = spawnSync('bash', [p], { encoding: 'utf8' });
+    const r = spawnSync(BASH, [p], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /rc2=1\n/);
     assert.match(r.stdout, /rc1=0\n/);

@@ -14,7 +14,7 @@ if (!bin || !process.argv.includes('--yes-spend-model-call')) { process.stderr.w
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 process.env.HARNESS_GUARD_BIN = bin;
 const { sessionSettings } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/operator/launch.mjs')).href);
-const { launcher } = await import(pathToFileURL(join(root, 'harness/operator/model-exec.mjs')).href);
+const { launcher } = await import(pathToFileURL(join(root, 'scripts/parity/oracle/operator/model-exec.mjs')).href);
 
 const run = mkdtempSync(join(tmpdir(), 'rhs-')).replace(/\\/g, '/');
 try {

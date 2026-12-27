@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 릴리스 파일 확인과 모으기. 저장소 루트에서: node stage-assets.mjs --out <빈 폴더> [--dist <빌드 폴더>]
-// --dist의 기본은 rust/shell/dist/release(Rust 판). Electron 판은 --dist app/dist
+// --dist의 기본은 rust/shell/dist/release
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';

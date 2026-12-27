@@ -1,6 +1,6 @@
 ---
 name: reviewer-verdict
-description: 리뷰어(Jev)가 결과 보고서와 제안문을 허용·거부하는 순서를 적은 절차 문서. run-reviewer.mjs와 jev-review.mjs가 코드로 이 순서를 돈다. Jev는 프롬프트를 읽는 에이전트가 아니라서 이 글은 어디에도 주입되지 않는다. 판정 코드를 고치거나 판정 결과를 설명할 때 읽는다.
+description: 리뷰어(Jev)가 결과 보고서와 제안문을 허용·거부하는 순서를 적은 절차 문서. run-reviewer.mjs가 시작하는 Rust 하네스(rust/src/port/jev_review.rs)가 코드로 이 순서를 돈다. Jev는 프롬프트를 읽는 에이전트가 아니라서 이 글은 어디에도 주입되지 않는다. 판정 코드를 고치거나 판정 결과를 설명할 때 읽는다.
 user-invocable: false
 ---
 

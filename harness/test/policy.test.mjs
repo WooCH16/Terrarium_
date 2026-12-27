@@ -181,7 +181,7 @@ test('I5 coordinator may start only advisor (ADR 0004: reviewer is a separate ru
 });
 
 test('I6 run-folder control files are protected for every role', () => {
-  for (const f of ['harness.json', 'CLAUDE.md', '.visibility-cache.json', 'guard.log', 'operator.local.json', 'agy-verified.json']) {
+  for (const f of ['harness.json', 'CLAUDE.md', '.visibility-cache.json', 'guard.log', 'operator.local.json', 'models.local.json', 'agy-verified.json']) {
     no(decide(sub('operator', 'Write', { file_path: `${run}/${f}`, content: '{}' }), config, deps()), f);
   }
 });
@@ -536,7 +536,7 @@ test('T2 사례 표 5: 비밀값 파일 읽기·검색이 코디네이터와 그
     cases.push([`${role}: Read .env.example`, [mk, 'Read', { file_path: `${run}/memo/.env.example` }], 'allow']);
     cases.push([`${role}: Read 일반 파일`, [mk, 'Read', { file_path: `${run}/memo/a.txt` }], 'allow']);
   }
-  checkTable(t, '비밀값 읽기(오퍼레이터·워커는 docs/operator.md 9.3에 따라 참조로 읽을 수 있어 이 표에 없다)', cases,
+  checkTable(t, '비밀값 읽기(오퍼레이터·워커는 docs/design/operator.md 9.3에 따라 참조로 읽을 수 있어 이 표에 없다)', cases,
     ([mk, tool, input]) => decide(mk(tool, input), config, deps()));
 });
 

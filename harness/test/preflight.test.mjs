@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { runPreflight, formatReport, MIN_PROVIDERS } from '../../scripts/parity/oracle/preflight.mjs';
-import { parseUsage } from '../operator/agy-check.mjs';
+import { parseUsage } from '../../scripts/parity/oracle/operator/agy-check.mjs';
 import { skipNoNative } from './helpers/native-exe.mjs';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');

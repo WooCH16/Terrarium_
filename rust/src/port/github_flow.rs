@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 pub const WORKFLOW_ISSUE: &str = "harness-issue-pr.yml";
 pub const WORKFLOW_HANDOFF: &str = "harness-handoff-pr.yml";
 pub const WORKFLOW_TRAIN: &str = "harness-train.yml";
-pub const WORKFLOW_CI: &str = "harness-ci.yml";
 
 static CONTROL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Zl}\p{Zp}]").expect("regex"));
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("[{JS_WS_CLASS}]+")).expect("regex"));

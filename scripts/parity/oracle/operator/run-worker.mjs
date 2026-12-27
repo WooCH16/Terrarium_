@@ -18,11 +18,11 @@ import { handoffNames } from './handoff.mjs';
 import { resolveModel, runnerCommand, publicOkOf, ModelBlockedError, difficultyOf } from './runners.mjs';
 import { sessionSettings, isStopped, assertPlain, killTree, pruneDeadPids } from './launch.mjs';
 import { defaultExec } from './run-operator.mjs';
-import { launcher, createObserver, modelMatches } from '../../../../harness/operator/model-exec.mjs';
+import { launcher, createObserver, modelMatches } from './model-exec.mjs';
 import { buildAgyHome, AGY_DIRS } from './agy-home.mjs';
-import { agyRefusal, VERIFIED_FILE } from '../../../../harness/operator/agy-check.mjs';
-import { workerEnv } from '../../../../harness/operator/worker-env.mjs';
-import { acquireSlot, createSampler, currentLimit, recordSample, claimCount } from '../../../../harness/operator/worker-slots.mjs';
+import { agyRefusal, VERIFIED_FILE } from './agy-check.mjs';
+import { workerEnv } from './worker-env.mjs';
+import { acquireSlot, createSampler, currentLimit, recordSample, claimCount } from './worker-slots.mjs';
 import { readSecret } from './env-file.mjs';
 import { OWNER_DECISION_HEAD, RESULT_FIELDS } from './protocol.mjs';
 import { harnessPath, harnessUrl } from '../real-harness.mjs';
@@ -790,7 +790,7 @@ export { workerEnv };
 
 // 워커 실행 전후로 작업 폴더 밖의 보호 대상을 비교한다. 막지는 못하지만, 바뀌면 그 하달을 실패로 끝낸다(다시 시도하지 않는다).
 // 대상: 실행 폴더의 설정·비밀값·역할 문서, 하네스 폴더 전체(훅·스크립트), 대상 프로젝트 본 폴더의 커밋 안 된 변경.
-const RUN_FILES = ['harness.json', 'operator.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
+const RUN_FILES = ['harness.json', 'operator.local.json', 'models.local.json', VERIFIED_FILE, '.env', 'CLAUDE.md', '.claude', 'advice-log.jsonl', 'handoffs/no-report.json'];
 export const TARGET_STATUS = '대상 프로젝트 본 폴더(git status)';
 function hashTree(path, out, label, depth = 0) {
   let st;

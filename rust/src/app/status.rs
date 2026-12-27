@@ -1,4 +1,4 @@
-//! app/lib/status.mjs: 실행 폴더의 handoffs/, advice-log.jsonl, guard.log와 지정 저장소의 이슈를 읽는다. 읽기만 한다.
+//! 실행 폴더의 handoffs/, advice-log.jsonl, guard.log와 지정 저장소의 이슈를 읽는다. 읽기만 한다.
 use crate::jsx::{get, js_str, js_trim, utf16_prefix};
 use crate::port::sys;
 use serde_json::{json, Value};
@@ -136,6 +136,11 @@ pub fn read_handoffs(run: &str, alive: Alive, skip: Option<&HashSet<String>>) ->
     names.sort_by(|a, b| b[1..].parse::<f64>().unwrap_or(0.0).total_cmp(&a[1..].parse::<f64>().unwrap_or(0.0)));
     names
         .into_iter()
+        // 원격 하달은 폴더가 먼저 생기고 팀·이슈는 잠시 뒤 그쪽에서 온다. 화면은 칸을 만들 때의 값으로 이름을 정하므로 그때까지 보이지 않게 한다
+        .filter(|name| {
+            let has = |f: &str| Path::new(&format!("{dir}/{name}/{f}")).exists();
+            !has("remote.json") || ["dispatch.json", "session.json", "stopped.json"].iter().any(|f| has(f))
+        })
         .map(|name| {
             if skip.is_some_and(|s| s.contains(&name)) {
                 return json!({ "name": name, "running": false, "skipped": true });
@@ -150,7 +155,9 @@ pub fn read_handoffs(run: &str, alive: Alive, skip: Option<&HashSet<String>>) ->
             let open = session.is_some() && !get(&s, "endedAt").is_some_and(truthy_value);
             let stopped = Path::new(&format!("{d}/stopped.json")).exists();
             let running = open && recorded.iter().any(alive);
-            json!({
+            // Pi로 띄운 오퍼레이터는 모델이 적혀 있다
+            let model = field(&s, "model");
+            let mut out = json!({
                 "name": name,
                 "issues": field(&s, "issues").or_else(|| field(&dispatch, "live")).unwrap_or_else(|| json!([])),
                 "mode": field(&s, "mode").or_else(|| field(&dispatch, "mode")),
@@ -164,7 +171,11 @@ pub fn read_handoffs(run: &str, alive: Alive, skip: Option<&HashSet<String>>) ->
                 "running": running,
                 "orphaned": open && !stopped && !recorded.is_empty() && !running,
                 "modified": mtime_iso(&d),
-            })
+            });
+            if let Some(m) = model {
+                out["model"] = m;
+            }
+            out
         })
         .collect()
 }

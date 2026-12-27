@@ -18,7 +18,7 @@ GitHub 저장소의 **Security → Report a vulnerability**(비공개 취약점 
 ## 지원 범위
 
 - `beta`, `main` 브랜치의 최신 커밋을 고칩니다. 옛 설치본은 따로 고치지 않습니다.
-- 하네스의 안전 장치(훅 `harness/policy.mjs`, `harness/guard.mjs`)와 그 한계는 [docs/known-limitations.md](docs/known-limitations.md)에 있습니다. 이미 적힌 한계는 보고하셔도 되지만, 먼저 그 문서를 확인해 주세요.
+- 하네스의 안전 장치(훅 `harness/guard.mjs`, 규칙은 `rust/src/guard.rs`·`rust/src/policy.rs`)와 그 한계는 [docs/known-limitations.md](docs/known-limitations.md)에 있습니다. 이미 적힌 한계는 보고하셔도 되지만, 먼저 그 문서를 확인해 주세요.
 
 ## 쓰는 분이 지킬 것
 

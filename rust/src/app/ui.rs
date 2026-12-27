@@ -1,4 +1,4 @@
-//! app/lib의 작은 순수 모듈: testgo(화면 미리보기·터미널 입력), limits(한도 창), prefs(사전 점검 기록), links(링크 검사).
+//! 작은 순수 모듈: testgo(화면 미리보기·터미널 입력), limits(한도 창), prefs(사전 점검 기록), links(링크 검사).
 use super::flow::{operator_label, team_name, TEAM_KEYS};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
 use serde_json::{json, Map, Value};

@@ -9,6 +9,7 @@ use crate::port::github_flow::one_line;
 use crate::port::handoff::next_handoff;
 use crate::port::host::Host;
 use crate::port::issue_body::{parse_kind, TEAM_NAMES};
+use crate::port::merge::with_mutex;
 use crate::port::launch::{cleanup_handoff, default_git, fwd, handoff_has_work, is_stopped, launch_session, load_mode_docs, remove_handoff_worktrees, Session};
 use crate::port::protocol::{CANCEL_LABEL, DECISION_LABEL, NO_LABEL};
 use crate::port::proven::{proven_issues_on_main, GitFail};
@@ -138,6 +139,22 @@ fn read_no_report(run: &str) -> Result<Map<String, Value>, String> {
     super::read_json(&file)?.as_object().cloned().ok_or_else(|| format!("{file}의 모양이 올바르지 않습니다."))
 }
 
+/// 결과 없음 횟수를 고친다. 하달이 여럿 돌 수 있으므로 잠그고 다시 읽은 뒤, 부르는 쪽은 자기 이슈의 줄만 바꾼다.
+pub fn edit_no_report<T>(run: &str, edit: impl FnOnce(&mut Map<String, Value>) -> T) -> Result<T, String> {
+    let file = format!("{run}/handoffs/no-report.json");
+    std::fs::create_dir_all(format!("{run}/handoffs")).map_err(|e| e.to_string())?;
+    with_mutex(&file, || {
+        Ok((|| {
+            let mut all = read_no_report(run)?;
+            let out = edit(&mut all);
+            super::write_pretty(&format!("{file}.tmp"), &Value::Object(all))?;
+            std::fs::rename(format!("{file}.tmp"), &file).map_err(|e| e.to_string())?;
+            Ok(out)
+        })())
+    })
+    .map_err(|_| "결과 없음 횟수(no-report.json)를 고치지 못했습니다. 다른 하달이 오래 잡고 있습니다.".to_string())?
+}
+
 /// 하달 기록(결정 8-29). 만들어진 뒤의 실패는 끝을 채운다.
 struct Record {
     run: String,
@@ -193,6 +210,26 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
             return Err(Failure::Other(format!("이슈 {}와 {}의 담당 팀이 다릅니다. 팀별로 따로 하달하세요.", show(&teams[0]), show(other))));
         }
         team = teams.first().and_then(|t| t.1.clone());
+    }
+
+    // 의존을 놓치면 앞 이슈의 결과 없이 시작한다(문제 기록 78): 하달 번호를 쓰기 전에 말하고 멈춘다
+    for &n in issues.iter().filter(|_| wanted.is_none()) {
+        if gh.depends_unreadable(n)? {
+            return Err(Failure::Other(format!("이슈 #{n}의 \"의존하는 이슈\" 칸을 읽을 수 없습니다. 번호만 쉼표로 적거나(예: #12, #13) \"없음\"이라고 적은 뒤 다시 하달하세요.")));
+        }
+    }
+
+    // 다른 회사의 모델이 오퍼레이터면 이슈 글과 대상 코드가 그 회사로 간다: 공개 표시가 필요한 회사는 워커와 같은 규칙을 따른다(ADR 0007, 0023)
+    if let Some(id) = crate::port::launch::pi_model("work", &run, env)? {
+        let company = crate::port::models::pi_upper_company(&id).unwrap_or_default();
+        if operator_config.pointer(&format!("/runners/{company}/publicOnly")).and_then(Value::as_bool) == Some(true) {
+            for &n in &issues {
+                let body = str_or_empty(gh.fetch_issue_data(host, n)?.get("body"));
+                if !crate::port::runners::public_ok_of(&body) {
+                    return Err(Failure::Other(format!("이슈 #{n}에 `공개 가능: 예`가 없어 {id} 오퍼레이터로 하달하지 않습니다. 이슈에 적거나, 앱 [설정]의 오퍼레이터 탭에서 다른 모델을 고르세요.")));
+                }
+            }
+        }
     }
 
     // 시작 지점(--base h<N>, 결정 8-31)
@@ -279,7 +316,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
     let mut issue_data: HashMap<u64, Value> = HashMap::new();
     let mut decision_issues = HashSet::new();
     let mut before: HashMap<u64, usize> = HashMap::new();
-    let mut no_report = if fresh { read_no_report(&run)? } else { Map::new() };
+    let no_report = if fresh { read_no_report(&run)? } else { Map::new() };
     macro_rules! data_of {
         ($n:expr) => {{
             let n = $n;
@@ -409,9 +446,7 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
     }
     let live: Vec<u64> = issues.iter().copied().filter(|n| !blocked.contains(n) && !held.contains(n) && !awaiting.contains(n) && !decision_issues.contains(n)).collect();
     issue_bases.retain(|k, _| k.parse::<u64>().is_ok_and(|n| live.contains(&n)));
-    if issue_bases.is_empty() {
-        base = None;
-    }
+    let unused_base = base.take_if(|_| issue_bases.is_empty());
     let excluded: Vec<Value> = issues
         .iter()
         .filter(|n| !live.contains(n))
@@ -421,6 +456,11 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
         })
         .collect();
     let record = state.record.as_mut().expect("기록 있음");
+    if let Some(b) = unused_base.filter(|_| !live.is_empty()) {
+        let note = format!("시작 지점 {b}을 쓰지 않음: 이번에 하는 이슈 가운데 {b}의 이슈에 기대는 것이 없어 main에서 시작함");
+        host.write_err(&format!("알림: {note}"));
+        record.merge(&[("baseRequested", json!(b)), ("baseNote", json!(note))]);
+    }
     record.merge(&[("base", json!(base)), ("issueBases", Value::Object(issue_bases.clone())), ("live", json!(live)), ("excluded", Value::Array(excluded))]);
     write_dispatch(&run, &handoff, &record.data);
 
@@ -533,21 +573,24 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
 
     let mut exhausted = HashSet::new();
     if fresh && gh.has(host, "countReports") && !live.is_empty() {
+        let mut reported = Vec::new();
         for &n in &live {
-            let key = n.to_string();
-            if gh.count_reports(host, n)? > before.get(&n).copied().unwrap_or(usize::MAX) {
-                no_report.shift_remove(&key);
-            } else {
-                let next = no_report.get(&key).and_then(Value::as_f64).unwrap_or(0.0) as u64 + 1;
-                no_report.insert(key.clone(), json!(next));
-            }
-            if no_report.get(&key).and_then(Value::as_f64).unwrap_or(0.0) > no_report_retries as f64 {
-                exhausted.insert(n);
-            }
+            reported.push((n, gh.count_reports(host, n)? > before.get(&n).copied().unwrap_or(usize::MAX)));
         }
-        let file = format!("{run}/handoffs/no-report.json");
-        super::write_pretty(&format!("{file}.tmp"), &Value::Object(no_report))?;
-        std::fs::rename(format!("{file}.tmp"), &file).map_err(|e| e.to_string())?;
+        edit_no_report(&run, |all| {
+            for (n, has) in reported {
+                let key = n.to_string();
+                if has {
+                    all.shift_remove(&key);
+                    continue;
+                }
+                let next = all.get(&key).and_then(Value::as_f64).unwrap_or(0.0) as u64 + 1;
+                all.insert(key, json!(next));
+                if next > no_report_retries {
+                    exhausted.insert(n);
+                }
+            }
+        })?;
     }
 
     let mut rows: Vec<(u64, Value)> = Vec::new();

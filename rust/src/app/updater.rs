@@ -1,4 +1,4 @@
-//! 앱 업데이트 알림(app/lib/updater.mjs)과, 그 아래에서 electron-updater가 하던 판정. 네트워크·프로세스는 rust/shell/src/update.rs.
+//! 앱 업데이트 알림과, 그 아래에서 electron-updater가 하던 판정. 네트워크·프로세스는 rust/shell/src/update.rs.
 //! 새 버전이 있으면 알리기만 한다. [업데이트]를 눌러야 받고, 다 받으면 깔고 다시 켠다.
 use serde_json::{json, Value};
 use std::cmp::Ordering;

@@ -3,7 +3,7 @@
 //   guard.log(훅이 쓰는 모양), advice-log.jsonl, handoffs/h<N>/dispatch.json(writeDispatch), session.json, workers.jsonl(logWorker).
 // 줄에 "하달"이 있으면: 어드바이저 1번 → 개발팀 하달(이슈 2개, 워커 2명) → 테스터팀 하달(이슈가 모두 빠져 워커 없음) → 리뷰어 판정.
 // 그 밖의 줄: 코디네이터가 파일 하나만 읽고 답한다(하위 세션 없음).
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const run = process.cwd().replace(/\\/g, '/');
@@ -44,6 +44,8 @@ async function dispatchScenario() {
   logWorker(run, 'h1', { event: 'start', issue: 11, requestedModel: 'claude', model: 'claude', base: 'main', baseCommit: 'a'.repeat(40) }, now);
   logWorker(run, 'h1', { event: 'start', issue: 12, requestedModel: 'gemini', model: 'gemini', base: 'main', baseCommit: 'a'.repeat(40) }, now);
   await sleep(4000);
+  // 시험이 화면을 다루는 동안에는 끝내지 않는다(끝나면 창이 움직이고 사라진다). 파일이 없으면 바로 간다
+  for (let i = 0; i < 300 && existsSync(`${run}/.smoke-hold`); i++) await sleep(200);
   logWorker(run, 'h1', { event: 'end', issue: 11, attempts: 1, model: 'claude', status: '완료' }, now);
   logWorker(run, 'h1', { event: 'end', issue: 12, attempts: 1, model: 'gemini', status: '완료' }, now);
   await sleep(400);

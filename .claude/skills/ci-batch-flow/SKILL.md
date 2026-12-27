@@ -49,12 +49,12 @@ description: Use when the user wants tests and CI to run less often by batching 
 
 ## 머지 큐 (메인 세션이 병합한다)
 
-여러 PR이 [중간 브랜치]를 향해 열려 있으면 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 조직 소유 저장소에서만 되고 이 저장소는 개인 계정 소유이기 때문이다(결정 8-49). 대신 이 폴더의 `merge-queue.mjs`를 쓴다(이 저장소 개발용이며 앱에는 넣지 않는다). 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plan-ci-merge-queue.md).
+여러 PR이 [중간 브랜치]를 향해 열려 있으면 줄을 세워 한 번에 하나씩 병합한다. GitHub의 머지 큐 기능은 쓰지 않는다. 조직 소유 저장소에서만 되고 이 저장소는 개인 계정 소유이기 때문이다(결정 8-49). 대신 이 폴더의 `merge-queue.mjs`를 쓴다(이 저장소 개발용이며 앱에는 넣지 않는다). 이 저장소의 [중간 브랜치]는 `WooCH16/beta`다(docs/plans/plan-ci-merge-queue.md).
 
 열린 PR은 가능한 한 적게 둔다. 하나가 병합될 때마다 나머지가 최신에 맞춰져 다시 검사받는다. 관련 이슈는 묶음 PR 하나로 올리고, 열린 PR이 5개를 넘으면 스크립트가 경고한다.
 
 1. 의존 순서, 올린 순서로 줄 세운다.
-2. 맨 앞 PR을 [중간 브랜치] 최신에 맞추고 CI를 기다린다. [중간 브랜치]로 가는 PR의 CI는 바뀐 부분에 닿는 시험만 돈다(`node scripts/test.mjs --changed`).
+2. 맨 앞 PR을 [중간 브랜치] 최신에 맞추고 CI를 기다린다. [중간 브랜치]로 가는 PR의 CI에서 `harness-unit`은 바뀐 부분에 닿는 시험만 돈다(`node scripts/test.mjs --changed`). windows의 `rust` 작업은 늘 하네스 시험 전체를 돌린다.
 3. 통과하면 병합한다. 실패하면 큐에서 빼고 원인을 고친 뒤 다시 넣는다. 다음 PR은 새 최신에 다시 맞춘다.
 4. 큐가 비면 [중간 브랜치] → [메인 브랜치] PR로 전체 CI를 돌린다. [메인 브랜치] 병합은 사용자가 시킬 때만 한다.
 
@@ -78,7 +78,7 @@ node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/
 
 1. 시험이 통과하면 그때의 커밋을 기록에 적는다. 아직 커밋 전이면 `git diff --stat` 요지를 함께 적는다. 예: `스모크 40개 통과 @ 3d3ba93`.
 2. 다시 돌릴지는 `git diff --name-only <통과 때 커밋>`으로 그 뒤에 바뀐 파일을 보고 정한다. **바뀐 파일에 닿는 시험만** 돌린다.
-3. 앱 스모크(Rust 판은 `node rust/shell/test/run.mjs`, `rust/shell/`이나 `rust/src/app/`이 바뀌어도 돌린다. `app/main.js`가 있는 동안에는 Electron 판 `npm run smoke`, `app/test/smoke.mjs`도)는 `app/main.js`, `app/preload.cjs`, `app/tower/`, `app/renderer/`, `app/lib/`, `app/test/smoke.mjs`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
+3. 앱 스모크(`node rust/shell/test/run.mjs`)는 `rust/shell/`, `rust/src/app/`, `app/tower/`, `app/renderer/`, `app/package.json` 중 하나가 바뀌었을 때만 다시 돌린다. 문서·하네스·다른 시험 파일만 바뀌었으면 돌리지 않는다.
 4. 하네스 시험은 바뀐 모듈의 시험 파일과 그 모듈을 불러 쓰는 시험 파일만 돌린다(`harness/test/` 안에서 모듈 이름으로 찾는다).
 5. 돌리지 않은 시험은 보고에 한 줄로 남긴다: `다시 돌리지 않음: <시험> — <통과 때 커밋> 뒤 관련 파일 변경 없음`.
 6. 관련 파일이 바뀌었는지 가릴 수 없으면(설정·공용 도우미 변경 등) 돌린다.
@@ -89,7 +89,7 @@ node .claude/skills/ci-batch-flow/merge-queue.mjs [--prs 3,5,8] [--base WooCH16/
 
 ## CI 횟수 세기
 
-- 묶었을 때: 묶음 PR마다 1 + (중간→메인 PR이 열려 있으면) 묶음 병합마다 1 + 메인 병합 1.
+- 묶었을 때: 묶음 PR마다 1 + 묶음 병합마다 중간 브랜치 push 1(이 저장소는 `WooCH16/**` push에도 CI가 돈다) + (중간→메인 PR이 열려 있으면) 묶음 병합마다 1 + 메인 병합 1.
 - 이슈마다 PR을 만들고 매번 메인에 병합했을 때: 이슈마다 (PR 1 + 메인 병합 1). 수정 push마다 더 늘어난다.
 - 실제 횟수는 `gh run list --json headSha,event`로 세어 예상과 비교한다.
 - **CI를 기다릴 때:** `gh run list --commit <sha>`는 `pull_request` 실행을 찾지 못해 빈 목록을 돌려준다(그걸 조건으로 기다리면 끝나지 않는다). `gh run list --limit 10 --json headSha,status,conclusion`을 받아 `headSha`로 거르거나 `gh pr checks <N>`을 쓴다. 대기 명령에는 반드시 최대 시간을 둔다.

@@ -16,6 +16,8 @@
 
 - 결정은 `docs/adr/`에 ADR로 남깁니다. 현재 유효한 것은 `docs/adr/README.md` 색인에서 "채택됨"인 ADR입니다. "제안됨"은 승인 전이라 근거로 쓰지 않습니다.
 - 결정을 바꿀 때는 옛 ADR을 고치지 않고 새 ADR을 씁니다.
+- 문서의 위치는 `docs/README.md`에 있습니다. 새 문서는 거기 적힌 폴더에 두고 목록에 한 줄을 더합니다(`scripts/check.js`가 확인합니다).
+- 동작을 바꾸면 그 동작을 적은 기준 문서(`README`, `docs/design/`, `docs/app-screen.md`, `docs/known-limitations.md`)를 같은 커밋에서 고칩니다. `docs/checks/`의 지난 기록과 릴리스 노트는 지금 동작의 근거로 쓰지 않습니다.
 
 ## 공개 저장소
 

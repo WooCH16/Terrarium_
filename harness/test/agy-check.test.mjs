@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { agyVersion, agyUsage, verifiedVersion, writeVerified } from '../operator/agy-check.mjs';
+import { agyVersion, agyUsage, verifiedVersion, writeVerified } from '../../scripts/parity/oracle/operator/agy-check.mjs';
 
 const FAKE = `
 import { writeFileSync, appendFileSync } from 'node:fs';

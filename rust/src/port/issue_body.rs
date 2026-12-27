@@ -89,6 +89,10 @@ pub fn parse_kind(body: &str) -> Option<&'static str> {
     (found.len() == 1).then(|| found[0])
 }
 
+/// `## 의존하는 이슈` 칸이 있는데 읽지 못하는가. 칸이 아예 없는 이슈는 의존이 없는 것으로 둔다.
+pub fn depends_unreadable(body: &str) -> bool {
+    parse_depends_on(body).is_none() && plain_lines(body).iter().any(|l| DEPENDS_HEAD.is_match(l))
+}
 /// `## 의존하는 이슈` 절만 읽는다. 절이 없거나 둘 이상이거나 모양이 다르면 None.
 pub fn parse_depends_on(body: &str) -> Option<Vec<u64>> {
     let lines = plain_lines(body);

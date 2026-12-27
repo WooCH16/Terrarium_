@@ -13,7 +13,7 @@ let savedRemote = ''; // 오퍼레이터를 돌릴 컴퓨터 이름. 비었으�
 const geminiChoice = () => document.querySelector('[name=gm-cli]:checked').value;
 const geminiPick = (cli) => { document.querySelector(`[name=gm-cli][value=${cli}]`).checked = true; };
 function isDirty() {
-  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || JSON.stringify(computerRows()) !== savedComputers || $('rm-where').value !== savedRemote || $('rm-token').value !== '' || [...keyInputs.values()].some((i) => i.value !== '');
+  return currentRun !== savedRun || $('pf-repo').value.trim() !== savedRepo || geminiChoice() !== savedGemini || JSON.stringify(computerRows()) !== savedComputers || $('rm-where').value !== savedRemote || $('rm-token').value !== '' || modelsDirty() || [...keyInputs.values()].some((i) => i.value !== '');
 }
 function markDirty() { $('dirty').hidden = !isDirty(); }
 
@@ -61,6 +61,7 @@ async function loadAgents() {
   }
   $('ag-count').textContent = `${r.agents.filter((a) => a.found).length}개 감지됨`;
   $('ag-tools').replaceChildren(...r.tools.map((t) => el('code', '', t)));
+  drawUsed();
 }
 $('ag-refresh').addEventListener('click', loadAgents);
 // 관제탑에서 [설정]을 다시 누를 때마다 저장하지 않은 입력을 버리고 지금 값을 다시 읽는다.
@@ -95,10 +96,12 @@ async function loadRuns(select) {
   s.value = currentRun;
   markDirty();
   loadGemini();
-loadWorkerLimit();
+  loadWorkerLimit();
+  loadModels();
 }
+$('mo-reset').addEventListener('click', () => changeModels(() => { modelPick.workers = null; }));
 // 실행 폴더를 바꾸면 코디네이터 터미널이 그 폴더로 다시 뜬다. 그래서 고르기만 하고 [저장] 때 적용한다.
-$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); loadWorkerLimit(); refreshProgress(); });
+$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); loadWorkerLimit(); loadModels(); refreshProgress(); });
 $('run-add').addEventListener('click', async () => { const r = await T.addRun(); if (r.ok) { await loadRuns(r.run); refreshProgress(); } else if (r.install) { showTab('install'); prefillInstall(r.install); } else if (r.error) alert(r.error); });
 
 // ---- 동시 워커 수 (실행 폴더마다): 고르면 바로 저장한다. 기본은 자동 ----
@@ -329,6 +332,7 @@ function changesText() {
   if (JSON.stringify(computerRows()) !== savedComputers) out.push(`오퍼레이터 컴퓨터: ${computerRows().length}대`);
   if ($('rm-token').value !== '') out.push('원격 오퍼레이터용 Claude 토큰');
   if ($('rm-where').value !== savedRemote) out.push(`오퍼레이터를 돌릴 곳: ${$('rm-where').value || '이 PC'}`);
+  out.push(...modelChanges());
   return out.length ? out.join('\n') : '바뀐 값이 없습니다.';
 }
 async function save() {
@@ -348,7 +352,17 @@ async function save() {
   // Gemini 워커는 고른 실행 폴더의 값이다: 폴더 바꾸기를 취소하면 쓰지 않는다.
   const gemini = currentRun && geminiChoice() !== savedGemini ? { run: currentRun, cli: geminiChoice() } : null;
   let switchedBack = false;
-  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else if (r.cancelled) { currentRun = savedRun; $('run-select').value = savedRun; switchedBack = true; loadGemini(); } else errors.push('실행 폴더를 고르지 못했습니다.'); }
+  if (currentRun !== savedRun) { const r = await T.selectRun(currentRun); if (r.ok) savedRun = currentRun; else if (r.cancelled) { currentRun = savedRun; $('run-select').value = savedRun; switchedBack = true; loadGemini(); loadModels(); } else errors.push('실행 폴더를 고르지 못했습니다.'); }
+  // 고른 이름은 지금 부르는 길의 것이라, 길(Pi·agy)을 바꾸기 전에 적는다.
+  if (!switchedBack && modelsDirty()) {
+    const label = $('save').textContent;
+    $('save').disabled = true;
+    $('save').textContent = '모델 확인 중…';
+    const failed = await saveModels();
+    $('save').disabled = false;
+    $('save').textContent = label;
+    if (failed) errors.push(failed);
+  }
   if (gemini && !switchedBack) { const r = await T.setGemini(gemini.run, gemini.cli); if (r.ok) savedGemini = gemini.cli; else errors.push(r.error); }
   if (errors.length) { await loadKeys(); markDirty(); alert(`저장하지 못한 것이 있습니다.\n${errors.join('\n')}`); return; }
   await T.closeSettings();

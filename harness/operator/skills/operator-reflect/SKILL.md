@@ -9,7 +9,7 @@ user-invocable: false
 이 문서는 `run-reflect.mjs`가 **코드로** 하는 일을 적은 것이다. 새 절차를 만들지 않는다.
 
 - `run-reflect`는 **오퍼레이터 세션을 띄우지 않는다.** 코디네이터가 사용자의 반영 결정 뒤에 `node <harnessDir>/operator/run-reflect.mjs --handoff h<N>`을 직접 실행하고, 그 프로세스가 아래를 한 번에 한다.
-- 본체는 `merge-adapter-land`와 같다. `run-reflect.mjs`와 `merge-adapter-land.mjs`는 모두 `merge-adapter.mjs`의 같은 실행 함수를 부르고, 그 안에서 land 흐름을 돈다.
+- 본체는 `merge-adapter-land`와 같다. `run-reflect.mjs`와 `merge-adapter-land.mjs`는 모두 `rust/src/port/cmd/merge_adapter.rs`의 같은 실행 함수를 부르고, 그 안에서 land 흐름을 돈다.
 - 반영 모드 세션을 만들려면 사용자가 따로 결정해야 한다(보류 항목).
 
 ## 실행 순서
@@ -36,8 +36,8 @@ user-invocable: false
 
 이것도 세션이 아니라 코드다. 반영 모드 세션은 지금도 띄우지 않는다.
 
-- **통합 브랜치 올리기:** 코디네이터가 `node <harnessDir>/operator/push-branch.mjs --branch integration/h<N>`을 부른다. 스크립트는 통합 브랜치에 합쳐진 이 하달의 이슈가 모두 허용 판정(해시가 브랜치 끝과 같음)을 받았고, 그 밖의 커밋은 병합 커밋뿐인지 본 뒤 원격에 올린다(강제 push 없음). 그 뒤 Actions가 연 하달 PR(→ `main`)과 CI 결과를 기다려 읽는다(`gh pr list`·`gh pr checks`, 읽기만). CI가 실패하면 관련 이슈를 `미완료`로 두고 CI 결과 댓글을 남긴다(종료 코드 1).
-- **머지 트레인:** 사용자 승인 뒤 코디네이터가 `run-reflect` 대신 `node <harnessDir>/operator/run-train.mjs --handoffs h<M>,h<N>`을 부른다. 반영 순서를 `run-reflect`와 같은 규칙(`baseOrderProblem`, 결정 8-31, 앞에 쌓이는 하달은 먼저 들어가는 것으로 본다)으로 검사하고, 하달 PR이 열려 있는지 본 뒤 `gh workflow run harness-train.yml` 하나로 Actions의 트레인을 시작한다. 끝날 때까지 기다려 결과 줄을 읽는다.
+- **통합 브랜치 올리기:** 코디네이터가 `node <harnessDir>/operator/push-branch.mjs --branch integration/h<N>`을 부른다. 스크립트는 통합 브랜치에 합쳐진 이 하달의 이슈가 모두 허용 판정(해시가 브랜치 끝과 같음)을 받았고, 그 밖의 커밋은 병합 커밋뿐인지 본 뒤 원격에 올린다(강제 push는 섞인 하달에서 다시 만든 통합 브랜치에만 `--force-with-lease`로 한다, 결정 8-35). 그 뒤 Actions가 연 하달 PR(→ `main`)과 CI 결과를 기다려 읽는다(`gh pr list`·`gh pr checks`, 읽기만). CI가 실패하면 관련 이슈를 `미완료`로 두고 CI 결과 댓글을 남긴다(종료 코드 1).
+- **머지 트레인:** 사용자 승인 뒤 코디네이터가 `run-reflect` 대신 `node <harnessDir>/operator/run-train.mjs --handoffs h<M>,h<N>`을 부른다. 반영 순서를 `run-reflect`와 같은 규칙(`base_order_problem`, 결정 8-31, 앞에 쌓이는 하달은 먼저 들어가는 것으로 본다)으로 검사하고, 하달 PR이 열려 있는지 본 뒤 `gh workflow run harness-train.yml` 하나로 Actions의 트레인을 시작한다. 끝날 때까지 기다려 결과 줄을 읽는다.
   - 통과: 원격 `main`은 Actions가 이미 옮겼다. 스크립트는 실행 폴더의 대상 프로젝트 `main`을 원격 `main`으로 빨리감기만 하고(조상일 때만), 허용된 해시가 `main`의 조상인 이슈에 `반영됨`을 붙이고, `handoffs/h<N>/train.json`에 남긴다(의존 이슈의 "main에 있음" 판단이 이 기록도 본다).
   - 실패: `main`은 그대로다. 실패 하달과 통과한 앞부분을 보고한다. 부분 머지는 하지 않는다.
 - 대상 원격이나 워크플로가 없으면 `run-train`도 위의 `run-reflect`를 앞 하달부터 하나씩 돌리고 "CI 없음"을 낸다.

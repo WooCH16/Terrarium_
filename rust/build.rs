@@ -1,4 +1,4 @@
-// terrarium-harness.exe에 제품 이름과 버전을 적는다(코드 서명이 요구한다: docs/plan-code-signing.md). 버전은 app/package.json 하나에서 읽는다.
+// terrarium-harness.exe에 제품 이름과 버전을 적는다(코드 서명이 요구한다: docs/plans/plan-code-signing.md). 버전은 app/package.json 하나에서 읽는다.
 // 이 크레이트는 라이브러리로도 쓰이므로(rust/shell) 그 실행 파일 하나에만 붙인다. 라이브러리에 붙으면 Terrarium.exe의 것과 겹친다.
 use winresource::{VersionInfo, WindowsResource};
 

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createObserver } from '../operator/model-exec.mjs';
+import { createObserver } from '../../scripts/parity/oracle/operator/model-exec.mjs';
 
 const STREAM = readFileSync(new URL('./helpers/claude-stream.jsonl', import.meta.url), 'utf8');
 const LINES = STREAM.split('\n').filter(Boolean);

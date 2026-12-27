@@ -1,4 +1,4 @@
-// 바뀐 파일에 닿는 시험 고르기(docs/plan-ci-merge-queue.md). 의존성 없이 node만 쓴다.
+// 바뀐 파일에 닿는 시험 고르기(docs/plans/plan-ci-merge-queue.md). 의존성 없이 node만 쓴다.
 // 가릴 수 없으면 전체를 고른다: 놓치는 쪽보다 더 돌리는 쪽으로 틀린다.
 // - 코드: import·new URL·띄우는 스크립트 이름으로 만든 의존 관계를 거꾸로 따라가 닿는 시험을 고른다.
 // - 문서: 실행 중에 읽는 모듈(MODULE_READS)과 직접 읽는 시험(TEST_READS)을 표로 적는다. 문서를 읽는 곳을 새로 만들면 여기에 더한다.
@@ -19,7 +19,7 @@ const MODULE_READS = {
 };
 // 문서를 직접 읽는 시험 파일(이름에서 .test.mjs를 뺀 것). 역할 문서 하나를 여러 시험이 읽으므로 어느 것이 바뀌어도 전부 돌린다.
 // changed-tests.test.mjs가 AGENT.md·SKILL.md를 말하는 시험이 이 목록에 있는지 확인한다.
-export const ROLE_DOC_TESTS = ['rules', 'config', 'skills', 'operator-docs', 'issue-flow-skill', 'advisor', 'github-flow', 'owner-decision', 'setup', 'worker-doc', 'reviewer-doc', 'run-reviewer', 'advisor-stub', 'operator-stub', 'scenario', 'evidence-names', 'operator-launch', 'operator-merge', 'operator-policy', 'operator-research-stop', 'operator-smoke', 'operator-worker', 'run-worker', 'roles-base', 'policy', 'third-party'];
+export const ROLE_DOC_TESTS = ['rules', 'config', 'skills', 'operator-docs', 'issue-flow-skill', 'advisor', 'github-flow', 'owner-decision', 'setup', 'worker-doc', 'reviewer-doc', 'run-reviewer', 'advisor-stub', 'operator-stub', 'scenario', 'evidence-names', 'operator-launch', 'operator-merge', 'operator-policy', 'operator-research-stop', 'operator-smoke', 'operator-worker', 'run-worker', 'roles-base', 'policy', 'third-party', 'pi-operator', 'pi-coordinator'];
 const REPO_DOC_TESTS = ['rules', 'operator-docs', 'advisor', 'preflight', 'workflows', 'workflow-hooks', 'github-flow'];
 // 파일 경로를 띄우지 않고 비교하거나 데이터로 적기만 하는 파일: import만 센다.
 // 훅(policy, profiles)은 명령에 적힌 스크립트 경로를 허용 목록과 견줄 뿐이고, 이 선택기와 그 시험은 사례로 적는다.

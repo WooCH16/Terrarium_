@@ -1,5 +1,7 @@
 # ADR 0010. 데스크톱 앱: Electron, 코디네이터는 stream-json 자식 프로세스
 
+> **결정 1의 Electron은 대체됨 → [ADR 0021](0021-remove-electron.md)(2026-12-26).** 앱 껍데기는 Rust(`rust/shell/`)다. 결정 5·6에 나오는 Electron의 Node, asar, `safeStorage`도 지금은 없다(키를 저장하는 모양은 같다).
+
 - 상태: **채택됨, 결정 2·4·7은 ADR 0011로 대체됨**
 - 날짜: 2026-11-19
 - 이슈: #34 (설계), #39 (기술 확인)
@@ -12,6 +14,7 @@
 ## 결정
 
 1. **앱은 `app/` 하위 폴더의 Electron 앱이다.** 첫 npm 의존(Electron, 설치 파일용 electron-builder)은 `app/package.json`에만 둔다. 저장소 루트와 `harness/`는 지금처럼 Node 내장 기능만 쓰고, 하네스 시험과 CI는 의존 설치 없이 돈다.
+   > 대체됨 → [ADR 0021](0021-remove-electron.md)
 2. **앱이 하는 일은 넷이다.** 계정 연결(사전 점검 결과 보기, CLI 로그인 창 띄우기, API 키 받기), 실행 폴더 설치(`setup.mjs`), 코디네이터 대화, 진행 표시(읽기 전용).
 3. **앱이 하지 않는 일.** 훅을 우회하거나 끄지 않는다. 역할(코디네이터·오퍼레이터·워커)이 하는 일을 앱이 대신하지 않는다. GitHub에 쓰지 않는다(이슈 작성은 코디네이터, 진행 표시는 읽기만). 대상 프로젝트를 고치지 않는다.
 4. **코디네이터 세션은 자식 프로세스다:** 실행 폴더에서 `claude -p --input-format stream-json --output-format stream-json --verbose --setting-sources project,local --allowedTools "<README와 같은 목록>"`. 한 프로세스에 사용자 메시지를 한 줄씩 보내고, `result` 줄을 받으면 다음 메시지를 받는다. 앱을 다시 켜면 마지막 `session_id`로 `--resume`한다.

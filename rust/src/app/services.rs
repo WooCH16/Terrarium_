@@ -1,4 +1,4 @@
-//! app/lib의 설정 화면 쪽: exec, install, rules, gemini, workerlimit, prefs, keys, statusline.
+//! 설정 화면 쪽: exec, install, rules, gemini, workerlimit, prefs, keys, statusline.
 use super::status::{read_handoffs, Alive};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
 use crate::port::agy::{usage_rows, verified_version};
@@ -51,7 +51,7 @@ pub fn run(call: Call) -> Out {
         Err(code) => return failed(format!("spawn {} {code}", call.bin)),
     };
     command.args(call.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut env: Env = std::env::vars().collect();
+    let mut env = crate::port::cmd::process_env();
     for (k, v) in call.env {
         env.retain(|name, _| !name.eq_ignore_ascii_case(k));
         env.insert(k.clone(), v.clone());
@@ -103,7 +103,8 @@ pub fn is_repo_name(v: &str) -> bool {
 /// 입력이 잘못됐으면 이유
 pub fn check_install_input(input: &Value) -> Option<&'static str> {
     let text = |k: &str| get(input, k).filter(|v| !v.is_null()).map(|v| js_str(Some(v))).unwrap_or_default();
-    if !REPO.is_match(&text("repo")) {
+    let repo = text("repo"); // 비우면 setup.mjs가 이름을 정하고 비공개로 만든다(결정 8-46)
+    if !repo.is_empty() && !REPO.is_match(&repo) {
         return Some("지정 저장소는 <소유자>/<이름> 모양이어야 합니다.");
     }
     if !RUN_NAME.is_match(&text("runName")) {
@@ -147,8 +148,8 @@ pub fn install(i: &Install, exec: Exec) -> Value {
     if let Some(bad) = check_install_input(i.input) {
         return fail(bad.into());
     }
-    let repo = js_str(get(i.input, "repo"));
-    let v = repo_visibility(&repo, exec);
+    let repo = get(i.input, "repo").and_then(Value::as_str).unwrap_or("").to_string();
+    let v = if repo.is_empty() { json!({ "ok": true, "visibility": "PRIVATE" }) } else { repo_visibility(&repo, exec) };
     let missing = truthy(get(&v, "missing"));
     if !truthy(get(&v, "ok")) && !(missing && i.create_repo) {
         return v;
@@ -162,7 +163,10 @@ pub fn install(i: &Install, exec: Exec) -> Value {
         return fail("대상 저장소는 <소유자>/<이름> 모양이어야 합니다.".into());
     }
     let setup = format!("{}/setup.mjs", i.harness_dir);
-    let mut args: Vec<&str> = vec![&setup, "--run", &run_dir, "--repo", &repo];
+    let mut args: Vec<&str> = vec![&setup, "--run", &run_dir];
+    if !repo.is_empty() {
+        args.extend(["--repo", &repo]);
+    }
     if let Some(project) = get(i.input, "project").and_then(Value::as_str).filter(|p| !p.is_empty()) {
         args.extend(["--project", project]);
     }
@@ -277,7 +281,8 @@ fn run_agy(env: &Env, args: &[&str], extra: &[(String, String)], exec: Exec) -> 
     let r = exec(Call { bin: &l.bin, args: &full, env: &merged, cwd: Some(&cwd), timeout: Duration::from_secs(30) });
     r.ok().then_some(r.stdout)
 }
-fn busy(run_dir: &str, alive: Alive) -> bool {
+/// 이 실행 폴더에서 하달이 도는가
+pub fn run_busy(run_dir: &str, alive: Alive) -> bool {
     read_handoffs(run_dir, alive, None).iter().any(|h| truthy(get(h, "running")))
 }
 /// state: off(Pi) | unverified | verified | changed
@@ -297,7 +302,7 @@ pub fn gemini_state(run_dir: &str, env: &Env, alive: Alive, exec: Exec) -> Value
     } else {
         "changed"
     };
-    json!({ "cli": cli, "installed": version.is_some(), "version": version, "verified": verified, "state": state, "busy": busy(run_dir, alive) })
+    json!({ "cli": cli, "installed": version.is_some(), "version": version, "verified": verified, "state": state, "busy": run_busy(run_dir, alive) })
 }
 /// Gemini 남은 한도. 못 읽으면 null.
 pub fn agy_quota(env: &Env, exec: Exec) -> Value {
@@ -312,7 +317,7 @@ pub fn agy_quota(env: &Env, exec: Exec) -> Value {
 }
 /// [agy 확인하기]. 부르는 쪽이 한 번에 하나만 돌린다.
 pub fn verify_agy(run_dir: &str, harness: &str, alive: Alive, exec: Exec) -> Value {
-    if busy(run_dir, alive) {
+    if run_busy(run_dir, alive) {
         return json!({ "ok": false, "output": "이 실행 폴더에서 하달이 도는 중이라 확인하지 않았습니다. 끝난 뒤 다시 누르세요." });
     }
     let script = format!("{harness}/agy-verify.mjs");

@@ -159,6 +159,10 @@ fn only_the_dispatched_operator_and_issue_workers_appear() {
     r.tick();
     assert_eq!(r.f.status(), "DELEGATING");
     assert_eq!(r.f.busy_count(), 4, "오퍼레이터 1 + 워커 2 + 일하는 코디네이터 1");
+    // 코디네이터가 하달을 백그라운드로 기다리며 차례를 끝내 조용해도(결정 8-80) 도는 하달은 끝난 것으로 보지 않는다
+    r.t += 60_000.0;
+    r.tick();
+    assert_eq!((r.f.status(), r.f.busy_count()), ("DELEGATING", 4));
     r.worker("h1", json!({ "event": "end", "issue": 11, "status": "완료", "attempts": 1, "model": "claude" }));
     r.worker("h1", json!({ "event": "end", "issue": 12, "status": "결정필요", "attempts": 1, "model": "gemini" }));
     r.tick();
@@ -375,4 +379,19 @@ fn a_skipped_handoff_keeps_only_its_name() {
     r.reset();
     let done = r.f.done_handoffs().expect("기준점");
     assert!(done.contains("h1") && done.contains("h2"), "앱을 켤 때 끝난(돌지 않는) 하달이 기준점");
+}
+
+#[test]
+fn windows_are_labelled_with_the_company_that_runs_them() {
+    let mut r = Run::new(&[42, 43]);
+    r.reset();
+    r.line("하달해줘");
+    r.guard(json!({ "tool_name": "Agent", "summary": "초안", "model": "opencode-go/kimi-k3" }));
+    for (h, pid, model) in [("h1", 42, json!("meta/muse-spark-1.3")), ("h2", 43, Value::Null)] {
+        r.dispatch(h, json!({ "team": "dev", "requested": [pid], "live": [pid] }));
+        r.session(h, json!({ "pid": pid, "issues": [pid], "model": model }));
+    }
+    r.tick();
+    let of = |id: &str| r.spawned().iter().find(|s| s["id"] == id).map(|s| s["model"].clone());
+    assert_eq!((of("adv-1"), of("op-h1"), of("op-h2")), (Some(json!("opencode")), Some(json!("muse")), Some(json!("claude"))));
 }

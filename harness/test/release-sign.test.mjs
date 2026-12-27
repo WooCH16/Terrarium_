@@ -1,4 +1,4 @@
-// 코드 서명 준비(docs/plan-code-signing.md): 서명 뒤 해시 맞추기와, 워크플로·SignPath 설정·문서가 서로 맞는지 본다.
+// 코드 서명 준비(docs/plans/plan-code-signing.md): 서명 뒤 해시 맞추기와, 워크플로·SignPath 설정·문서가 서로 맞는지 본다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

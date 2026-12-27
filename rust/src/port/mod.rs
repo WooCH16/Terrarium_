@@ -1,4 +1,4 @@
-//! 하네스 모듈의 Rust 이식(docs/plan-rust-port.md). Node 원본과 함수 코퍼스(scripts/parity/data/fn-corpus.jsonl)로 대조한다.
+//! 하네스 모듈의 Rust 이식(docs/plans/plan-rust-port.md). Node 원본과 함수 코퍼스(scripts/parity/data/fn-corpus.jsonl)로 대조한다.
 pub mod agy;
 pub mod ask;
 pub mod background;
@@ -17,6 +17,7 @@ pub mod jev_review;
 pub mod launch;
 pub mod merge;
 pub mod model_exec;
+pub mod models;
 pub mod observer;
 pub mod protocol;
 pub mod proven;

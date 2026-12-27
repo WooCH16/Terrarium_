@@ -102,6 +102,21 @@ fn old_handoffs_have_no_team_and_broken_or_end_only_lines_are_not_workers() {
 }
 
 #[test]
+fn a_remote_handoff_shows_only_after_its_records_arrive() {
+    let run = tower_run();
+    run.write("handoffs/h1/remote.json", r#"{"state":"starting","issues":["84","85"]}"#);
+    let names = |run: &Temp| read_handoffs(&run.0, &nobody, None).iter().map(|h| js_str(h.get("name"))).collect::<Vec<_>>();
+    assert!(names(&run).is_empty(), "팀과 이슈를 모르는 동안은 보이지 않는다");
+    handoff(&run, 1, Handoff { team: Some("dev"), dispatch: json!({ "live": [84, 85], "endedAt": null, "sessionOk": null }), ..Default::default() });
+    let h = &read_handoffs(&run.0, &nobody, None)[0];
+    assert_eq!((&h["team"], &h["dispatch"]["live"]), (&json!("dev"), &json!([84, 85])));
+    // 기록이 오기 전에 멈춘 하달은 보인다
+    run.write("handoffs/h2/remote.json", r#"{"state":"starting"}"#);
+    run.write("handoffs/h2/stopped.json", "{}");
+    assert_eq!(names(&run), ["h2", "h1"]);
+}
+
+#[test]
 fn a_handoff_whose_processes_died_is_orphaned_a_live_driver_keeps_it_running() {
     let run = tower_run();
     handoff(&run, 1, Handoff { team: Some("dev"), session: json!({ "mode": "work", "issues": [1], "pid": 111, "driverPid": 222 }), dispatch: json!({ "endedAt": null, "sessionOk": null }), ..Default::default() });

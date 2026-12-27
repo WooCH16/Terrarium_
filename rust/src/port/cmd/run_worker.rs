@@ -5,6 +5,7 @@ use crate::job::process_alive;
 use crate::jsx::{get, js_str, js_trim, str_or_empty, truthy, utf16_prefix, JS_WS_CLASS};
 use crate::port::agy::{agy_refusal, agy_version, build_agy_home, AgyHome, AGY_DIRS, VERIFIED_FILE};
 use crate::port::config::load_operator_config;
+use crate::port::models::MODELS_FILE;
 use crate::port::env_file::read_secret;
 use crate::port::exec::{env_get, exec_file, new_command, node_bin, Env, Opts};
 use crate::port::github_flow::one_line;
@@ -16,6 +17,7 @@ use crate::port::observer::{model_matches, Observer};
 use crate::port::protocol::{OWNER_DECISION_HEAD, RESULT_FIELDS};
 use crate::port::runners::{difficulty_of, public_ok_of, resolve_model, runner_command, RunnerError};
 use crate::port::sys;
+use crate::port::remote::secrets::restore_claude_token;
 use crate::port::worker_env::worker_env;
 use crate::port::worker_slots::{acquire_slot, claim_count, current_limit, record_sample, Acquire, Sampler, Slot};
 use regex::Regex;
@@ -48,7 +50,7 @@ const MAX_IGNORE_BYTES: u64 = 1024 * 1024;
 const DENY_SEGMENTS: [&str; 5] = [".claude", ".harness", ".git", ".gitmodules", ".gitattributes"];
 const DENY_FILES: [(&str, &str); 4] = [("claude.md", "CLAUDE.md"), ("agents.md", "AGENTS.md"), ("claude.local.md", "CLAUDE.local.md"), (".mcp.json", ".mcp.json")];
 /// 실행 폴더에서 워커가 바꾸면 안 되는 것
-const RUN_FILES: [&str; 8] = ["harness.json", "operator.local.json", VERIFIED_FILE, ".env", "CLAUDE.md", ".claude", "advice-log.jsonl", "handoffs/no-report.json"];
+const RUN_FILES: [&str; 9] = ["harness.json", "operator.local.json", MODELS_FILE, VERIFIED_FILE, ".env", "CLAUDE.md", ".claude", "advice-log.jsonl", "handoffs/no-report.json"];
 const TARGET_STATUS: &str = "대상 프로젝트 본 폴더(git status)";
 const USAGE: &str = "사용법: --handoff h<N> --issue <n> --model <name> [--base <브랜치> | --answer yes]";
 
@@ -1026,6 +1028,7 @@ fn work(argv: &[String], env: &Env, host: &mut dyn Host, st: &mut State) -> Resu
     let me = host.pid();
     let mut merged = super::process_env();
     merged.extend(env.clone());
+    restore_claude_token(&mut merged);
 
     // 동시 실행 한도: 한도에 닿으면 자리가 날 때까지 기다린다. slots: null이면 쓰지 않음(시험)
     let slots = host.value("slots");

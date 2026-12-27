@@ -1,11 +1,12 @@
 'use strict';
 const WIN_W = 720, WIN_H = 460; // 코디네이터 창 기본 크기(터미널이 들어간다)
+const nameOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
 // 한도 줄의 아이콘 이름(lib/limits.mjs의 icon)을 템플릿의 켜짐 표시로 바꾼다. 아이콘 그림은 index.html에 있다.
 const iconFlags = (n) => ({ isClaude: n === 'claude', isGemini: n === 'gemini', isGithub: n === 'github', isPi: n === 'pi', isJev: n === 'jev' });
 /**
  * 관제탑 화면 로직. 마크업은 index.html(<script type="text/x-template" id="screen">)에 있고 runtime.js가 그린다.
  * 세션 창은 메인 프로세스가 하네스 기록(guard.log, advice-log.jsonl, handoffs/)을 읽어 보내는 이벤트로만 생긴다
- * (app/lib/flow.mjs, 이벤트 모양은 docs/app-screen.md). 하달하지 않은 팀의 오퍼레이터나 하달에 없는 워커는 그리지 않는다.
+ * (rust/src/app/flow.rs, 이벤트 모양은 docs/app-screen.md). 하달하지 않은 팀의 오퍼레이터나 하달에 없는 워커는 그리지 않는다.
  * 코디네이터 창 몸통은 진짜 Claude Code 터미널이다(terminal.js). 지시는 그 터미널에 직접 친다.
  */
 class Component extends DCLogic {
@@ -29,7 +30,7 @@ class Component extends DCLogic {
     this.setTermHost = (el) => {
       if (!el || this.termEl) return;
       this.termEl = el;
-      window.TerrariumTerminal.attach(el, { onState: (st) => { this.termState = st; this.refresh(); } })
+      window.TerrariumTerminal.attach(el, { onState: (st) => { this.termState = st; this.refresh(); if (st === 'running') this.readCo(); } })
         .catch((e) => { el.textContent = '터미널을 띄우지 못했습니다: ' + e.message; });
     };
     this.timers = [];
@@ -45,10 +46,12 @@ class Component extends DCLogic {
     this.backend = window.terrarium;
     this.appVersion = '';
     if (this.backend.appVersion) Promise.resolve(this.backend.appVersion()).then((v) => { this.appVersion = v ? 'v' + v : ''; this.refresh(); }).catch(() => {});
-    this.co = { user: '', sub: '', product: '', version: '', model: '' };
+    this.co = { user: '', sub: '', product: '', version: '', model: '', claude: true };
     this.usage = { available: false, meters: [], note: '' };
     this.account = { name: '', email: '', repo: '', run: '', preflight: '' };
     this.refresh = () => this.setState({ tick: (this.state.tick || 0) + 1 });
+    // 코디네이터의 도구와 모델. 터미널이 다시 뜨면(모델을 바꾸면) 바로 다시 읽는다
+    this.readCo = () => this.backend.app.info().then((v) => { this.co = v; this.refresh(); });
     this.log = (t, c) => { this.logs = this.logs.concat([{ t, c: c || '#a8a59c' }]).slice(-6); };
     // 워커 모델은 하네스가 정한다(Jev 라우팅). 화면은 보여 주기만 한다.
     this.models = [
@@ -172,7 +175,6 @@ class Component extends DCLogic {
     this.wsSeq = 0;
     this.folderList = [];
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
-    const nameOf = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
     this.saveTabs = () => store.set('terrarium.tabs', JSON.stringify(this.state.ws.map((w) => w.path)));
     this.tabFor = (path) => {
       const ws = this.state.ws;
@@ -211,7 +213,53 @@ class Component extends DCLogic {
       const t = this.tabFor(r.current);
       this.setState({ folder: r.current, ws: t.ws, activeWs: t.id, folderNote: '' }, this.saveTabs);
     });
-    this.addWs = () => this.setState({ pop: 'folder' });
+    // 새 프로젝트 창: 실행 폴더 하나를 만들고 그 폴더로 바꾼다(설정의 "실행 폴더 설치"와 같은 통로, 묻는 창도 같다).
+    this.state.np = null;
+    this.npModels = [];
+    const setNp = (patch) => { if (this.state.np) this.setState({ np: Object.assign({}, this.state.np, patch) }); };
+    const nameFrom = (path) => String(nameOf(path) || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').replace(/-+$/, '').slice(0, 64);
+    this.openNew = () => {
+      this.setState({ pop: null, np: { project: '', name: '', named: false, repo: '', coordinator: '', operator: '', list: '', more: false, busy: false, error: '', output: '' } });
+      // 모델 목록은 실행 폴더마다 읽는다. 새 폴더는 아직 없으니 지금 폴더의 것을 보인다(없으면 기본값만)
+      if (this.state.folder) Promise.resolve(this.backend.models.get(this.state.folder)).then((r) => { this.npModels = ((r && r.companies || []).find((c) => c.id === 'claude') || {}).models || []; this.refresh(); }).catch(() => {});
+    };
+    this.addWs = this.openNew;
+    this.closeNew = () => { if (this.state.np && !this.state.np.busy) this.setState({ np: null }); };
+    this.npDialog = (el) => {
+      if (!el) return;
+      el.addEventListener('cancel', (e) => { e.preventDefault(); this.closeNew(); });
+      el.showModal();
+      el.querySelector('.row button').focus();
+    };
+    this.npPick = () => Promise.resolve(this.backend.pickProject()).then((p) => { const n = this.state.np; if (p && n) setNp(n.named ? { project: p } : { project: p, name: nameFrom(p) }); });
+    this.npClear = () => setNp(this.state.np.named ? { project: '' } : { project: '', name: '' });
+    this.npName = (e) => setNp({ name: e.target.value, named: e.target.value !== '' });
+    this.npRepo = (e) => setNp({ repo: e.target.value });
+    this.npMore = () => setNp({ more: !this.state.np.more, list: '' });
+    this.npList = (role) => () => setNp({ list: this.state.np.list === role ? '' : role });
+    this.npModel = (role, id) => () => setNp({ [role]: id, list: '' });
+    this.npReady = () => { const n = this.state.np; return Boolean(n && !n.busy && n.name.trim()); };
+    this.npKey = (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); this.create(); } };
+    this.create = async () => {
+      if (!this.npReady()) return;
+      const n = this.state.np;
+      setNp({ busy: true, list: '', error: '', output: '' });
+      try {
+        const r = await this.backend.install({ repo: n.repo.trim(), runName: n.name.trim(), project: n.project || undefined });
+        if (!r.ok) { setNp({ busy: false, error: r.error || '만들지 못했습니다.', output: r.output || '' }); return; }
+        // 저장소를 비웠으면 setup.mjs가 정한 이름을 알려 준다(출력의 "…만들었다: 이름", "있는 저장소를 씁니다: 이름")
+        const made = n.repo.trim() ? null : /저장소를 .*?: ([\w.-]+\/[\w.-]+)/.exec(r.output || '');
+        let note = made ? '이슈와 기록은 비공개 저장소 ' + made[1] + '에 둡니다.' : '';
+        if (n.coordinator || n.operator) {
+          const m = await this.backend.models.set(r.run, { coordinator: n.coordinator || null, operator: n.operator || null, workers: null });
+          if (!(m && m.ok)) note = (note ? note + ' ' : '') + '프로젝트는 만들었지만 고른 모델을 저장하지 못했습니다. 설정에서 다시 고르세요.' + (m && m.error ? ' ' + m.error : '');
+        }
+        const l = await this.backend.folders.list();
+        if (l) this.folderList = l.folders || [];
+        this.setState({ np: null });
+        this.pickFolder({ path: r.run }, () => { if (note) this.setState({ pop: 'folder', folderNote: note }); });
+      } catch (e) { setNp({ busy: false, error: '만들지 못했습니다: ' + e.message }); }
+    };
     this.selectWs = (id) => { const w = this.state.ws.find((x) => x.id === id); if (w) this.pickFolder(w); };
     this.closeWs = (id) => {
       const ws = this.state.ws;
@@ -220,6 +268,20 @@ class Component extends DCLogic {
       // 지금 탭은 다른 폴더로 바꾼 뒤에 뺀다(바꾸기를 거절하면 남는다)
       if (this.state.activeWs === id) { this.pickFolder(rest[0], () => this.setState({ ws: this.state.ws.filter((w) => w.id !== id) }, this.saveTabs)); return; }
       this.setState({ ws: rest }, this.saveTabs);
+    };
+    // 모든 프로젝트 화면(projects.js)은 이 화면 위에 겹쳐 뜬다. 이 화면과 터미널은 그대로 산다.
+    this.openProjects = () => {
+      const be = this.backend;
+      this.setState({ pop: null });
+      window.TerrariumProjects.open({
+        list: () => be.projects.list(),
+        titles: (path, numbers) => be.projects.titles(path, numbers).then((r) => { if (!r.ok) throw new Error(r.error); return r.titles; }),
+        openRun: (path) => this.pickFolder({ path }, () => window.TerrariumProjects.close()),
+        newProject: this.openNew,
+        openSettings: () => this.openSettings(),
+        usage: () => (this.limitRows || []).filter((r) => r.chip && r.pct !== null).map((r) => r.name + ' ' + r.pct + '%'),
+        closed: () => { const t = window.__terrariumTerm; if (t) t.focus(); }
+      });
     };
     const togglePop = (k) => () => this.setState({ pop: this.state.pop === k ? null : k });
     this.toggleFolder = togglePop('folder');
@@ -345,7 +407,7 @@ class Component extends DCLogic {
       this.timers.forEach(clearTimeout);
       this.timers = [];
       this.runId = ev.runId;
-      this.preview = /^testgo-/.test(ev.runId || ''); // 화면 미리보기(app/lib/testgo.mjs) 동안 설명 띠를 켠다
+      this.preview = /^testgo-/.test(ev.runId || ''); // 화면 미리보기(rust/src/app/ui.rs) 동안 설명 띠를 켠다
       this.task = ev.text || '';
       this.defs = [];
       this.ns = {};
@@ -640,7 +702,7 @@ class Component extends DCLogic {
     this.onWinResize();
     const be = this.backend;
     this.unsubscribe = be.orchestrator.onEvent((ev) => this.onEvent(ev));
-    // 읽기 전용 상태(스모크 시험 app/main.js와 개발자 도구용).
+    // 읽기 전용 상태(스모크 시험과 개발자 도구용).
     window.__terrariumDebug = () => ({
       coordSt: this.coordSt,
       sessions: this.defs.map((d) => ({ id: d.id, role: d.role, parent: d.op, label: d.label, model: d.model, on: !!(this.ns[d.id] || {}).on, st: (this.ns[d.id] || {}).st })),
@@ -654,7 +716,7 @@ class Component extends DCLogic {
     });
     // 사용량·계정·코디네이터 정보는 메인 프로세스가 실제로 읽은 것만 준다. 30초마다 다시 읽는다.
     const pull = () => {
-      be.app.info().then((v) => { this.co = v; this.refresh(); });
+      this.readCo();
       be.usage.get().then((v) => { this.usage = v; this.refresh(); });
       be.account.get().then((v) => { this.account = v; this.refresh(); });
       this.readLimits();
@@ -683,7 +745,7 @@ class Component extends DCLogic {
       if (r.current && !paths.includes(r.current)) paths.unshift(r.current);
       const ws = paths.map((p) => { this.wsSeq += 1; return { id: this.wsSeq, name: String(p).split(/[\\/]/).filter(Boolean).pop() || p, path: p }; });
       const active = ws.find((w) => w.path === r.current);
-      this.setState({ ws, activeWs: active ? active.id : 0, folder: r.current || '', folderNote: r.current ? '' : '실행 폴더가 없습니다. 설정의 설치 탭에서 설치하거나 [다른 폴더 열기…]로 고르세요.' });
+      this.setState({ ws, activeWs: active ? active.id : 0, folder: r.current || '', folderNote: r.current ? '' : '실행 폴더가 없습니다. [새 프로젝트 만들기]로 만들거나 [다른 폴더 열기…]로 고르세요.' });
     });
   }
   componentWillUnmount() { window.removeEventListener('resize', this.onWinResize); if (this.unsubscribe) this.unsubscribe(); clearInterval(this.clockTimer); clearInterval(this.pullTimer); clearInterval(this.usageTimer); this.timers.forEach(clearTimeout); this.timers = []; this.detach(); this.canvas = null; }
@@ -894,6 +956,7 @@ class Component extends DCLogic {
       }),
       wsCount: (s.ws || []).length,
       addWs: this.addWs,
+      openProjects: this.openProjects,
       folder: s.folder ? ((this.folderList.find((f) => f.path === s.folder) || { name: String(s.folder).split(/[\\/]/).filter(Boolean).pop() || s.folder }).name) : '실행 폴더 없음',
       folderPath: s.folder || '실행 폴더 없음',
       folderNote: s.folderNote || '실행 폴더 = 하네스가 설치된 폴더(harness.json). 일반 프로젝트를 고르면 설치할지 묻습니다.',
@@ -902,7 +965,30 @@ class Component extends DCLogic {
         bg: f.path === s.folder ? 'rgba(217,119,87,0.12)' : 'transparent',
         pick: () => this.pickFolder(f)
       })),
-      browseFolder: this.browseFolder,
+      browseFolder: this.browseFolder, openNew: this.openNew,
+      np: (() => {
+        const n = s.np;
+        if (!n) return { show: false };
+        const ready = this.npReady();
+        const label = (id) => (this.npModels.find((m) => m.id === id) || { label: id }).label || id;
+        const role = (key, title, fallback) => ({
+          title, value: n[key] ? label(n[key]) : fallback, open: n.list === key, toggle: this.npList(key), expanded: n.list === key ? 'true' : 'false',
+          options: [{ id: '', label: fallback }].concat(this.npModels).map((m) => ({
+            label: m.label || m.id, pick: this.npModel(key, m.id), on: m.id === n[key], bg: m.id === n[key] ? 'rgba(217,119,87,0.12)' : 'transparent'
+          }))
+        });
+        return {
+          show: true, name: n.name, repo: n.repo, busy: n.busy,
+          project: n.project ? nameOf(n.project) : '폴더 고르기', projectPath: n.project || '비우면 시험용 메모 프로그램으로 만듭니다', hasProject: Boolean(n.project),
+          projectColor: n.project ? '#e8e6e1' : '#a8a59c',
+          main: [role('coordinator', '코디네이터', '기본값 (Claude Code가 정한 모델)')],
+          extra: n.more ? [role('operator', '오퍼레이터', '기본값 (작업은 최신 Sonnet)')] : [],
+          more: n.more, moreExpanded: n.more ? 'true' : 'false', moreDeg: n.more ? 180 : 0,
+          error: n.error, output: n.output, hasOutput: Boolean(n.output),
+          notReady: !ready, createBg: ready ? '#d97757' : '#3a3935', createColor: ready ? '#1a0f0a' : '#8a877f', createText: n.busy ? '만드는 중…' : '생성'
+        };
+      })(),
+      npDialog: this.npDialog, npKey: this.npKey, npPick: this.npPick, npClear: this.npClear, npName: this.npName, npRepo: this.npRepo, npMore: this.npMore, npClose: this.closeNew, npCreate: this.create,
       co: this.co, account: this.account, appVersion: this.appVersion,
       // 한 줄 요약(위쪽 단추, 설정 팝업): 아이콘 + 대표 %. 대표 %를 못 읽은 계정은 "–%" 대신 "–".
       limitsTop: (() => {

@@ -3,7 +3,7 @@
 - 상태: **채택됨**
 - 날짜: 2026-12-05
 - 대체: [ADR 0009](0009-workers-via-pi.md) 결정 가운데 "gemini 워커는 Pi로만 띄운다". **기본값은 그대로 Pi**이고, claude·muse는 바뀌지 않는다.
-- 근거: [계획](../plan-agy-worker.md)(소유자 승인), 시험 기록 [T8](../checks/T8-agy-worker-guard.md).
+- 근거: [계획](../plans/plan-agy-worker.md)(소유자 승인), 시험 기록 [T8](../checks/T8-agy-worker-guard.md).
 
 ## 배경
 

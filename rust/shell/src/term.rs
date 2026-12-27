@@ -1,4 +1,4 @@
-//! app/lib/terminal.mjs: 실행 폴더에서 claude를 의사 터미널(ConPTY)로 띄우고 입출력을 화면의 xterm과 잇는다.
+//! 실행 폴더에서 claude를 의사 터미널(ConPTY)로 띄우고 입출력을 화면의 xterm과 잇는다.
 //! ConPTY는 원본의 node-pty와 같게 만든다: 생성 옵션 0(커서를 이어받지 않아 시작할 때 화면을 비운다, win32 입력 모드 없음),
 //! 표준 핸들 비움, 같은 따옴표 규칙. 옵션을 고정한 라이브러리(portable-pty)는 화면과 입력이 원본과 달라 쓰지 않는다.
 use std::ffi::c_void;
@@ -39,8 +39,12 @@ pub fn valid_size(cols: u64, rows: u64) -> bool {
     (10..=500).contains(&cols) && (4..=300).contains(&rows)
 }
 
-pub fn coordinator_args(resume: Option<&str>, session_id: &str, settings_file: &str) -> Vec<String> {
+/// model이 없으면 Claude Code가 정한 모델로 뜬다. 이어 여는 대화에도 붙인다.
+pub fn coordinator_args(resume: Option<&str>, session_id: &str, settings_file: &str, model: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = ["--setting-sources", "project,local", "--allowedTools", TOOLS, "--settings", settings_file].iter().map(|a| a.to_string()).collect();
+    if let Some(m) = model {
+        args.extend(["--model".into(), m.to_string()]);
+    }
     match resume {
         Some(id) => args.extend(["--resume".into(), id.to_string()]),
         None => args.extend(["--session-id".into(), session_id.to_string()]),
@@ -227,11 +231,13 @@ mod tests {
     /// Rust 판은 statusline 설정 파일을 늘 넘긴다(원본은 없으면 뺐다).
     #[test]
     fn coordinator_args_match_the_readme_and_stay_interactive() {
-        let args = coordinator_args(None, ID, "C:/d/coordinator-settings.json");
+        let args = coordinator_args(None, ID, "C:/d/coordinator-settings.json", None);
         assert_eq!(args, ["--setting-sources", "project,local", "--allowedTools", TOOLS, "--settings", "C:/d/coordinator-settings.json", "--session-id", ID]);
         assert!(!args.iter().any(|a| a == "-p" || a == "--continue"));
-        let resumed = coordinator_args(Some(ID), ID, "s");
+        let resumed = coordinator_args(Some(ID), ID, "s", None);
         assert_eq!(resumed[resumed.len() - 2..], ["--resume", ID]);
+        let chosen = coordinator_args(Some(ID), ID, "s", Some("claude-opus-5-6"));
+        assert_eq!(chosen[chosen.len() - 4..], ["--model", "claude-opus-5-6", "--resume", ID]);
     }
 
     #[test]

@@ -48,6 +48,7 @@ pub fn load_operator_config(file: &str, run: Option<&str>) -> R<Value> {
     if let Some(run) = run.filter(|r| !r.is_empty()) {
         let local = format!("{}/{LOCAL_CONFIG_NAME}", run.replace('\\', "/").trim_end_matches('/'));
         apply_local_override(&mut parsed, &local)?;
+        super::models::apply_run(&mut parsed, run)?;
     }
     Ok(parsed)
 }

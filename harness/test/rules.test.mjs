@@ -1,5 +1,5 @@
 // 이슈 #13 T10: 코디네이터 규칙(coordinator.md)의 절 제목과 수치가 설정값(coordinator.config.json)과 같은지 본다.
-// 대조표는 docs/checks/T10-rules-map.md에 있다. 규칙 문구는 docs/01-overview.md를 그대로 옮긴 것이고,
+// 대조표는 docs/checks/T10-rules-map.md에 있다. 규칙 문구는 docs/design/01-overview.md를 그대로 옮긴 것이고,
 // 옮긴 줄마다 끝에 `(overview N)` 출처 표시가 있어야 한다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = readFileSync(join(harnessDir, 'coordinator', 'AGENT.md'), 'utf8');
-const overview = readFileSync(join(harnessDir, '..', 'docs', '01-overview.md'), 'utf8');
+const overview = readFileSync(join(harnessDir, '..', 'docs', 'design', '01-overview.md'), 'utf8');
 const config = JSON.parse(readFileSync(new URL('../coordinator.config.json', import.meta.url), 'utf8')); // 결정 8-78: 로더(config.mjs)를 지우고 데이터 파일을 직접 읽는다
 
 // 코드 울타리 밖의 `## `·`### ` 제목으로 문서를 나눈다(이슈 양식 안의 `## 목표` 같은 줄은 제목이 아니다).

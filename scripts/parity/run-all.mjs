@@ -3,7 +3,7 @@
 // GNU 툴체인은 빌드에 MinGW의 dlltool.exe가 PATH에 있어야 한다(TLS 라이브러리 schannel).
 // 순서: cargo build·test → 정책 코퍼스 → 함수 코퍼스 → 무작위 대조(정책·잎 모듈·설정·흐름) → 실제 파일시스템의 guard 대조.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,9 +53,7 @@ try {
     if (node('무작위 파일·프로세스 만들기', 'fuzz-io.mjs', '1', quick ? '20' : '60', file('io'), file('io.jsonl'))) node('무작위 파일·프로세스', 'replay-fn.mjs', file('io.jsonl'), '--cmd', fnReplay);
     if (node('무작위 합치기 판단 만들기', 'fuzz-merge.mjs', file('m.jsonl'), quick ? '600' : '6000')) node('무작위 합치기 판단', 'replay-fn.mjs', file('m.jsonl'), '--cmd', fnReplay);
   if (node('무작위 사전 점검 만들기', 'fuzz-preflight.mjs', file('pf.jsonl'), quick ? '300' : '3000')) node('무작위 사전 점검', 'replay-fn.mjs', file('pf.jsonl'), '--cmd', fnReplay);
-  // app/lib(Electron 판)가 원본이다. 지운 뒤에는 얼린 rust/tests/golden/fn-app.jsonl(cargo test가 재생)이 대신한다.
-  if (!existsSync(join(root, 'app', 'lib'))) process.stdout.write('건너뜀 무작위 앱 로직: app/lib가 없다\n');
-  else if (node('무작위 앱 로직 만들기', 'fuzz-app.mjs', file('app.jsonl'), quick ? '200' : '2000')) node('무작위 앱 로직', 'replay-fn.mjs', file('app.jsonl'), '--cmd', fnReplay);
+  // 앱 로직은 얼린 rust/tests/golden/fn-app.jsonl을 cargo test가 재생한다(원본인 Electron 판은 지웠다)
 if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), quick ? '2000' : '30000')) node('무작위 명령 판별', 'replay-fn.mjs', file('a.jsonl'), '--cmd', fnReplay);
   if (node('무작위 실행 모듈 만들기', 'fuzz-run.mjs', '1', quick ? '200' : '1500', file('r.jsonl'))) node('무작위 실행 모듈', 'replay-fn.mjs', file('r.jsonl'), '--cmd', fnReplay);
     node('직접 대조', 'live-diff.mjs', fnReplay);
@@ -64,7 +62,7 @@ if (node('무작위 명령 판별 만들기', 'fuzz-ask.mjs', file('a.jsonl'), q
     node('명령 시험(Rust main)', 'command-tests.mjs', join(rel, 'cmd-replay.exe'));
     node('워커 대조(Node·Rust)', 'worker-diff.mjs', join(rel, 'cmd-replay.exe'));
     // 진입 파일을 Node 쪽으로 돌려 비교하던 대조 여섯(진입 파일·합치기·올리기·트레인·agy 훅·묻기·설치·agy 확인)은 결정 8-77에서 지웠다.
-    // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/node-removal-inventory.md.
+    // Node 쪽(실행 파일이 없는 하네스의 진입 파일)이 닫혔기 때문이다. 마지막으로 통과한 때와 대신하는 시험은 docs/checks/rust/node-removal-inventory.md.
     node('guard 파일시스템', 'guard-cli-diff.mjs', join(rel, 'guard.exe'));
     }
   }

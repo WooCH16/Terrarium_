@@ -21,7 +21,7 @@ function checkKeys(obj, keys, where) {
 
 // opts.run: 실행 폴더. 있으면 <실행 폴더>/operator.local.json(그 컴퓨터의 소유자 설정, git에 없음, 훅이 쓰기를 막음)을 덮어쓴다.
 // 덮어쓸 수 있는 것은 둘이다: runners.<모델>.publicOnly(소유자 결정 8-6을 공개 기본값과 떼어 둔다, ADR 0007)와
-// runners.gemini.cli(agy|pi, Gemini를 구독 한도의 agy로 띄운다. docs/plan-agy-worker.md 결정 1). 명령은 적을 수 없다.
+// runners.gemini.cli(agy|pi, Gemini를 구독 한도의 agy로 띄운다. docs/plans/plan-agy-worker.md 결정 1). 명령은 적을 수 없다.
 export const LOCAL_CONFIG_NAME = 'operator.local.json';
 // agy를 켰을 때의 gemini 러너. API 키(secretEnv)를 넘기지 않는다.
 export const AGY_GEMINI_RUNNER = Object.freeze({ command: Object.freeze(['agy', '--model', 'gemini-4-hydrogen-medium', '--output-format', 'json', '--log-file', '{logFile}']), cli: 'agy', via: 'direct', modelId: 'gemini-4-hydrogen-medium' });

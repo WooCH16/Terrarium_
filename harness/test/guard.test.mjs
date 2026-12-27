@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard.mjs');
-// GUARD_TEST_CMD=<실행 파일>이면 guard.mjs 대신 그 실행 파일(Rust 이식)에 같은 시험을 돌린다(docs/plan-rust-harness.md 2-a).
+// GUARD_TEST_CMD=<실행 파일>이면 guard.mjs 대신 그 실행 파일(Rust 이식)에 같은 시험을 돌린다(docs/plans/plan-rust-harness.md 2-a).
 const spawnGuard = (args, opts) => (process.env.GUARD_TEST_CMD ? spawnSync(process.env.GUARD_TEST_CMD, args, opts) : spawnSync(process.execPath, [guard, ...args], opts));
 
 const madeRuns = [];
@@ -309,4 +309,12 @@ test('T2: 설정 파일이나 입력을 읽을 수 없는 오류는 막고, 오�
   assert.match(noConfig.stderr, /가드 오류로 막음/);
   // 설정 인자가 아예 없어도 막는다
   assert.equal(invoke([], JSON.stringify({ tool_name: 'Read', tool_input: {} })).status, 2);
+});
+
+test('어떤 역할도 고른 모델 파일(models.local.json)을 쓰지 못한다', () => {
+  const { run, configPath } = setup();
+  for (const role of [[], ['--role', 'operator', '--handoff', 'h1']]) {
+    const r = invoke(['--config', configPath, '--visibility-stub', 'PRIVATE', ...role], JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(run, 'models.local.json'), content: '{}' }, cwd: run }));
+    assert.equal(r.status, 2, role.join(' '));
+  }
 });

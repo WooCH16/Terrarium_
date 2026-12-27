@@ -7,6 +7,14 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../../app/package.json");
     println!("cargo:rerun-if-changed=../../app/assets/icon.ico");
+    println!("cargo:rerun-if-env-changed=TERRARIUM_SENTRY_DSN");
+    // 틀린 주소로 만들면 조용히 아무것도 보내지 않는다. 그래서 여기서 멈춘다(값은 찍지 않는다).
+    let dsn = std::env::var("TERRARIUM_SENTRY_DSN").unwrap_or_default();
+    let parts = dsn.strip_prefix("https://").and_then(|r| r.split_once('@')).and_then(|(key, rest)| Some((key, rest.rsplit_once('/')?.1)));
+    let good = |s: &str, f: fn(&char) -> bool| !s.is_empty() && s.chars().all(|c| f(&c));
+    if !dsn.is_empty() && !parts.is_some_and(|(key, project)| good(key, char::is_ascii_alphanumeric) && good(project, char::is_ascii_digit)) {
+        panic!("TERRARIUM_SENTRY_DSN이 Sentry의 DSN 모양(https://<키>@<호스트>/<프로젝트 번호>)이 아닙니다");
+    }
     if std::env::var_os("CARGO_CFG_WINDOWS").is_none() {
         return;
     }

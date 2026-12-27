@@ -1,4 +1,4 @@
-// 워커의 질문을 어드바이저에게 올리는 길(docs/plan-worker-escalation.md): ask-advisor.mjs, 훅 프로필, 오퍼레이터 스크립트 허용.
+// 워커의 질문을 어드바이저에게 올리는 길(docs/plans/plan-worker-escalation.md): ask-advisor.mjs, 훅 프로필, 오퍼레이터 스크립트 허용.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
