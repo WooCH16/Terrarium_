@@ -34,7 +34,9 @@ const SHARD2 = ['github-flow.test.mjs', 'operator-worker.test.mjs', 'run-worker.
 const shard = process.argv.includes('--shard') ? process.argv[process.argv.indexOf('--shard') + 1] : null;
 if (shard !== null && !['1', '2'].includes(shard)) { process.stderr.write('--shard는 1 또는 2여야 한다\n'); process.exit(2); }
 const mine = (f) => shard === null || SHARD2.includes(f) === (shard === '2');
-const commands = Object.keys(PORTED).filter((c) => PORTED[c].some(mine));
+const commands = Object.keys(PORTED);
+// 불렸는지는 명령마다 한 쪽에서만 본다: 시험 파일이 하나라도 1에 있으면 1, 모두 2에 있으면 2
+const expected = commands.filter((c) => shard === null || PORTED[c].every((f) => SHARD2.includes(f)) === (shard === '2'));
 const files = [...new Set(Object.values(PORTED).flat())].filter(mine).map((f) => join(root, 'harness', 'test', f));
 const work = mkdtempSync(join(tmpdir(), 'cmdt-'));
 const counter = join(work, 'calls.log');
@@ -52,7 +54,7 @@ rmSync(work, { recursive: true, force: true });
 const summary = out.split('\n').filter((l) => /^ℹ (tests|pass|fail|skipped) /.test(l)).map((l) => l.slice(2)).join(', ');
 if (r.status !== 0) process.stdout.write(`${out.split('\n').filter((l) => /✖|Error|expected|actual|\+ |- /.test(l)).slice(0, 60).join('\n')}\n`);
 // 어댑터 훅은 local-enqueue·local-land 이름으로 센다
-const missing = commands.filter((c) => !counts.includes(c) && !(c === 'local-adapter' && counts.some((x) => x.startsWith('local-'))));
+const missing = expected.filter((c) => !counts.includes(c) && !(c === 'local-adapter' && counts.some((x) => x.startsWith('local-'))));
 if (missing.length) process.stdout.write(`Rust로 바꿔 끼운 main이 한 번도 불리지 않았다: ${missing.join(', ')}\n`);
 process.stdout.write(`Rust main 호출 ${counts.length}번(${commands.map((c) => `${c} ${counts.filter((x) => x === c).length}`).join(', ')}) | ${summary}\n`);
 process.exitCode = r.status !== 0 || missing.length ? 1 : 0;
