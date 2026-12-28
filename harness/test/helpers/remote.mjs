@@ -34,15 +34,17 @@ export const files = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) 
 export const TOKENS = { claude: 'test-claude-value-1', gh: 'test-gh-value-2', meta: 'test-meta-value-3', gemini: 'test-gemini-value-4' };
 
 const FAKE_GH = `
-import { readFileSync, writeFileSync } from 'node:fs';
-const a = process.argv.slice(2); const file = process.env.FAKE_GH_STATE; const s = JSON.parse(readFileSync(file, 'utf8'));
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const a = process.argv.slice(2);
 if (a[0] === 'auth') { console.log('${TOKENS.gh}'); process.exit(0); }
 if (a[1] === 'graphql') { console.error('gh: 가짜는 graphql을 모른다'); process.exit(1); }
 if (a[0] === 'label') { console.log('[]'); process.exit(0); }
 if (a[0] === 'api') { console.log('[]'); process.exit(0); }
-const n = a[2];
-if (a[1] === 'edit') { s[n] = a[a.indexOf('--add-label') + 1]; writeFileSync(file, JSON.stringify(s)); process.exit(0); }
-console.log(JSON.stringify({ number: Number(n), title: 't', state: 'OPEN', body: process.env.FAKE_BODY ?? '본문', url: 'https://x/issues/' + n, labels: s[n] ? [{ name: s[n] }] : [], comments: [] }));
+// 이슈마다 파일이 따로다: 함께 쓰면 동시에 도는 하달이 반쯤 쓰인 파일을 읽는다(문제 기록 106)
+const n = a[2]; const file = process.env.FAKE_GH_STATE + '.' + n;
+if (a[1] === 'edit') { writeFileSync(file, a[a.indexOf('--add-label') + 1]); process.exit(0); }
+const label = existsSync(file) ? readFileSync(file, 'utf8') : '';
+console.log(JSON.stringify({ number: Number(n), title: 't', state: 'OPEN', body: process.env.FAKE_BODY ?? '본문', url: 'https://x/issues/' + n, labels: label ? [{ name: label }] : [], comments: [] }));
 `;
 const FAKE_PI = `if (process.argv.includes('print-bearer-token')) console.log('${TOKENS.meta}'); else process.exit(1);`;
 // 오퍼레이터 세션 시늉: 이슈 브랜치에 커밋 하나를 만들고 끝난다. FAKE_HOLD 파일이 있는 동안은 기다린다.
