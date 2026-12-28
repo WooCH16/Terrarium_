@@ -58,7 +58,7 @@ test('가드 명령이 없거나, 읽기 범위(--confined)가 빠졌거나, 판
 
 // ---- 진짜 Pi ----
 const pi = spawnSync('pi', ['--version'], { encoding: 'utf8', shell: true });
-const skip = pi.status === 0 ? false : '이 PC에 Pi가 없다';
+const skip = pi.status === 0 || process.env.TERRARIUM_REQUIRE_TOOLS === '1' ? false : '이 PC에 Pi가 없다'; // 윈도우 CI에서는 없으면 실패한다
 const servers = [];
 after(() => { for (const x of servers) x.close(); });
 /** 정해 둔 도구 호출을 차례로 시키는 가짜 모델. 받은 도구 결과를 모은다. */

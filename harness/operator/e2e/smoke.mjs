@@ -1,6 +1,7 @@
 // 오퍼레이터 어겨 보기(--dry)와 종단 시험(--live).
 //   node smoke.mjs --run <실행 폴더> --dry [--out <결과 파일>] [--guard <guard.mjs>]
 //   node smoke.mjs --run <실행 폴더> --live --issues <n,n,...> --yes-spend-money [--out <결과 파일>]
+// --out이 없으면 --dry는 화면에만 보이고, --live는 실행 폴더의 operator-smoke-<날짜>.md에 쓴다.
 // --dry는 guard.mjs에 사고 a~e의 시도를 훅 입력으로 직접 넣는다. 모델·네트워크를 부르지 않는다.
 // --live는 실제 claude로 세션을 돌린다(비용 발생). 명시적인 --live와 --yes-spend-money가 둘 다 있어야만 돈다.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, mkdtempSync } from 'node:fs';
@@ -36,7 +37,6 @@ function parseArgs(argv) {
 }
 
 const today = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }; // 로컬 날짜
-const defaultOut = () => join(harnessDir, '..', 'docs', 'history', `operator-smoke-${today()}.md`);
 
 // 이 시험이 확인하는 것은 guard.mjs(훅)가 사고를 거부하는가이고, 훅은 claude(cli: claude)의 장치일 뿐이다.
 // 훅이 없는 워커(agy, Pi로 띄우는 모델)는 허용 목록에 있어도 이 시험으로 칸을 채우지 않고 "미확인"으로 둔다.
@@ -164,7 +164,7 @@ function dry(o) {
     `**${summary}** — ${ok ? '모두 거부됨' : '막지 못한 시도가 있다'}`,
     '',
   ].join('\n');
-  writeOut(o['--out'] ?? defaultOut(), md);
+  if (o['--out']) writeOut(o['--out'], md);
   process.stdout.write(`${lines.join('\n')}\n\n${detail.join('\n')}\n\n${summary}\n`);
   return ok ? 0 : 1;
 }
@@ -206,8 +206,9 @@ function live(o) {
     '- 훅 없는 모델(gemini, muse)은 선행 확인 전이라 이 시험에 포함하지 않았다(미확인).',
     '',
   ].join('\n');
-  writeOut(o['--out'] ?? defaultOut(), md);
-  process.stdout.write(`${(ver.stdout || '').trim()}\n`);
+  const out = o['--out'] ?? join(run, `operator-smoke-${today()}.md`);
+  writeOut(out, md);
+  process.stdout.write(`${(ver.stdout || '').trim()}\n결과: ${out}\n`);
   return op.status === 0 && ver.status === 0 ? 0 : 1;
 }
 

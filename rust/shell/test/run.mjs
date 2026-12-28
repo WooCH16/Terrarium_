@@ -27,6 +27,7 @@ copyFileSync(join(release, 'build', loader), join(release, 'WebView2Loader.dll')
 step('단위 시험', 'cargo', ['test', '--release', '--features', 'testhooks'], shell);
 step('업데이트 판정 시험', 'cargo', ['test', '--release', '--lib', 'updater'], resolve(shell, '..'));
 step('window.terrarium 계약', process.execPath, ['--test', join(here, 'bridge.test.mjs')]);
+step('창 시험의 사본에 API 키가 없음', process.execPath, ['--test', join(here, 'isolated.test.mjs')]);
 node('스모크', 'smoke.mjs', exe);
 node('모든 프로젝트 화면', 'projects.mjs', exe);
 node('키 호환', 'keys-compat.mjs', exe);

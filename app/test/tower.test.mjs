@@ -267,3 +267,13 @@ test('새 프로젝트: 만들었지만 모델을 적지 못하면 폴더는 바
   assert.equal(c.state.folder, 'C:/runs/my_shop');
   assert.match(c.state.folderNote, /모델을 저장하지 못했습니다.*이유/);
 });
+
+test('워커 목록의 모델마다 아이콘이 있다', () => {
+  const html = source('../tower/index.html');
+  const c = tower({});
+  for (const { k } of c.models) {
+    const on = Object.entries(c.modelFlags(k)).filter(([, v]) => v === true).map(([name]) => name);
+    assert.equal(on.length, 1, `${k}: ${on}`);
+    assert.ok(html.includes(`{{w.${on[0]}}}`), `${k}의 아이콘이 index.html에 없다`);
+  }
+});

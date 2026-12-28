@@ -6,20 +6,20 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isolatedApp } from './isolated.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..', '..');
-const appDir = join(root, 'app');
-const harnessDir = join(root, 'harness').replace(/\\/g, '/');
 const exe = resolve(process.argv[2] ?? '');
 if (!process.argv[2] || !existsSync(exe)) { console.error('사용법: node projects.mjs <Terrarium.exe> [--out <폴더>]'); process.exit(2); }
 const option = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const out = resolve(option('--out') ?? join(appDir, 'out', 'projects'));
+const out = resolve(option('--out') ?? join(root, 'app', 'out', 'projects'));
 const [W, H] = (option('--size') ?? '1440x900').split('x').map(Number);
 mkdirSync(out, { recursive: true });
 
 // ---- 실행 폴더 넷: 일하는 중(코디네이터가 켜질 곳), 정지됨, 답 필요, 대기 중 ----
 const tmp = mkdtempSync(join(tmpdir(), 'terrarium-projects-'));
+const { appDir, harnessDir, env: baseEnv } = isolatedApp(root, join(tmp, 'repo'));
 const userData = join(tmp, 'userdata');
 mkdirSync(userData);
 const folder = (name) => join(tmp, name).replace(/\\/g, '/');
@@ -56,7 +56,7 @@ const currentRun = () => JSON.parse(readFileSync(prefsFile, 'utf8')).currentRun;
 const port = 9800 + (process.pid % 190);
 const child = spawn(exe, [], {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, TERRARIUM_APP_DIR: appDir, TERRARIUM_USER_DATA: userData, TERRARIUM_SMOKE: out, TERRARIUM_CDP_PORT: String(port), TERRARIUM_FAKE_CLAUDE: join(appDir, 'test', 'fake-coordinator.mjs'), HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'), HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs') },
+  env: { ...baseEnv, TERRARIUM_APP_DIR: appDir, TERRARIUM_USER_DATA: userData, TERRARIUM_SMOKE: out, TERRARIUM_CDP_PORT: String(port), TERRARIUM_FAKE_CLAUDE: join(appDir, 'test', 'fake-coordinator.mjs'), HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'), HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs') },
 });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -282,7 +282,7 @@ try {
 }
 if (child.exitCode === null) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 await wait(1200);
-try { rmSync(tmp, { recursive: true, force: true }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
 const failed = results.filter((x) => !x.ok).length;
 console.log(failed ? `실패 ${failed} / ${results.length}` : `모두 통과: ${results.length}개`);
 process.exit(failed ? 1 : 0);

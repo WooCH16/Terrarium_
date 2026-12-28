@@ -164,7 +164,7 @@ When `agy` updates itself, or an app update changes what the check looks at, ano
 
 ```bash
 node scripts/test.mjs --fast   # fast tests
-node scripts/test.mjs          # everything (a few minutes)
+node scripts/test.mjs          # everything (over 10 minutes)
 node scripts/check.js          # CI checks
 ```
 

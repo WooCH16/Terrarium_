@@ -87,3 +87,25 @@ test('명령줄은 JSON을 낸다', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).workers.length, 2);
 });
+
+test('함께 돈 워커의 시간은 겹친 만큼 한 번만 빼서, 오퍼레이터만의 시간이 음수가 되지 않는다', () => {
+  const run = fakeRun();
+  const t = (s) => `2026-11-22T13:${s}.000Z`;
+  writeFileSync(join(run, 'handoffs', 'h1', 'workers.jsonl'), [
+    { event: 'start', issue: 1, model: 'claude', time: t('01:00') },
+    { event: 'start', issue: 2, model: 'claude', time: t('02:00') },
+    { event: 'end', issue: 1, status: '완료', time: t('16:00') },
+    { event: 'end', issue: 2, status: '완료', time: t('17:00') },
+  ].map((o) => JSON.stringify(o)).join('\n'));
+  const r = analyzeHandoff(run, 'h1');
+  assert.equal(r.workersBusyMs, 30 * 60_000);
+  // 세션 19분 40초 - 워커가 하나라도 돈 16분
+  assert.equal(r.operatorOnlyMs, 3 * 60_000 + 40_000);
+});
+
+test('peak-memory.ps1: 출력이 파이프 버퍼보다 큰 프로그램도 끝까지 잰다', { skip: process.platform !== 'win32' }, () => {
+  const script = join(dirname(cli), 'peak-memory.ps1');
+  const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Exe', process.execPath, '-ArgumentList', '-e "process.stdout.write(String(1).repeat(1e6))"', '-Runs', '1'], { encoding: 'utf8', timeout: 20_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).runs, 1);
+});

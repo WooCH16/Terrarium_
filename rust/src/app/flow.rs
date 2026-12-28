@@ -159,10 +159,21 @@ fn coordinator_note(row: &Value) -> Option<(String, &'static str)> {
     }
     CREATE.is_match(&s).then(|| ("→ 이슈 만들기".into(), "info"))
 }
-fn worker_status(w: &Value, operator_running: bool) -> &'static str {
-    if !truthy(get(w, "done")) {
-        return "WORKING";
+/// 멈췄거나 프로세스가 없어진 하달. 이런 하달의 워커는 끝 줄을 남기지 못한다. 중단 표시는 프로세스를 끝내기 전에 쓰므로 running을 먼저 본다.
+fn cut_short(h: &Value) -> Option<&'static str> {
+    if truthy(get(h, "running")) {
+        return None;
     }
+    if truthy(get(h, "stopped")) {
+        return Some("멈춤");
+    }
+    truthy(get(h, "orphaned")).then_some("끊김")
+}
+fn worker_status(w: &Value, h: &Value) -> &'static str {
+    if !truthy(get(w, "done")) {
+        return if cut_short(h).is_some() { "ERROR" } else { "WORKING" };
+    }
+    let operator_running = operator_status(h) == "WORKING";
     match get(w, "status").and_then(Value::as_str) {
         Some("결정필요") => if operator_running { "WORKING" } else { "ERROR" },
         Some("완료") => "DONE",
@@ -613,11 +624,11 @@ impl FlowTracker {
                 self.spawn(wid.clone(), "worker", Some(op.clone()), info, Some("WORKING"));
                 self.log(&format!("→ Worker #{issue} 호출 · {}", model.map(|m| js_str(Some(m))).unwrap_or_else(|| "모델 모름".into())), "worker");
             }
-            let ws = worker_status(w, operator_status(h) == "WORKING");
+            let ws = worker_status(w, h);
             let before = self.find(&wid).map(|at| self.sessions[at].status);
             self.set_session(&wid, ws);
             if before != Some(ws) && ws != "WORKING" {
-                let status = get(w, "status").filter(|s| !s.is_null()).map(|s| js_str(Some(s))).unwrap_or_default();
+                let status = get(w, "status").filter(|s| !s.is_null()).map(|s| js_str(Some(s))).unwrap_or_else(|| if truthy(get(w, "done")) { "" } else { cut_short(h).unwrap_or("") }.to_string());
                 let attempts = get(w, "attempts").filter(|a| truthy(Some(a))).map(|a| format!(" · {}회", js_str(Some(a)))).unwrap_or_default();
                 let done = ws == "DONE";
                 self.log(&format!("{} Worker #{issue} {status}{attempts}", if done { "←" } else { "✗" }), if done { "worker" } else { "error" });

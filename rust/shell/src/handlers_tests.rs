@@ -100,6 +100,18 @@ fn only_found_agents_are_detected_and_models_come_from_the_harness() {
 }
 
 #[test]
+fn the_run_list_never_shows_an_unsaved_folder_as_saved() {
+    let runs = ["C:/r/a".to_string(), "C:/r/b".to_string()];
+    for folders in [false, true] {
+        assert_eq!(run_list(&runs, Some("C:/r/b"), folders)["current"], "C:/r/b");
+        for saved in [None, Some(""), Some("C:/r/gone")] {
+            assert_eq!(run_list(&runs, saved, folders)["current"], Value::Null, "{saved:?}");
+        }
+    }
+    assert_eq!(run_list(&runs, None, false)["runs"], json!(runs));
+}
+
+#[test]
 fn an_unreadable_config_still_lists_agents_without_models() {
     let dir = harness("bare", None);
     let list = agent_list(&env(&dir), &dir);

@@ -35,7 +35,7 @@ impl Deps for Fake<'_> {
     fn env(&self) -> &Env {
         &self.env
     }
-    fn exec(&self, bin: &str, args: &[String], _extra: &[(String, String)]) -> Run {
+    fn exec(&self, bin: &str, args: &[String], _extra: &[(String, String)], _allowed_only: bool) -> Run {
         let mut key = vec![bin.to_string()];
         key.extend_from_slice(args);
         match self.f["exec"].get(json!(key).to_string()) {

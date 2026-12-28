@@ -164,7 +164,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 
 ```bash
 node scripts/test.mjs --fast   # 빠른 시험
-node scripts/test.mjs          # 전체(수 분)
+node scripts/test.mjs          # 전체(10분 넘게 걸림)
 node scripts/check.js          # CI 검사
 ```
 

@@ -11,17 +11,17 @@ const harnessDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fwd = (p) => p.replace(/\\/g, '/');
 const g = (cwd, ...a) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...a], { encoding: 'utf8' });
 
-const issue = (n) => ({
+const issue = (n, worker) => ({
   number: n, title: `작업 ${n}`, state: 'CLOSED', createdAt: '2026-11-19T01:00:00Z',
-  body: '## 지시 원문\n> 무엇\n\n## 완료 기준\n| 기준 | 확인 방법 |\n|---|---|\n| a | b |\n\n- 워커 모델: claude\n',
+  body: '## 지시 원문\n> 무엇\n\n## 완료 기준\n| 기준 | 확인 방법 |\n|---|---|\n| a | b |\n\n- 워커 모델: ' + worker + '\n',
   comments: [
-    { body: '## 결과 보고서\n기준별 충족 여부\n근거 위치\n변경 요약\n남은 문제\n- 실제 워커 모델: claude\n' },
+    { body: '## 결과 보고서\n기준별 충족 여부\n근거 위치\n변경 요약\n남은 문제\n- 실제 워커 모델: ' + worker + '\n' },
     { body: '## 리뷰어 판정: 허용\n리뷰어 모델: gemini\n' },
     { body: '## 코디네이터 대조 결과\n맞음\n' },
   ],
 });
 
-function makeRun() {
+function makeRun({ worker = 'claude' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'verify-'));
   const run = fwd(join(root, 'run'));
   const project = `${run}/shop`;
@@ -44,7 +44,7 @@ function makeRun() {
   g(clone, 'push', '-q', '-u', 'origin', 'main');
   writeFileSync(`${run}/harness.json`, JSON.stringify({ designatedRepo: 'owner/harness-issues', issuesClone: clone, targetProject: project, projectName: 'shop', runDir: run }));
   const issues = `${root}/issues.json`;
-  writeFileSync(issues, JSON.stringify([issue(5), issue(6)]));
+  writeFileSync(issues, JSON.stringify([issue(5, worker), issue(6, worker)]));
   const fakeGh = `${root}/gh.mjs`;
   writeFileSync(fakeGh, `import { readFileSync } from 'node:fs';\nprocess.stdout.write(readFileSync(${JSON.stringify(issues)}, 'utf8'));\n`);
   return { run, fakeGh };
@@ -80,4 +80,11 @@ test('#20: 모르는 예제 이름이나 빈 인자는 종료 코드 2', () => {
   const ctx = makeRun();
   assert.equal(verify(ctx, ['--example', 'shop']).status, 2);
   assert.equal(verify(ctx, ['--test-cmd']).status, 2);
+});
+
+test('opencode 워커가 한 이슈도 워커 모델을 읽는다', () => {
+  const ctx = makeRun({ worker: 'opencode' });
+  const r = verify(ctx);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /워커 opencode \/ 리뷰어 gemini/);
 });

@@ -1,6 +1,6 @@
 //! 설정 화면의 코디네이터·오퍼레이터·워커 탭: 회사마다의 연결 상태와 모델 목록, 고른 것 저장.
 //! 고른 것의 모양과 뜻은 port::models가 정한다. 여기는 바깥 프로그램에 묻고 파일을 쓴다.
-use super::services::{run_busy, Call, Out};
+use super::services::{run_agy, run_busy, Call, Out};
 use super::status::Alive;
 use crate::jsx::js_trim;
 use crate::port::agy::{agy_refusal, agy_version};
@@ -80,12 +80,12 @@ impl Ask<'_> {
     fn config(&self) -> Result<Value, String> {
         load_operator_config(&format!("{}/operator/operator.config.json", self.harness), Some(self.run))
     }
-    /// 이름으로 찾은 프로그램을 부른다. 없으면 None.
+    /// 이름으로 찾은 프로그램을 부른다. 없으면 None. agy는 run_agy로 부른다.
     fn call(&self, name: &str, args: &[&str], env: &[(String, String)], secs: u64) -> Option<Out> {
         let l = launcher(name, self.env)?;
         let args: Vec<String> = l.args.iter().cloned().chain(args.iter().map(|a| a.to_string())).collect();
         let cwd = tmp_dir(self.env);
-        Some((self.exec)(Call { bin: &l.bin, args: &args, env, cwd: Some(&cwd), timeout: Duration::from_secs(secs) }))
+        Some((self.exec)(Call { bin: &l.bin, args: &args, base: None, env, cwd: Some(&cwd), timeout: Duration::from_secs(secs) }))
     }
     /// 그 회사가 쓰는 비밀값 가운데 있는 것
     fn secrets(&self, cfg: &Value, company: &str) -> Vec<(String, String)> {
@@ -126,7 +126,7 @@ impl Ask<'_> {
             return wait("agy 확인 필요");
         }
         // "<ID>\t<이름>". Claude 모델과, 다른 에이전트를 부리는 orchestrator도 섞여 나온다
-        let out = self.call("agy", &["models"], &[], 30).map(|r| r.stdout).unwrap_or_default();
+        let out = run_agy(self.env, &["models"], &[], self.exec).map(|r| r.stdout).unwrap_or_default();
         let models: Vec<(String, String)> = out
             .lines()
             .filter_map(|l| l.split_once('\t'))
@@ -313,7 +313,7 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::testing::{repo, Temp};
+    use crate::app::testing::{agy_calls_without_secrets, env_with_secrets, repo, Temp};
     use crate::port::models::MODELS_FILE;
     use std::sync::Mutex;
 
@@ -419,7 +419,16 @@ mod tests {
         assert!(offered.contains(&"gemini-4-neon-high") && offered.iter().all(|id| models::fits("gemini", "agy", id)), "{offered:?}");
         assert!(!w.calls.lock().unwrap().contains(&"models".to_string()), "확인하지 않은 agy를 불렀다");
         w.save(json!({ "workers": { "gemini": { "모두": "gemini-4-neon-high" } } })).unwrap();
-        w.with(&[], |a| assert_eq!(a.call("agy", &["models"], &[], 1).unwrap().status, Some(0)));
+    }
+
+    #[test]
+    fn agy_lists_its_models_without_seeing_the_keys() {
+        let run = Temp::new("app-models-secrets");
+        let env = env_with_secrets(&run);
+        let keys = [("META_API_KEY".to_string(), "secret".to_string())];
+        let ask = Ask { run: &run.0, harness: "", env: &env, keys: &keys, exec: &crate::app::services::run };
+        assert_eq!(ask.agy().models, [("gemini-4-neon-high".to_string(), "Gemini Neon (High)".to_string())]);
+        assert_eq!(agy_calls_without_secrets(&run), ["--version", "models"]);
     }
 
     #[test]

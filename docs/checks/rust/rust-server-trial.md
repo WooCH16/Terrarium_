@@ -2,7 +2,7 @@
 
 날짜: 2026-12-16. 계획: [plan-rust-harness.md](../../plans/plan-rust-harness.md), 결정 8-63.
 **결과: 14개 항목 모두 통과. 그러나 이것은 가짜 오퍼레이터·워커로 한 시제품 시험이다.** 모델 호출 0회(합계 1 / 5 그대로), `gh` 호출 0회.
-시제품: `rust/src/bin/trial_server.rs`(약 330줄, 제품 코드가 아님), 시험: `scripts/server-trial/run-trial.mjs`.
+시제품: `rust/src/bin/trial_server.rs`(약 330줄, 제품 코드가 아님), 시험: `scripts/server-trial/run-trial.mjs`. 둘 다 2026-12-27에 지웠다(커밋 기록에 남아 있다).
 
 ## 구조 (시제품)
 - 서버(`trial-server serve`)가 `127.0.0.1` 임의 포트에서 JSON 줄 요청을 받는다. 시작하면 control 토큰을 낸다(서버를 띄운 쪽만 안다).

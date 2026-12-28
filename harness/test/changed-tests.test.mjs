@@ -2,7 +2,8 @@
 // 가릴 수 없으면 전체다. 사례는 실제로 깨졌던 조합을 넣는다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { selectTests, changedFiles } from '../../scripts/changed-tests.mjs';
@@ -77,4 +78,16 @@ test('설명 속 이름만으로는 잇지 않고, jev-review는 리뷰어 시�
   has(pick('scripts/parity/oracle/operator/jev-review.mjs'), 'evidence-names', 'reviewer-doc');
   has(pick('scripts/parity/oracle/operator/profiles.mjs'), 'operator-policy', 'policy');
   assert.ok(!pick('scripts/parity/oracle/operator/decision.mjs').tests.includes('changed-tests.test.mjs'));
+});
+
+test('닿는 시험이 없는 기준 구현만 바뀌면 시험 0개가 아니라 전체를 고른다', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'changed-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'scripts/parity/oracle'), { recursive: true });
+  mkdirSync(join(dir, 'harness/test'), { recursive: true });
+  writeFileSync(join(dir, 'scripts/parity/oracle/alone.mjs'), 'export const a = 1;\n');
+  writeFileSync(join(dir, 'harness/test/x.test.mjs'), "import 'node:test';\n");
+  const r = selectTests(['scripts/parity/oracle/alone.mjs'], { root: dir });
+  assert.equal(r.all, true);
+  assert.match(r.reason, /alone\.mjs/);
 });

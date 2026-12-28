@@ -130,7 +130,7 @@ pub fn find_pr(gh: &Gh, repo: &str, head: &str, base: &str, sha: Option<&str>, s
 
 pub fn describe(e: ExecError) -> String {
     let first = e.stderr.split('\n').map(str::trim).find(|l| !l.is_empty()).map(str::to_string);
-    one_line(&first.or_else(|| e.code.map(str::to_string)).unwrap_or_else(|| format!("종료 코드 {:?}", e.status)))
+    one_line(&first.or_else(|| e.code.map(str::to_string)).unwrap_or_else(|| format!("종료 코드 {}", e.status.map_or("없음".into(), |s| s.to_string()))))
 }
 
 /// `gh pr checks` 출력 → { state: pass|fail|pending, checks }
@@ -204,6 +204,14 @@ mod tests {
             assert!(t(repo, remote).is_none(), "{repo} {remote:?}");
         }
         assert!(target_of(&json!({})).is_none());
+    }
+
+    #[test]
+    fn a_failure_without_words_shows_the_plain_exit_code() {
+        let e = |status, code| ExecError { code, status, stdout: String::new(), stderr: "\n".into() };
+        assert_eq!(describe(e(Some(1), None)), "종료 코드 1");
+        assert_eq!(describe(e(None, None)), "종료 코드 없음");
+        assert_eq!(describe(e(None, Some("ETIMEDOUT"))), "ETIMEDOUT");
     }
 
     #[test]

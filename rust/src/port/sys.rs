@@ -100,6 +100,25 @@ pub fn iso_from_ms(ms: i64) -> String {
     let y = yoe + era * 400 + i64::from(m <= 2);
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z", day / 3600, day % 3600 / 60, day % 60, ms.rem_euclid(1000))
 }
+fn open_lock(file: &str) -> std::io::Result<std::fs::File> {
+    std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(file)
+}
+/// 파일을 쥐고 있는 동안 잠긴다. 놓거나 프로세스가 죽으면 풀린다. 같은 프로세스에서 두 번 쥐면 멈춘다.
+pub fn lock_file(file: &str) -> std::io::Result<std::fs::File> {
+    let f = open_lock(file)?;
+    f.lock()?;
+    Ok(f)
+}
+/// 다른 쪽이 쥐고 있으면 None.
+pub fn try_lock_file(file: &str) -> std::io::Result<Option<std::fs::File>> {
+    let f = open_lock(file)?;
+    match f.try_lock() {
+        Ok(()) => Ok(Some(f)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e),
+    }
+}
+
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }

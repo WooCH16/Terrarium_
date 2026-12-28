@@ -105,7 +105,7 @@ export function selectTests(changed, { root }) {
       }
     }
     const hit = [...graph].filter(([file, deps]) => /^harness\/test\/[^/]+\.test\.mjs$/.test(file) && [...deps].some((d) => reached.has(d)));
-    if (hit.length === 0 && seed.startsWith('harness/')) return full(`닿는 시험이 없는 모듈: ${seed}`);
+    if (hit.length === 0 && !seed.startsWith('app/')) return full(`닿는 시험이 없는 모듈: ${seed}`);
     for (const [file] of hit) tests.add(file);
   }
   return { all: false, tests: [...tests].map((t) => posix.basename(t)).sort(), app, reason: '' };

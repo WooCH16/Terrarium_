@@ -36,7 +36,7 @@ const PKG_MANAGERS = {
   cargo: ['add'], poetry: ['add'], gem: ['install'], composer: ['require'], conda: ['install'], go: ['get'],
 };
 const TEST_PATH = /(^|[\\/])(tests?|__tests__|specs?)([\\/]|$)|\.(test|spec)\.[A-Za-z0-9]+$|_test\.(go|py|rb)$|(^|[\\/])test_[^\\/]*\.py$/i;
-const unquote = (t) => t.replace(/^(['"])(.*)\1$/, '$2');
+const unquote = (t) => t.replace(/^(['"])([^]*)\1$/, '$2');
 const words = (seg) => (seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(unquote);
 const plainArgs = (args, valueFlags = []) => {
   const out = [];
@@ -50,14 +50,72 @@ const plainArgs = (args, valueFlags = []) => {
 };
 
 // 명령 한 줄에서 결정으로 보이는 것. 없으면 null.
+// 셸마다 나누는 법이 달라 다섯 가지로 나눠 보고, 하나라도 결정으로 보이면 묻는다. 한 가지로 줄이면 다른 셸에서 놓치는 것이 생긴다.
+//   기호마다 / 홑 &에서도(출력 돌리기 2>&1, &>의 &는 빼고) / 따옴표 밖에서만 / 따옴표 밖에서만, \와 `로 이스케이프한 글자도 빼고 / 묶는 괄호와 `에서도
 export function classifyCommand(command) {
-  for (const seg of String(command ?? '').split(/&&|\|\||[;|\n]/)) {
+  return classifyText(String(command ?? ''), 0);
+}
+function classifyText(text, depth) {
+  return classifyIn(text.split(/&&|\|\||[;|\n]/), depth) ?? classifyIn(text.split(/&&|\|\||[;|\n]|(?<!>)&(?!>)/), depth)
+    ?? classifyIn(splitOutsideQuotes(text, false), depth) ?? classifyIn(splitOutsideQuotes(text, true), depth)
+    ?? classifyIn(text.split(/[;|&\n(){}`]/), depth);
+}
+// 명령을 통째로 넘겨받는 것. 값은 뒤에 명령이 오는 깃발이고, null이면 앞쪽 깃발만 건너뛴다.
+const SH_FLAG = /^-[A-Za-z]*c$/;
+const CMD_FLAG = /^(?:\/\/?[A-Za-z])*?\/\/?[CcKk]/; // /c, //c(Git Bash), /s/c, /c"명령"
+const HANDS_OVER = { bash: SH_FLAG, sh: SH_FLAG, dash: SH_FLAG, zsh: SH_FLAG, ksh: SH_FLAG, cmd: CMD_FLAG, powershell: null, pwsh: null, wsl: null, env: null, eval: null, iex: null, 'invoke-expression': null };
+const MAX_DEPTH = 3;
+function handedOver(bin, args) {
+  if (!Object.hasOwn(HANDS_OVER, bin)) return [];
+  const flag = HANDS_OVER[bin];
+  let list = args;
+  if (flag) {
+    const at = args.findIndex((a) => flag.test(a));
+    if (at < 0) return [];
+    const glued = bin === 'cmd' ? args[at].replace(flag, '') : '';
+    list = [...(glued ? [glued] : []), ...args.slice(at + 1)];
+  } else if (bin === 'powershell' || bin === 'pwsh') {
+    const file = args.findIndex((a) => /^-[Ff]([Ii]([Ll]([Ee])?)?)?$/.test(a)); // 뒤는 스크립트의 인자다
+    if (file >= 0) list = args.slice(0, file);
+  }
+  const out = [];
+  for (let i = 0; i < list.length && out.length < 4; i++) {
+    if (list[i].startsWith('-')) continue;
+    out.push(unquote(list.slice(i).join(' ')));
+    if (i === 0 || !list[i - 1].startsWith('-')) break; // 깃발 바로 뒤는 그 깃발의 값일 수 있어 하나 더 본다
+  }
+  return out;
+}
+function splitOutsideQuotes(text, escapes) {
+  const escape = (i) => escapes && (text[i] === '\\' || text[i] === '`');
+  const out = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (escape(i)) i++;
+    else if (c === '"' || c === "'") {
+      let end = i + 1;
+      while (end < text.length && text[end] !== c) end += c === '"' && escape(end) ? 2 : 1;
+      if (end < text.length) i = end; // 닫히지 않은 따옴표는 그냥 글자로 본다
+    } else if (c === ';' || c === '|' || c === '\n' || (c === '&' && text[i - 1] !== '>' && text[i + 1] !== '>')) {
+      out.push(text.slice(from, i));
+      from = i + 1;
+    }
+  }
+  return [...out, text.slice(from)];
+}
+function classifyIn(segments, depth) {
+  for (const seg of segments) {
     let w = words(seg.trim());
     while (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) w = w.slice(1); // 앞의 VAR=값
     if (w[0] === 'sudo' || w[0] === '&') w = w.slice(1); // & 는 PowerShell의 실행 연산자(agy 워커의 셸)
     if (!w.length) continue;
     const bin = basename(w[0]).toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '');
     let rest = w.slice(1);
+    for (const inner of depth < MAX_DEPTH ? handedOver(bin, rest) : []) {
+      const found = classifyText(inner, depth + 1);
+      if (found) return found;
+    }
     // python -m pip install …, py -m pip …
     if ((bin === 'python' || bin === 'python3' || bin === 'py') && rest[0] === '-m' && rest[1] === 'pip') rest = rest.slice(2);
     const isPip = bin === 'pip' || bin === 'pip3' || ((bin === 'python' || bin === 'python3' || bin === 'py') && w[1] === '-m');

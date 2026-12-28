@@ -67,7 +67,7 @@ test('띄울 수 없으면 까닭을 말한다: Claude를 골랐음, 공개해�
 });
 
 // ---- 진짜 Pi ----
-const skip = spawnSync('pi', ['--version'], { encoding: 'utf8', shell: true }).status === 0 ? false : '이 PC에 Pi가 없다';
+const skip = spawnSync('pi', ['--version'], { encoding: 'utf8', shell: true }).status === 0 || process.env.TERRARIUM_REQUIRE_TOOLS === '1' ? false : '이 PC에 Pi가 없다'; // 윈도우 CI에서는 없으면 실패한다
 const open = [];
 after(() => { for (const x of open) x(); });
 /** 대화마다(코디네이터, 어드바이저) 정해 둔 도구 호출을 차례로 시키는 가짜 모델 */

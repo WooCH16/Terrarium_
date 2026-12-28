@@ -37,6 +37,7 @@ export function analyzeHandoff(runDir, handoff) {
   // 워커: 이슈별로 start와 end를 짝지어 일한 시간을 낸다(재시도는 attempts에 이미 묶여 한 쌍으로 온다).
   const starts = new Map();
   const workers = [];
+  const spans = [];
   for (const e of readJsonl(join(h, 'workers.jsonl'))) {
     if (e.event === 'start') starts.set(e.issue, e);
     else if (e.event === 'end') {
@@ -49,9 +50,14 @@ export function analyzeHandoff(runDir, handoff) {
         status: e.status ?? null,
         ms: diff(ms(s?.time), ms(e.time)),
       });
+      spans.push([ms(s?.time), ms(e.time)]);
     }
   }
   const workersBusyMs = workers.every((w) => w.ms !== null) && workers.length ? workers.reduce((a, w) => a + w.ms, 0) : null;
+  // 워커가 하나라도 돌던 시간. 함께 돈 시간은 한 번만 센다
+  let covered = 0;
+  let until = -Infinity;
+  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) { covered += Math.max(0, to - Math.max(from, until)); until = Math.max(until, to); }
 
   const ci = readJsonl(join(h, 'ci.jsonl')).map((r) => ms(r.at)).filter(Number.isFinite);
   const lastCi = ci.length ? Math.max(...ci) : NaN;
@@ -72,8 +78,8 @@ export function analyzeHandoff(runDir, handoff) {
     afterSessionMs: diff(sEnd, dEnd),
     workers,
     workersBusyMs,
-    // 오퍼레이터만의 시간 = 세션 시간에서 워커가 일한 시간을 뺀 것(모델 응답과 도구 호출이 섞여 있다)
-    operatorOnlyMs: sessionMs !== null && workersBusyMs !== null ? sessionMs - workersBusyMs : null,
+    // 오퍼레이터만의 시간 = 세션 시간에서 워커가 하나라도 돌던 시간을 뺀 것(모델 응답과 도구 호출이 섞여 있다)
+    operatorOnlyMs: sessionMs !== null && workersBusyMs !== null ? sessionMs - covered : null,
     afterDispatchCiMs: diff(dEnd, lastCi),
     trainMs: diff(lastCi, ms(train?.at)),
     guard: {

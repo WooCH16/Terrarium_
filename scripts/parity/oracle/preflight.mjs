@@ -15,6 +15,7 @@ import { loadOperatorConfig } from './operator/config.mjs';
 import { findJevKey, KEY_NAME } from './operator/jev.mjs';
 import { readSecret } from './operator/env-file.mjs';
 import { agyRefusal, agyUsage } from './operator/agy-check.mjs';
+import { workerEnv } from './operator/worker-env.mjs';
 import { harnessPath } from './real-harness.mjs';
 // 화면과 보고에 보이는 모델 이름. 설정·기록의 값(gemini)은 그대로 두고 보일 때만 바꾼다.
 const shown = (model) => (model === 'gemini' ? 'Antigravity' : model);
@@ -34,8 +35,10 @@ function versionAtLeast(text, min) {
 
 const harnessDir = harnessPath('.').replace(/\\/g, '/').replace(/\/$/, '');
 
-function defaultExec(bin, args, timeout = 20000, extraEnv = null) {
-  const r = spawnSync(bin, args, { encoding: 'utf8', timeout, windowsHide: true, ...(extraEnv ? { env: { ...process.env, ...extraEnv } } : {}) });
+// allowedOnly: 환경을 워커와 같은 허용 목록으로 줄인다(키·토큰이 보이지 않게)
+function defaultExec(bin, args, timeout = 20000, extraEnv = null, allowedOnly = false) {
+  const base = allowedOnly ? workerEnv(process.env) : process.env;
+  const r = spawnSync(bin, args, { encoding: 'utf8', timeout, windowsHide: true, env: { ...base, ...extraEnv } });
   return { status: r.error ? -1 : r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error?.message };
 }
 const firstLine = (s) => String(s ?? '').trim().split(/\r?\n/)[0] ?? '';
@@ -60,7 +63,7 @@ export function runPreflight(opts = {}, deps = {}) {
     add({ id: 'config', label: '워커 설정', ok: false, detail: e.message, fix: '실행 폴더의 operator.local.json을 고치거나 지우세요' });
     cfg = loadOperatorConfig(base);
   }
-  const tryRun = (l, args, extraEnv = null) => (l ? exec(l.bin, [...l.args, ...args], 20000, extraEnv) : { status: -1, stdout: '', stderr: '', error: '찾지 못함' });
+  const tryRun = (l, args, extraEnv = null, allowedOnly = false) => (l ? exec(l.bin, [...l.args, ...args], 20000, extraEnv, allowedOnly) : { status: -1, stdout: '', stderr: '', error: '찾지 못함' });
 
   const major = Number(String(nodeVersion).split('.')[0]);
   add({ id: 'node', label: `node ${MIN_NODE_MAJOR} 이상`, ok: major >= MIN_NODE_MAJOR, detail: `v${nodeVersion}`, fix: `node ${MIN_NODE_MAJOR} 이상을 설치하세요` });
@@ -154,7 +157,7 @@ export function runPreflight(opts = {}, deps = {}) {
     if (!cli) { models.push({ model, cli: null, ok: false, detail: '설정에 실행 경로 없음' }); continue; }
     if (!seen.has(cli)) {
       const l = cli === 'claude' ? claude : find(cli);
-      const v = cli === 'claude' ? claudeV : tryRun(l, ['--version']);
+      const v = cli === 'claude' ? claudeV : tryRun(l, ['--version'], null, cli === 'agy');
       const old = cli === 'claude' ? claudeOld : null;
       seen.set(cli, { ok: v.status === 0 && !old, detail: v.status === 0 ? [firstLine(v.stdout) || '실행됨', old].filter(Boolean).join(', ') : (v.error ?? (firstLine(v.stderr) || `종료 코드 ${v.status}`)) });
     }

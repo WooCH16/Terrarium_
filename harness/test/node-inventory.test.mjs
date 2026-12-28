@@ -4,8 +4,9 @@
 // 기준 구현이 harness/로 되돌아오는 일, 설치 파일에 실리는 파일이 실리지 않는 파일을 불러 쓰는 일을 막는 그물이기도 하다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -90,4 +91,20 @@ test('설치 파일에 실리는 JavaScript의 상대 가져오기는 모두 설
     }
   }
   assert.deepEqual(bad, []);
+});
+
+test('진입 파일은 정션을 거친 경로로 불러도 실행 파일을 부른다(아무것도 하지 않고 0으로 끝나지 않는다)', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'entry-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const entries = tableRows().filter((x) => x.cls === '진입').map((r) => r.file);
+  for (const f of entries) {
+    mkdirSync(join(dir, 'real', dirname(f)), { recursive: true });
+    copyFileSync(join(repo, f), join(dir, 'real', f));
+  }
+  // 실행 파일 대신 부른 명령만 적는 대역
+  writeFileSync(join(dir, 'real', 'harness', 'native.mjs'), "import { writeSync } from 'node:fs';\nconst called = () => { writeSync(1, 'called'); return 7; };\nexport const runNative = called;\nexport const runNativeGuard = () => ({ kind: 'exit', code: called() });\n");
+  symlinkSync(join(dir, 'real'), join(dir, 'link'), 'junction');
+  assert.ok(entries.length >= 19, `${entries.length}`);
+  const silent = entries.filter((f) => { const r = spawnSync(process.execPath, [join(dir, 'link', f)], { encoding: 'utf8' }); return r.stdout !== 'called' || r.status !== 7; });
+  assert.deepEqual(silent, []);
 });

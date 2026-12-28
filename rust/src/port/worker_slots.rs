@@ -36,6 +36,11 @@ fn write_atomic(file: &str, value: &Value) -> std::io::Result<()> {
     fs::rename(&tmp, file)
 }
 
+/// 표의 번호를 정할 때와 학습 기록을 고칠 때 한 번에 하나만 들어간다.
+fn lock(run: &str) -> std::io::Result<fs::File> {
+    sys::lock_file(&format!("{}.lock", slots_dir(run))) // 표 폴더에는 표만 둔다
+}
+
 /// 고정값(1~HARD_MAX) 또는 None(자동).
 pub fn read_setting(run: &str) -> Option<i64> {
     let v = read_json(&setting_file(run))?.get("maxWorkers")?.as_f64()?;
@@ -97,6 +102,7 @@ pub struct Sample {
 pub fn record_sample(run: &str, sample: &Sample, at_ms: i64) -> Result<(), String> {
     let mem = sample.mem_bytes.clamp(0.2 * GIB, 6.0 * GIB);
     let cpu = sample.cpu_pct.clamp(3.0, 60.0);
+    let _lock = lock(run).map_err(|e| e.to_string())?;
     let mut samples = read_samples(run);
     samples.push(json!({ "at": sys::iso_from_ms(at_ms), "memBytes": number(mem), "cpuPct": number(cpu), "n": sample.n }));
     let keep = samples.split_off(samples.len().saturating_sub(KEEP_SAMPLES));
@@ -167,9 +173,16 @@ pub fn acquire_slot(a: Acquire) -> std::io::Result<Option<Slot>> {
     let dir = slots_dir(a.run);
     fs::create_dir_all(&dir)?;
     let started = sys::now_ms();
-    let name = format!("{started:015}-{:08}-{}.json", a.pid, random_suffix(u64::from(a.pid)));
+    // 번호를 정하고 표를 다 쓸 때까지 잠근다. 번호는 늘 이미 있는 표의 뒤다: 나보다 앞의 표가 나중에 생기지 않아, 센 순서가 뒤집히지 않는다.
+    // 한참 앞선 시각(시계가 틀렸던 표)은 따라가지 않는다.
+    let issuing = lock(a.run)?;
+    let stamp = |e: fs::DirEntry| e.file_name().to_string_lossy().split('-').next().and_then(|t| t.parse::<i64>().ok());
+    let latest = fs::read_dir(&dir)?.filter_map(Result::ok).filter_map(stamp).filter(|t| *t < started + STALE_MS).max();
+    let ticket = latest.map_or(started, |t| started.max(t + 1));
+    let name = format!("{ticket:015}-{:08}-{}.json", a.pid, random_suffix(u64::from(a.pid)));
     let mine = PathBuf::from(format!("{dir}/{name}"));
     fs::write(&mine, serde_json::to_string(&json!({ "pid": a.pid, "at": sys::iso_from_ms(started) }))?)?;
+    drop(issuing);
     let mut announced = false;
     loop {
         let mut names: Vec<String> = match fs::read_dir(&dir) {
@@ -288,6 +301,54 @@ mod tests {
         for _ in 0..30 {
             record_sample(&run, &Sample { mem_bytes: GIB, cpu_pct: 10.0, n: 1 }, 0).unwrap();
         }
+        assert_eq!(learned(&run).count, KEEP_SAMPLES);
+        fs::remove_dir_all(&run).unwrap();
+    }
+
+    fn try_slot(run: &str, stop: bool) -> Option<Slot> {
+        acquire_slot(Acquire { run, limit: &|_| 1, pid: std::process::id(), poll: Duration::from_millis(1), is_stopped: &|| stop, on_wait: &mut |_, _| {} }).unwrap()
+    }
+
+    /// 먼저 들어간 워커의 표가 내 시각보다 늦게 적혀 있어도(같은 밀리초, 늦게 쓴 표) 그 앞에 서지 않는다
+    #[test]
+    fn a_worker_that_is_already_in_is_never_overtaken() {
+        let run = tmp("late");
+        fs::create_dir_all(slots_dir(&run)).unwrap();
+        fs::write(format!("{}/{:015}-{:08}-aaaaaa.json", slots_dir(&run), sys::now_ms() + 1000, 1), json!({ "pid": std::process::id() }).to_string()).unwrap();
+        assert!(try_slot(&run, true).is_none(), "한도 1인데 둘이 들어갔다");
+        fs::remove_dir_all(&run).unwrap();
+    }
+
+    #[test]
+    fn the_limit_holds_when_many_start_at_once() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        let run = tmp("rush");
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..10 {
+                        let slot = try_slot(&run, false).unwrap();
+                        most.fetch_max(inside.fetch_add(1, SeqCst) + 1, SeqCst);
+                        std::thread::sleep(Duration::from_millis(1));
+                        inside.fetch_sub(1, SeqCst);
+                        slot.release();
+                    }
+                });
+            }
+        });
+        assert_eq!(most.load(SeqCst), 1);
+        fs::remove_dir_all(&run).unwrap();
+    }
+
+    #[test]
+    fn samples_of_workers_that_end_together_are_all_kept() {
+        let run = tmp("together");
+        std::thread::scope(|s| {
+            for _ in 0..KEEP_SAMPLES {
+                s.spawn(|| record_sample(&run, &Sample { mem_bytes: GIB, cpu_pct: 10.0, n: 1 }, 0).unwrap());
+            }
+        });
         assert_eq!(learned(&run).count, KEEP_SAMPLES);
         fs::remove_dir_all(&run).unwrap();
     }

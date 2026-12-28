@@ -1,7 +1,7 @@
 //! preflight.mjs: 설치·실행 전에 필요한 것이 갖춰졌는지 확인한다.
 //! 종료 코드: 0 모두 통과, 1 필수 항목 실패, 2 사용법 오류.
 use crate::jsx::{get, js_str, js_trim, truthy};
-use crate::port::agy::{agy_refusal, agy_usage, agy_version};
+use crate::port::agy::{agy_refusal, agy_usage, agy_version, allowed_env};
 use crate::port::config::load_operator_config;
 use crate::port::env_file::read_secret;
 use crate::port::exec::{env_get, exec_file, Env, Opts};
@@ -67,7 +67,8 @@ impl Run {
 
 pub trait Deps {
     fn env(&self) -> &Env;
-    fn exec(&self, bin: &str, args: &[String], extra: &[(String, String)]) -> Run;
+    /// allowed_only: 환경을 워커와 같은 허용 목록으로 줄인다(키·토큰이 보이지 않게)
+    fn exec(&self, bin: &str, args: &[String], extra: &[(String, String)], allowed_only: bool) -> Run;
     fn launcher(&self, name: &str) -> Option<Launch>;
     fn node_version(&self) -> String;
     fn harness_dir(&self) -> String;
@@ -87,13 +88,13 @@ impl Deps for Real {
     fn env(&self) -> &Env {
         &self.env
     }
-    fn exec(&self, bin: &str, args: &[String], extra: &[(String, String)]) -> Run {
-        let mut merged = self.env.clone();
+    fn exec(&self, bin: &str, args: &[String], extra: &[(String, String)], allowed_only: bool) -> Run {
+        let mut merged = if allowed_only { allowed_env(&self.env) } else { self.env.clone() };
         for (k, v) in extra {
             merged.retain(|name, _| !name.eq_ignore_ascii_case(k));
             merged.insert(k.clone(), v.clone());
         }
-        let env = (!extra.is_empty()).then_some(&merged);
+        let env = (allowed_only || !extra.is_empty()).then_some(&merged);
         match exec_file(bin, args, Opts { env, timeout: Some(Duration::from_secs(20)), ..Default::default() }) {
             Ok(stdout) => Run { status: Some(0), stdout, ..Default::default() },
             Err(e) => Run {
@@ -164,13 +165,14 @@ pub fn run_preflight(opts: &Options, deps: &dyn Deps) -> Result<Value, String> {
             deps.config(None)?
         }
     };
-    let try_run = |l: &Option<Launch>, args: &[&str], extra: &[(String, String)]| match l {
+    let run_with = |l: &Option<Launch>, args: &[&str], extra: &[(String, String)], allowed_only: bool| match l {
         Some(l) => {
             let full: Vec<String> = l.args.iter().cloned().chain(args.iter().map(|a| a.to_string())).collect();
-            deps.exec(&l.bin, &full, extra)
+            deps.exec(&l.bin, &full, extra, allowed_only)
         }
         None => Run { status: Some(-1), error: Some("찾지 못함".into()), ..Default::default() },
     };
+    let try_run = |l: &Option<Launch>, args: &[&str], extra: &[(String, String)]| run_with(l, args, extra, false);
     let version_line = |r: &Run| if r.ok() { first_line(&r.stdout) } else { r.why() };
 
     let node = deps.node_version();
@@ -269,7 +271,7 @@ pub fn run_preflight(opts: &Options, deps: &dyn Deps) -> Result<Value, String> {
             continue;
         };
         if !seen.contains_key(&cli) {
-            let v = if cli == "claude" { claude_version.clone() } else { try_run(&deps.launcher(&cli), &["--version"], &[]) };
+            let v = if cli == "claude" { claude_version.clone() } else { run_with(&deps.launcher(&cli), &["--version"], &[], cli == "agy") };
             let old = if cli == "claude" { claude_old.clone() } else { None };
             let detail = if v.ok() {
                 let mut parts = vec![or(first_line(&v.stdout), "실행됨")];
@@ -402,4 +404,23 @@ pub fn main(argv: &[String], env: &Env, host: &mut dyn Host) -> Result<i32, Stri
     let text = if argv.iter().any(|a| a == "--json") { serde_json::to_string_pretty(&res).map_err(|e| e.to_string())? } else { format_report(&res) };
     host.write(&text);
     Ok(if res["ok"] == Value::Bool(true) { 0 } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::testing::{agy_calls_without_secrets, env_with_secrets, repo, Temp};
+
+    #[test]
+    fn agy_does_not_see_the_keys_when_checked() {
+        let run = Temp::new("preflight-secrets");
+        // 개발하는 PC의 .env(하네스 옆)를 읽지 않게 설정만 베껴 쓴다
+        run.write("kit/harness/operator/operator.config.json", std::fs::read(format!("{}/harness/operator/operator.config.json", repo())).unwrap());
+        run.write("operator.local.json", r#"{"runners":{"gemini":{"cli":"agy"}}}"#);
+        let deps = Real { env: env_with_secrets(&run), harness: run.path("kit/harness"), node: "24.0.0".into() };
+        let res = run_preflight(&Options { run: Some(run.0.clone()), ..Default::default() }, &deps).unwrap();
+        let gemini = res["models"].as_array().unwrap().iter().find(|m| m["model"] == "gemini").unwrap();
+        assert_eq!((&gemini["ok"], &gemini["detail"]), (&json!(true), &json!("1.6.3, 확인한 버전, 남은 한도 Weekly 94%")));
+        assert_eq!(agy_calls_without_secrets(&run), ["--version", "--version", "usage"]);
+    }
 }

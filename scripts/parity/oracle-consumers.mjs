@@ -12,7 +12,7 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ORACLE = 'scripts/parity/oracle/';
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
 const files = git('ls-files').filter((f) => /\.(mjs|js|cjs)$/.test(f) && !f.startsWith('rust/target') && !/(^|\/)node_modules\//.test(f));
-const cmd = readFileSync(join(repo, 'scripts/parity/command-tests.mjs'), 'utf8');
+const cmd = readFileSync(join(repo, 'scripts/parity/ported.mjs'), 'utf8');
 const ported = [...new Set([...cmd.matchAll(/'([A-Za-z0-9_.-]+\.test\.mjs)'/g)].map((m) => `harness/test/${m[1]}`))].filter((f) => files.includes(f));
 const oracle = files.filter((f) => f.startsWith(ORACLE));
 const SPEC = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"\n]*)\1/g;

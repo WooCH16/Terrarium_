@@ -11,6 +11,7 @@ import { join, dirname, resolve } from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { isolatedApp } from './isolated.mjs';
 import assert from 'node:assert/strict';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
@@ -61,7 +62,8 @@ const format = {
 
 /** Rust 앱을 띄워 관제탑 화면에서 expression을 돌리고 끝낸다. */
 async function inShell(dir, expression) {
-  const child = spawn(exe, [], { cwd: root, stdio: 'ignore', env: { ...process.env, TERRARIUM_APP_DIR: join(root, 'app'), TERRARIUM_USER_DATA: dir, TERRARIUM_SMOKE: dir, TERRARIUM_CDP_PORT: String(port) } });
+  const { appDir, env } = isolatedApp(root, join(dir, 'repo'));
+  const child = spawn(exe, [], { cwd: root, stdio: 'ignore', env: { ...env, TERRARIUM_APP_DIR: appDir, TERRARIUM_USER_DATA: dir, TERRARIUM_SMOKE: dir, TERRARIUM_CDP_PORT: String(port) } });
   try {
     let target;
     for (let i = 0; i < 100 && !target; i++) {

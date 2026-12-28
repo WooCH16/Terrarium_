@@ -20,6 +20,7 @@ const data = join(here, 'data');
 const PER_FN = 150;
 const check = process.argv.includes('--check');
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+if (only !== null && (!only || only.startsWith('--'))) throw new Error('--only 뒤에 파일 이름이 필요하다');
 
 // 작업 폴더는 드라이브 루트(C:\)로 고정한다. "/c" 같은 경로가 현재 드라이브에 따라 C:/c 또는 D:/c로 풀려서, 다른 컴퓨터(CI 러너는 D:)에서 재생하면 달라진다.
 // cargo 시험(rust/tests/golden.rs)도 같은 루트에서 구현을 띄운다.

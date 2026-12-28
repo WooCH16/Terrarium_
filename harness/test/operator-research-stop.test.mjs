@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { main as stop } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
 import { main as work } from '../../scripts/parity/oracle/operator/run-operator.mjs';
 import { defaultKill } from '../../scripts/parity/oracle/operator/stop-operator.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { sessionCwd, launchSession } from '../../scripts/parity/oracle/operator/launch.mjs';
 import { EventEmitter } from 'node:events';
 import { rustMain, skipNoRustCmd } from './helpers/rust-commands.mjs';
@@ -108,6 +108,19 @@ test('run-research: 세션 실패는 보류로 표시하고 종료 코드 1, 시
   assert.equal(n, 1);
   assert.equal(out2.lines.length, 1);
   assert.match(out2.lines[0], /^오류: /);
+});
+
+test('run-research: 세션을 띄우기 전에 실패해도 하달 기록을 닫는다(앱이 계속 뜨는 중으로 보이지 않게)', { skip: skipNoRustCmd }, async () => {
+  for (const broken of [{ ensureLabels: async () => { throw new Error('gh 실패'); } }, { launchSession: async () => { throw new Error('띄우기 실패'); } }]) {
+    const s = setup();
+    const out = collect();
+    const code = await research(['--issue', '9'], s.env, { ...gh(), launchSession: async () => ({ code: 0, timedOut: false }), ...broken, write: out.write });
+    assert.equal(code, 2);
+    assert.match(out.lines[0], /^오류: .*실패/);
+    const d = JSON.parse(readFileSync(`${s.run}/handoffs/h1/dispatch.json`, 'utf8'));
+    assert.ok(d.endedAt, '끝난 시각');
+    assert.equal(d.sessionOk, false);
+  }
 });
 
 test('run-research: 잘못된 인자는 종료 코드 2, 세션을 띄우지 않는다', { skip: skipNoRustCmd }, async () => {
@@ -323,7 +336,7 @@ test('defaultKill(win32): 트리째 죽이는 중이라 taskkill이 실패해도
   assert.throws(() => defaultKill(45808, { platform: 'win32', exec: seq([node, node]) }), /taskkill/);
 });
 
-test('defaultKill(win32): tasklist 이미지 이름이 node/claude일 때만 taskkill, 다르면 거부, 없으면 통과', () => {
+test('defaultKill(win32): tasklist 이미지 이름이 하네스가 띄우는 프로그램일 때만 taskkill, 다르면 거부, 없으면 통과', () => {
   const calls = [];
   const mk = (stdout) => (file, args) => { calls.push([file, args]); return file.toLowerCase().includes('tasklist') ? stdout : ''; };
   defaultKill(4242, { platform: 'win32', exec: mk('"node.exe","4242","Console","1","30,000 K"\r\n') });
@@ -339,6 +352,33 @@ test('defaultKill(win32): tasklist 이미지 이름이 node/claude일 때만 tas
   assert.ok(!calls.some(([f]) => /taskkill/i.test(f)));
   defaultKill(4242, { platform: 'win32', exec: mk('"claude.exe","4242","Console","1","30,000 K"\r\n') });
   assert.ok(calls.some(([f]) => /taskkill/i.test(f)));
+});
+
+test('defaultKill(win32): 하네스가 직접 띄우는 agy·pi도 끝낸다', () => {
+  for (const name of ['agy.exe', 'pi.exe']) {
+    const calls = [];
+    defaultKill(4242, { platform: 'win32', exec: (file) => { calls.push(file); return /tasklist/i.test(file) ? `"${name}","4242","Console","1","1 K"` : ''; } });
+    assert.ok(calls.some((f) => /taskkill/i.test(f)), name);
+  }
+});
+
+test('stop-operator(Rust): 도는 agy 워커를 정말 끝내고, 모르는 프로그램은 두고 2로 끝난다', { skip: skipNoRustCmd }, async () => {
+  const stopRust = rustMain('stop-operator');
+  for (const [name, want] of [['agy.exe', 3], ['other.exe', 2]]) {
+    const s = setup();
+    const exe = `${s.root}/${name}`;
+    copyFileSync(join(process.env.SystemRoot, 'System32', 'PING.EXE'), exe);
+    const child = spawn(exe, ['-n', '60', '127.0.0.1'], { stdio: 'ignore' });
+    const gone = new Promise((r) => child.on('exit', () => r(true)));
+    try {
+      await new Promise((r) => child.on('spawn', r));
+      session(s.run, 'h1', { pid: null, endedAt: '2026-01-01T00:00:00Z', pids: [child.pid] });
+      const out = collect();
+      assert.equal(await stopRust(['--handoff', 'h1'], s.env, { write: out.write, cleanupHandoff: () => {} }), want, out.lines.join());
+      const ended = await Promise.race([gone, new Promise((r) => setTimeout(() => r(false), want === 3 ? 5000 : 300))]);
+      assert.equal(ended, want === 3, name);
+    } finally { child.kill(); await gone; }
+  }
 });
 
 test('stop-operator: 이미지 불일치로 kill이 거부되면 2, 정리하지 않는다', { skip: skipNoRustCmd }, async () => {

@@ -12,7 +12,7 @@
   "fn-ask.jsonl": {
     "kind": "fn",
     "rows": 368,
-    "sha256": "3fbc67992169ddb70381f4c8cce51546e4cfff4b9fe64b4b3fb06bef05d96b20"
+    "sha256": "1c04eaea570e27c59354e86b2c445be5c031c838d80e67e68d940c9d2983c8dc"
   },
   "fn-merge.jsonl": {
     "kind": "fn",
@@ -27,6 +27,6 @@
   "fn-app.jsonl": {
     "kind": "fn",
     "rows": 2400,
-    "sha256": "15c93f6889cd0b9da91cf5ab468850cb6694d217455c59143a9cbb2a970f36ca"
+    "sha256": "7e6468edefb6c3565e8489098678c48952649292274ed5b0ee29ffc697c386e1"
   }
 }

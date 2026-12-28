@@ -183,7 +183,7 @@ mod tests {
             return;
         }
         let args = ["/d", "/c", "exit 0"].map(String::from);
-        let out = crate::app::services::run(crate::app::services::Call { bin: "cmd", args: &args, env: &[], cwd: None, timeout: std::time::Duration::from_secs(20) });
+        let out = crate::app::services::run(crate::app::services::Call { bin: "cmd", args: &args, base: None, env: &[], cwd: None, timeout: std::time::Duration::from_secs(20) });
         assert!(out.ok());
     }
 }

@@ -128,38 +128,22 @@ fn send_harness(link: &mut Link, harness_dir: &str) -> Result<String, LinkError>
 // ---- 하달 ----
 
 /// 하달 번호를 정하고 원격이 그 번호로 시작할 때까지 다른 원격 하달을 기다리게 한다.
-struct NumberLock(String);
+/// 쥔 프로세스가 죽으면 운영체제가 푼다. 파일은 남지만, 남은 파일은 아무도 막지 않는다.
+struct NumberLock(#[allow(dead_code)] std::fs::File);
 impl NumberLock {
     fn take(run: &str) -> Result<NumberLock, String> {
         let file = format!("{run}/handoffs/remote.lock");
         std::fs::create_dir_all(format!("{run}/handoffs")).map_err(|e| e.to_string())?;
         let until = Instant::now() + Duration::from_secs(15 * 60);
         loop {
-            match std::fs::OpenOptions::new().write(true).create_new(true).open(&file) {
-                Ok(mut f) => {
-                    use std::io::Write;
-                    write!(f, "{}", std::process::id()).map_err(|e| e.to_string())?;
-                    return Ok(NumberLock(file));
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let owner = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<u32>().ok());
-                    if owner.is_some_and(|p| !process_alive(p)) {
-                        let _ = std::fs::remove_file(&file);
-                        continue;
-                    }
-                }
-                Err(e) => return Err(e.to_string()),
+            if let Some(held) = sys::try_lock_file(&file).map_err(|e| e.to_string())? {
+                return Ok(NumberLock(held));
             }
             if Instant::now() > until {
                 return Err("다른 원격 하달이 시작 단계에서 끝나지 않아 기다리기를 그만둡니다.".into());
             }
             std::thread::sleep(Duration::from_millis(300));
         }
-    }
-}
-impl Drop for NumberLock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -564,6 +548,26 @@ mod tests {
         let d = std::env::temp_dir().join(format!("terrarium-remote-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         fwd(&d.to_string_lossy())
+    }
+
+    #[test]
+    fn a_lock_left_by_a_dead_dispatch_does_not_block_and_a_held_one_does() {
+        let run = dir("lock");
+        std::fs::create_dir_all(format!("{run}/handoffs")).unwrap();
+        // pid를 쓰기 전에 죽은 하달이 남긴 빈 파일
+        std::fs::write(format!("{run}/handoffs/remote.lock"), "").unwrap();
+        let take = |run: &str| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let run = run.to_string();
+            std::thread::spawn(move || tx.send(NumberLock::take(&run)));
+            rx
+        };
+        let held = take(&run).recv_timeout(Duration::from_secs(3)).expect("빈 잠금 파일에 막혔다").unwrap();
+        let next = take(&run);
+        assert!(next.recv_timeout(Duration::from_millis(700)).is_err(), "앞 하달이 쥐고 있는데 들어갔다");
+        drop(held);
+        drop(next.recv_timeout(Duration::from_secs(3)).expect("놓은 뒤에도 막혔다").unwrap());
+        let _ = std::fs::remove_dir_all(run);
     }
 
     #[test]

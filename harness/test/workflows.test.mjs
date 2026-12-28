@@ -18,6 +18,7 @@ const gitBash = join(spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).std
 const BASH = process.platform === 'win32' && existsSync(gitBash) ? gitBash : 'bash';
 const yamlPath = join(harnessDir, '..', 'app', 'node_modules', 'js-yaml', 'index.js');
 const yaml = existsSync(yamlPath) ? (await import(pathToFileURL(yamlPath).href)).default : null;
+const must = process.env.TERRARIUM_REQUIRE_TOOLS === '1'; // 윈도우 CI에서는 없으면 건너뛰지 않고 실패한다
 
 test('S14: 틀 네 개가 있고 그 밖의 파일은 없다', () => {
   assert.deepEqual(readdirSync(dir).sort(), [...FILES].sort());
@@ -82,7 +83,7 @@ test('S14: PR 워크플로는 재사용 CI를 부르고, 본문에는 링크만(
   assert.match(read('harness-issue-pr.yml'), /ISSUES_REPO: '\{\{REPO\}\}'/, 'setup이 지정 저장소 이름을 채운다');
 });
 
-test('S14: YAML로 읽힌다(js-yaml이 있으면), 작업과 단계 모양', { skip: !yaml && 'js-yaml이 없다' }, () => {
+test('S14: YAML로 읽힌다(js-yaml이 있으면), 작업과 단계 모양', { skip: !must && !yaml && 'js-yaml이 없다' }, () => {
   for (const f of FILES) {
     const doc = yaml.load(read(f));
     assert.equal(typeof doc.name, 'string', f);
@@ -139,7 +140,7 @@ test('8-35: 트레인은 main push 성공 뒤에만 지우고, 실패 길에는 
   assert.doesNotMatch(t, /^\s+set -[a-z]*e/m, '트레인은 set -e가 없다(정리 실패로 끝나지 않는다)');
 });
 
-test('8-35: safe_delete를 bash로 돌려 보면 세 모양만 지우고 main·다른 브랜치는 지우지 않는다', { skip: (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
+test('8-35: safe_delete를 bash로 돌려 보면 세 모양만 지우고 main·다른 브랜치는 지우지 않는다', { skip: !must && (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
   const tmp = mkdtempSync(join(tmpdir(), 'wf-del-'));
   try {
     for (const f of ['harness-issue-pr.yml', 'harness-train.yml']) {
@@ -158,7 +159,7 @@ test('8-35: safe_delete를 bash로 돌려 보면 세 모양만 지우고 main·�
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('8-35: close-older 단계를 가짜 gh로 bash에서 돌린다(같은 이슈의 앞선 하달만 닫고 지움, 빈 하달이면 integration/h<N>도, 뒤 하달·다른 이슈는 그대로)', { skip: (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
+test('8-35: close-older 단계를 가짜 gh로 bash에서 돌린다(같은 이슈의 앞선 하달만 닫고 지움, 빈 하달이면 integration/h<N>도, 뒤 하달·다른 이슈는 그대로)', { skip: !must && (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
   const step = yaml.load(read('harness-issue-pr.yml')).jobs['close-older'].steps[0].run;
   const tmp = mkdtempSync(join(tmpdir(), 'wf-close-'));
   // 가짜 gh: 원격 브랜치 목록, 브랜치마다 열린 PR, 하달마다 남은 이슈 브랜치 수·열린 하달 PR 수를 흉내 낸다. 부른 것은 stdout에 CALL 줄로.
@@ -201,7 +202,7 @@ test('8-35: close-older 단계를 가짜 gh로 bash에서 돌린다(같은 이�
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('S14: run: 스크립트가 bash 문법을 통과한다(bash -n)', { skip: (!yaml || spawnSync(BASH, ['--version']).status !== 0) && 'bash나 js-yaml이 없다' }, () => {
+test('S14: run: 스크립트가 bash 문법을 통과한다(bash -n)', { skip: !must && (!yaml || spawnSync(BASH, ['--version']).status !== 0) && 'bash나 js-yaml이 없다' }, () => {
   const tmp = mkdtempSync(join(tmpdir(), 'wf-bash-'));
   try {
     for (const f of FILES) {
@@ -233,7 +234,7 @@ test('run-19: 트레인 결과 줄에 failure 칸(실패 길 셋 모두), 출력
   assert.match(t, /stage=test/);
 });
 
-test('run-19: attempt를 bash로 돌리면 종료 코드는 그대로이고, 마지막으로 실패한 시도의 출력만 남는다', { skip: (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
+test('run-19: attempt를 bash로 돌리면 종료 코드는 그대로이고, 마지막으로 실패한 시도의 출력만 남는다', { skip: !must && (!yaml || !hasBash) && 'bash나 js-yaml이 없다' }, () => {
   const script = yaml.load(read('harness-train.yml')).jobs.train.steps.map((s) => s.run ?? '').find((r) => r.includes('attempt() {'));
   const def = script.slice(script.indexOf('attempt() {'));
   const fn = def.slice(0, def.indexOf('\n}\n') + 3);

@@ -4,7 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import piAsk, { classifyCommand, addedDependencies, createAsker, allowed } from '../worker/pi-ask.js';
+import piAsk, { simpleDecision, classifyCommand, addedDependencies, createAsker, allowed } from '../worker/pi-ask.js';
 
 const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const made = [];
@@ -164,4 +164,67 @@ test('createAsker: 같은 번호의 옛 답 파일은 이번 답이 아니다(�
   writeFileSync(`${env.HARNESS_ANSWER_PREFIX}${process.pid}-1.md`, '옛 답');
   const r = await createAsker(env).ask('질문', '?');
   assert.equal(r.answer, undefined);
+});
+
+test('홑 &로 이은 명령도 하나씩 본다. 출력 돌리기(2>&1, &>)의 &에서는 나누지 않는다', () => {
+  for (const c of ['echo a & npm install left-pad', 'echo a&npm install left-pad', '& npm install left-pad', 'npm test & rm tests/a.js', 'rm 2>&1 tests/a.js', 'rm &> log tests/a.js',
+    'rm "a&b" tests/x.js', 'pip install -r "a&b.txt" left-pad']) assert.ok(classifyCommand(c), c);
+  assert.equal(classifyCommand('echo a & npm install left-pad').command, 'npm install left-pad');
+  for (const c of ['npm test 2>&1', 'npm test & npm run build', 'curl "http://x/?a=1&b=2"']) assert.equal(classifyCommand(c), null, c);
+});
+
+test('따옴표 안이나 이스케이프된 기호에서 명령이 잘려도 뒤의 인자를 놓치지 않는다', () => {
+  for (const c of ['rm "a;b" tests/x.js', "rm 'a|b' tests/x.js", 'rm "a\nb" tests/x.js', 'rm "a && b" tests/x.js', 'pip install -r "a;b.txt" left-pad', 'echo ok; rm "a;b" tests/x.js',
+    'rm "a\\";b" tests/x.js', 'rm "a`";b" tests/x.js', 'rm a\\;b tests/x.js', 'rm "C:\\a;b\\" tests/x.js', 'rm \\\n tests/x.js']) assert.ok(classifyCommand(c), JSON.stringify(c));
+  // 따옴표 안에 든 명령도 전처럼 잡는다
+  assert.ok(classifyCommand('bash -c "cd a; npm install left-pad"'));
+  assert.ok(classifyCommand("echo it's; npm install left-pad"));
+  for (const c of ['npm install; echo "a;b" tests/x.js', 'git commit -m "tests; rm"', 'node -e "a;b" tests/x.js', "echo it's; npm install; echo that's", 'cat "a|b" | grep "x;y"']) assert.equal(classifyCommand(c), null, JSON.stringify(c));
+});
+
+test('다른 셸에 통째로 넘기거나 괄호로 묶은 명령도 안을 본다', () => {
+  const caught = [
+    "bash -c \"npm install left-pad\"",
+    "sh -c 'rm tests/a.js'",
+    "bash -lc \"npm install left-pad\"",
+    "bash -c -l \"npm install left-pad\"",
+    "/usr/bin/env bash -c \"npm install left-pad\"",
+    "\"C:/Program Files/Git/bin/bash.exe\" -c \"npm install left-pad\"",
+    "powershell -NoProfile -Command \"npm install left-pad\"",
+    "pwsh -c \"Remove-Item tests/a.js\"",
+    "powershell -ExecutionPolicy Bypass npm install left-pad",
+    "powershell -Command \"& { npm install left-pad }\"",
+    "cmd /c npm install left-pad",
+    "cmd.exe /d /s /c \"npm install left-pad\"",
+    "cmd //c \"del tests\\a.js\"",
+    "cmd /c\"npm install left-pad\"",
+    "wsl npm install left-pad",
+    "wsl -- rm tests/a.js",
+    "eval \"npm install left-pad\"",
+    "Invoke-Expression \"npm install left-pad\"",
+    "iex \"npm install left-pad\"",
+    "bash -c \"powershell -c 'npm install left-pad'\"",
+    "cd a && bash -c \"cd b && npm install left-pad\"",
+    "bash -c 'rm \"$1\"' _ tests/a.js",
+    "(npm install left-pad)",
+    "$(npm install left-pad)",
+    "{ rm tests/a.js; }",
+    "if (1) { npm install left-pad }",
+    "echo `npm install left-pad`",
+  ];
+  for (const c of caught) assert.ok(classifyCommand(c), c);
+  const quiet = [
+    "bash -c \"npm test\"",
+    "bash run.sh npm install left-pad",
+    "powershell -File build.ps1 npm install left-pad",
+    "powershell -NoProfile -Command \"npm ci\"",
+    "cmd /c npm run build",
+    "bash -c \"cat tests/a.js\"",
+    "wsl ls tests",
+    "node -e \"console.log(rm, tests)\"",
+    "eval \"$(ssh-agent)\"",
+  ];
+  for (const c of quiet) assert.equal(classifyCommand(c), null, c);
+  // Pi 워커에서는 가드가 늘 막는 모양이다. 묻고 여는 길로 바뀌지 않는다
+  for (const c of caught) assert.equal(simpleDecision(c, classifyCommand(c)), false, c);
 });

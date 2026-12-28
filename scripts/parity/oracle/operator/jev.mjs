@@ -41,6 +41,8 @@ export async function askJev({ jev, key, state, questions, fetchImpl = globalThi
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), jev.timeoutMs);
   let res;
+  let text = '';
+  // 시간 제한은 본문을 다 받을 때까지다
   try {
     res = await fetchImpl(jev.endpoint, {
       method: 'POST',
@@ -48,13 +50,12 @@ export async function askJev({ jev, key, state, questions, fetchImpl = globalThi
       body: JSON.stringify({ model: jev.model, state, questions }),
       signal: ctrl.signal,
     });
+    try { text = await res.text(); } catch (e) { if (ctrl.signal.aborted) throw e; /* 아니면 아래에서 모양 오류 */ }
   } catch (e) {
     throw retryableError(ctrl.signal.aborted ? `Jev 호출 시간 초과(${jev.timeoutMs}ms)` : `Jev 호출 실패: ${String(e?.message ?? e).split('\n')[0]}`);
   } finally {
     clearTimeout(timer);
   }
-  let text = '';
-  try { text = await res.text(); } catch { /* 아래에서 모양 오류 */ }
   if (res.status !== 200) {
     let detail = '';
     try { const d = JSON.parse(text)?.detail; detail = typeof d === 'string' ? d : JSON.stringify(d ?? '').slice(0, 200); } catch { detail = text.slice(0, 200); }

@@ -7,21 +7,21 @@ import { join, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { isolatedApp } from './isolated.mjs';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..', '..');
-const appDir = join(root, 'app');
-const harnessDir = join(root, 'harness').replace(/\\/g, '/');
 const exe = resolve(process.argv[2] ?? '');
 if (!process.argv[2] || !existsSync(exe)) { console.error('사용법: node smoke.mjs <Terrarium.exe> [--out <폴더>]'); process.exit(2); }
 const outArg = process.argv.indexOf('--out');
 const sizeArg = process.argv.indexOf('--size');
-const out = resolve(outArg > 0 ? process.argv[outArg + 1] : join(appDir, 'out', 'smoke-rust'));
+const out = resolve(outArg > 0 ? process.argv[outArg + 1] : join(root, 'app', 'out', 'smoke-rust'));
 mkdirSync(out, { recursive: true });
 rmSync(join(out, 'results.json'), { force: true });
 
 const tmp = mkdtempSync(join(tmpdir(), 'terrarium-smoke-'));
+const { appDir, harnessDir, env: baseEnv } = isolatedApp(root, join(tmp, 'repo'));
 const userData = join(tmp, 'userdata');
 const run = join(tmp, 'smoke-run').replace(/\\/g, '/');
 mkdirSync(userData, { recursive: true });
@@ -43,7 +43,7 @@ const child = spawn(exe, [], {
   cwd: root,
   stdio: ['ignore', 'inherit', 'inherit'],
   env: {
-    ...process.env,
+    ...baseEnv,
     TERRARIUM_APP_DIR: appDir,
     TERRARIUM_USER_DATA: userData,
     TERRARIUM_SMOKE: out,
@@ -470,8 +470,10 @@ async function smoke() {
   // OpenCode: 검색해서 고르고, 연결하기 전에도 저장된다
   const openLines = () => sjs("({ shown: [...document.querySelectorAll('#tab-worker [data-company=opencode] .mo-model')].filter((l) => !l.hidden).map((l) => l.querySelector('span').textContent), count: document.querySelector('#tab-worker .mo-search span')?.textContent })");
   const search = (q) => sjs(`{ const i = document.querySelector('#tab-worker [data-key="worker/opencode/search"]'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); }`);
+  // 앞에서 그린 목록에 표시를 해 두고, 다시 읽어 새로 그린 목록이 나올 때까지 기다린다(옛 목록을 보고 넘어가면 다시 그리는 틈에 걸린다)
+  await sjs("document.querySelector('#tab-worker [data-company=opencode]').dataset.before = '1'");
   await test('openSettings', 'worker');
-  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("document.getElementById('dirty').hidden")) ? true : null), 20000);
+  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("!document.querySelector('#tab-worker [data-company=opencode]')?.dataset.before && document.getElementById('dirty').hidden")) ? true : null), 20000);
   await sjs("document.querySelector('#tab-worker [data-company=opencode]').open = true");
   await wait(200);
   await search('KIMI pro');
@@ -619,7 +621,7 @@ try {
 if (child.exitCode === null) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
 await wait(1500);
-try { rmSync(tmp, { recursive: true, force: true }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }
 const failed = results.filter((x) => !x.ok).length;
 console.log(failed ? `SMOKE FAILED: ${failed} of ${results.length}` : `SMOKE OK: ${results.length} checks`);
 process.exit(failed ? 1 : 0);
