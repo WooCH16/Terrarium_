@@ -1,0 +1,8 @@
+{
+  "name": "terrarium-ci-tools",
+  "description": "CI의 시험에만 쓰는 도구. 앱과 하네스에는 들어가지 않는다. 버전을 바꾸는 때와 방법은 docs/checks/problem-log.md 103.",
+  "private": true,
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0"
+  }
+}

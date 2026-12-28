@@ -61,3 +61,23 @@ test('CI: 뺀 시험은 명령 시험이 실행 파일과 함께 돌리고, 실�
     assert.equal(r.stdout.trim(), 'false', helper);
   }
 });
+
+test('CI: 진짜 Pi와 js-yaml이 필요한 시험은 고정한 버전을 설치해 돌리고, 없으면 건너뛰지 않고 실패한다', () => {
+  const root = join(here, '..', '..');
+  const ci = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8').replace(/\r\n/g, '\n');
+  const step = ci.slice(ci.indexOf('name: Install Pi and js-yaml'), ci.indexOf('name: Harness tests with the exe'));
+  assert.match(step, /if: matrix\.part == 'harness-fast'/);
+  assert.match(step, /npm ci --ignore-scripts .*--prefix \.github\/ci-tools/);
+  assert.match(step, /npm ci --ignore-scripts .*--prefix app/);
+  assert.match(ci, /TERRARIUM_REQUIRE_TOOLS: 1/);
+  const tools = (n) => JSON.parse(readFileSync(join(root, '.github', 'ci-tools', n), 'utf8'));
+  const want = tools('package.json').dependencies;
+  assert.deepEqual(Object.keys(want), ['@earendil-works/pi-coding-agent']);
+  const { packages } = tools('package-lock.json');
+  for (const [name, v] of Object.entries(want)) {
+    assert.match(v, /^\d+\.\d+\.\d+$/, '범위가 아니라 버전 하나로 고정한다');
+    assert.equal(packages[`node_modules/${name}`].version, v);
+  }
+  for (const [k, p] of Object.entries(packages)) if (k) assert.ok(p.integrity && p.resolved.startsWith('https://registry.npmjs.org/'), k);
+  for (const f of ['pi-operator', 'pi-coordinator', 'workflows']) assert.match(readFileSync(join(here, `${f}.test.mjs`), 'utf8'), /TERRARIUM_REQUIRE_TOOLS === '1'/, f);
+});

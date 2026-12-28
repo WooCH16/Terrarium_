@@ -74,6 +74,7 @@ jobs:
       # 로컬 빌드와 같은 버전·타깃. 기본 호스트가 GNU라 산출물이 rust/target/release에 생겨 대조 스크립트 경로가 같다.
       RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
       TERRARIUM_REQUIRE_EXE: 1 # 실행 파일이 없으면 시험을 건너뛰지 않고 실패한다
+      TERRARIUM_REQUIRE_TOOLS: 1 # Pi나 js-yaml이 없을 때도 같다
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -110,6 +111,16 @@ jobs:
       - name: Parity (${{ matrix.part }})
         if: contains(fromJSON('["core","commands-1","commands-2","live"]'), matrix.part)
         run: node scripts/parity/run-all.mjs --group ${{ matrix.part }}
+      - name: Install Pi and js-yaml
+        # 진짜 Pi를 띄우는 시험(가짜 모델을 쓰므로 키가 필요 없다)과 워크플로 틀 시험이 쓴다. 둘 다 잠금 파일대로만 받고 설치 스크립트는 돌리지 않는다.
+        if: matrix.part == 'harness-fast'
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix .github/ci-tools
+          npm ci --ignore-scripts --no-audit --no-fund --prefix app
+          bin=$(cygpath -w "$PWD/.github/ci-tools/node_modules/.bin")
+          echo "$bin" >> "$GITHUB_PATH"
+          PATH="$PWD/.github/ci-tools/node_modules/.bin:$PATH" pi --version
       - name: Harness tests with the exe (${{ matrix.part }})
         if: startsWith(matrix.part, 'harness-')
         run: node scripts/test.mjs --${{ matrix.part == 'harness-fast' && 'fast' || 'slow' }} --skip-ported
