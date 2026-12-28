@@ -60,7 +60,8 @@ jobs:
     # Rust 이식의 빌드와 Node 판과의 대조(결정 8-76). 하네스는 Windows 우선이고 배포 빌드가 GNU 타깃이라 windows 러너에서 같은 타깃으로 돈다.
     # 대조 전체(한 줄로 돌리면 약 19~25분)를 넷으로 나눠 병렬로 돌린다(문제 기록 58). 나눈 기준은 scripts/parity/run-all.mjs.
     # 화면이 필요한 rust/shell/test/run.mjs는 흔들려서 넣지 않는다.
-    # harness-fast·harness-slow: 진입 파일은 실행 파일이 없으면 닫히므로(결정 8-77) 실행 파일을 만든 뒤 하네스 Node 시험 전체를 돌린다.
+    # harness-fast·harness-slow: 진입 파일은 실행 파일이 없으면 닫히므로(결정 8-77) 실행 파일을 만든 뒤 하네스 시험을 돌린다.
+    #   명령 시험이 Rust로 돌리는 파일(scripts/parity/ported.mjs)은 뺀다. 같은 파일의 Node 판은 ubuntu의 harness-unit이 돌린다(문제 기록 103).
     #   ubuntu의 harness-unit은 실행 파일을 만들 수 없어 실행 파일이 필요한 시험(skipNoNative)을 건너뛰고, 그것들은 여기서 돈다.
     name: rust (${{ matrix.part }})
     runs-on: windows-latest
@@ -72,6 +73,7 @@ jobs:
     env:
       # 로컬 빌드와 같은 버전·타깃. 기본 호스트가 GNU라 산출물이 rust/target/release에 생겨 대조 스크립트 경로가 같다.
       RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+      TERRARIUM_REQUIRE_EXE: 1 # 실행 파일이 없으면 시험을 건너뛰지 않고 실패한다
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,15 +101,18 @@ jobs:
             rust\shell\target
           key: rust-${{ matrix.part }}-${{ hashFiles('rust/Cargo.lock', 'rust/shell/Cargo.lock') }}
           restore-keys: rust-${{ matrix.part }}-
+      - name: Build the harness exe
+        # 하네스 시험은 job-run도 쓴다. 명령 시험의 파일에는 진입 파일(실행 파일)을 띄우는 시험이 섞여 있다.
+        if: startsWith(matrix.part, 'harness-') || startsWith(matrix.part, 'commands-')
+        run: |
+          cargo build --release --locked --manifest-path rust/Cargo.toml
+          node scripts/build-native.mjs
       - name: Parity (${{ matrix.part }})
         if: contains(fromJSON('["core","commands-1","commands-2","live"]'), matrix.part)
         run: node scripts/parity/run-all.mjs --group ${{ matrix.part }}
-      - name: Build the harness exe
-        if: startsWith(matrix.part, 'harness-')
-        run: node scripts/build-native.mjs
       - name: Harness tests with the exe (${{ matrix.part }})
         if: startsWith(matrix.part, 'harness-')
-        run: node scripts/test.mjs --${{ matrix.part == 'harness-fast' && 'fast' || 'slow' }}
+        run: node scripts/test.mjs --${{ matrix.part == 'harness-fast' && 'fast' || 'slow' }} --skip-ported
       - name: Shell build and unit tests
         if: matrix.part == 'shell'
         run: |

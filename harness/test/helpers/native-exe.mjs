@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 export const nativeExe = fileURLToPath(new URL('../../bin/terrarium-harness.exe', import.meta.url));
 export const hasNative = existsSync(nativeExe);
-export const skipNoNative = hasNative ? false : '하네스 실행 파일(harness/bin) 없음: 윈도우 CI의 harness 갈래나 node scripts/build-native.mjs 뒤에 돈다';
+// TERRARIUM_REQUIRE_EXE=1(윈도우 CI)이면 없어도 건너뛰지 않는다: 조용히 빠지는 대신 시험이 실패한다
+export const skipNoNative = hasNative || process.env.TERRARIUM_REQUIRE_EXE === '1' ? false : '하네스 실행 파일(harness/bin) 없음: 윈도우 CI의 harness 갈래나 node scripts/build-native.mjs 뒤에 돈다';
 
 // test(name, fn) · test(name, options, fn) 어느 모양이든 받아 실행 파일이 없으면 건너뛴다. 시험이 자기 skip을 주면 그것을 따른다.
 export function nativeTest(name, a, b) {

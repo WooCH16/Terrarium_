@@ -18,7 +18,8 @@ const waitFor = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now
 // 실제 감독자 실행 파일(Rust 빌드)이 있을 때만 도는 시험. 없으면 건너뛴다(통과로 세지 않는다).
 const JOB = process.env.HARNESS_JOB_BIN ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'rust', 'target', 'release', 'job-run.exe');
 const real = existsSync(JOB);
-const skip = real ? false : 'job-run 실행 파일이 없다(cd rust && cargo build --release 로 만든다)';
+// TERRARIUM_REQUIRE_EXE=1(윈도우 CI)이면 없어도 건너뛰지 않고 실패한다
+const skip = real || process.env.TERRARIUM_REQUIRE_EXE === '1' ? false : 'job-run 실행 파일이 없다(cd rust && cargo build --release 로 만든다)';
 
 test('꺼져 있으면(환경 변수 없음·없는 파일·위험한 경로) 그대로 직접 띄운다', () => {
   assert.equal(jobBinFromEnv({}), null);

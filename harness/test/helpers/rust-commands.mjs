@@ -15,7 +15,8 @@ const exe = process.env.TERRARIUM_PARITY_EXE || (existsSync(fallback) ? fallback
 if (exe) process.env.TERRARIUM_PARITY_EXE = exe;
 
 // 실행 파일이 없을 때의 건너뜀 사유(있으면 false). test(name, { skip: skipNoRustCmd }, fn)
-export const skipNoRustCmd = exe ? false : 'cmd-replay 실행 파일이 없어 건너뜀';
+// TERRARIUM_REQUIRE_EXE=1(윈도우 CI)이면 없어도 건너뛰지 않고 실패한다
+export const skipNoRustCmd = exe || process.env.TERRARIUM_REQUIRE_EXE === '1' ? false : 'cmd-replay 실행 파일이 없어 건너뜀';
 
 // 명령 이름 → (argv, env, deps) => 종료 코드. 이름은 scripts/parity/command-tests.mjs의 PORTED 키와 같다.
 export const rustMain = (command) => (argv, env = process.env, deps = {}) => bridgeMain(command, argv, env, deps);
