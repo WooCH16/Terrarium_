@@ -35,7 +35,7 @@ test('이 PC에서 하달 둘이 저장소 하나에서 워커 작업 폴더까�
   writeFileSync(`${s.run}/handoffs/no-report.json`, JSON.stringify({ 5: 1 }));
   for (const n of [7, 8]) writeFileSync(`${s.hold}-${n}`, '');
   const both = [7, 8].map((n) => s.start(['run-operator', '--issues', String(n)], { FAKE_WORKER: '1', HARNESS_WORKER_PASS_ENV: 'FAKE_SEEN' }));
-  await until('둘 다 도는 기록', () => ['h1', 'h2'].every((h) => existsSync(`${s.run}/handoffs/${h}/workers.jsonl`) && /"end"/.test(readFileSync(`${s.run}/handoffs/${h}/workers.jsonl`, 'utf8'))));
+  await until('둘 다 도는 기록', () => ['h1', 'h2'].every((h) => existsSync(`${s.run}/handoffs/${h}/workers.jsonl`) && /"end"/.test(readFileSync(`${s.run}/handoffs/${h}/workers.jsonl`, 'utf8'))), 40000, both);
   for (const n of [7, 8]) rmSync(`${s.hold}-${n}`);
   for (const r of await Promise.all(both)) assert.equal(r.status, 0, r.stdout + r.stderr);
   const subjects = s.git('for-each-ref', '--format=%(subject)', 'refs/heads/h1', 'refs/heads/h2').split('\n').sort();
@@ -57,4 +57,16 @@ test('앱이 바뀌었는데 옛 버전의 하달이 돌고 있으면 새 하달
   rmSync(s.hold);
   assert.equal(s.call(['wait-operator', '--wait', waitToken(first)]).status, 0);
   assert.equal(s.call(['run-operator', '--issues', '8']).status, 0);
+});
+
+test('기다리던 하달이 먼저 실패하면 시간을 다 쓰지 않고 그 하달의 말을 보인다', async () => {
+  const s = setup();
+  s.turn(false);
+  writeFileSync(`${s.root}/gh.mjs`, "console.error('가짜 gh가 죽음'); process.exit(1);");
+  const one = s.start(['run-operator', '--issues', '7']);
+  const t0 = Date.now();
+  await assert.rejects(until('도는 기록', () => false, 40000, [one]), /도는 기록[\s\S]*종료 코드 2[\s\S]*가짜 gh가 죽음/);
+  assert.ok(Date.now() - t0 < 30000, '40초를 다 기다리지 않는다');
+  // 누구를 기다리는지 주지 않아도, 시간이 다 되면 뒤에서 돌던 하달의 말이 남는다
+  await assert.rejects(until('오지 않는 것', () => false, 1), /오지 않는 것[\s\S]*가짜 gh가 죽음/);
 });

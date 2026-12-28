@@ -24,9 +24,22 @@ export function serverPid(home) {
   const { pid } = json(f);
   return alive(pid) ? pid : null;
 }
-export const until = async (what, ok, ms = 40000) => {
-  for (const end = Date.now() + ms; Date.now() < end;) { if (ok()) return; await new Promise((r) => setTimeout(r, 100)); }
-  assert.fail(`기다렸지만 오지 않음: ${what}`);
+// 뒤에서 돌던 명령이 남긴 말(마지막 무대의 것). 기다리던 것이 오지 않은 까닭은 대개 여기 있다
+const bgSaid = () => {
+  const d = `${made.at(-1)}/run/handoffs/bg`;
+  return existsSync(d) ? readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => { try { const r = json(`${d}/${n}`); return `\n뒤에서 돌던 명령(${r.done ? `종료 코드 ${r.code}` : '도는 중'}): ${[...(r.lines ?? []), ...(r.errLines ?? [])].join('\n')}`; } catch { return ''; } }).join('') : '';
+};
+// ok()가 참이 될 때까지 기다린다. during은 그동안 돌고 있어야 하는 명령들(start의 답): 하나라도 먼저 끝나면 기다리지 않고 실패한다
+export const until = async (what, ok, ms = 40000, during = []) => {
+  let gone = null;
+  for (const p of during) p.then((r) => { gone ??= r; });
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    const early = gone; // 먼저 읽는다: 끝나기 직전에 온 것을 놓치지 않는다
+    if (ok()) return;
+    if (early) assert.fail(`기다리던 명령이 먼저 끝남: ${what}\n종료 코드 ${early.status}\n${early.stdout}${early.stderr}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail(`기다렸지만 오지 않음: ${what}${bgSaid()}`);
 };
 export const files = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : [`${d}/${e.name}`]));
 
