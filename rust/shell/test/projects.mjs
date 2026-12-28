@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isolatedApp } from './isolated.mjs';
+import { explain, trail } from './trail.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..', '..');
@@ -61,8 +62,9 @@ const child = spawn(exe, [], {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 8000) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await fn(); if (v) return v; await wait(100); } return v; };
-const results = [];
-const check = (name, ok, detail) => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : `  ${JSON.stringify(detail)}`}`); };
+const results = [], explained = [];
+let where = null; // 실패하면 누른 자리와 직전의 일을 찍는다(trail.mjs)
+const check = (name, ok, detail) => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : `  ${JSON.stringify(detail)}`}`); if (!ok) explained.push(explain(where, results.at(-1))); };
 const errors = [];
 
 async function attach() {
@@ -95,6 +97,7 @@ async function attach() {
 
 async function main() {
   const { send, js } = await attach();
+  where = await trail(send, js);
   const test = (channel, arg) => js(`window.__terrariumBridge.invoke(${JSON.stringify(`test:${channel}`)}, ${JSON.stringify(arg ?? null)})`);
   await until(() => js('Boolean(window.__terrariumDebug && window.__terrariumDebug().term === "running")'), 15000);
   await test('resize', [W, H]);
@@ -102,7 +105,7 @@ async function main() {
   const shot = async (name) => writeFileSync(join(out, `${W}-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const state = () => js('window.TerrariumProjects.debug()');
   const still = () => until(async () => !(await state()).moving);
-  const mouse = (type, x, y, down) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !down ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  const mouse = (type, x, y, down) => (type === 'mousePressed' && where.press(x, y), send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !down ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 }));
   /** 보이는 글로 단추를 찾아 진짜로 누른다. 다른 것에 가려져 있으면 실패다. */
   const at = (sel, text) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(text)}) && x.getBoundingClientRect().width); if (!e) return null; const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, h = document.elementFromPoint(x, y); return { x, y, hit: e.contains(h) }; })()`);
   const click = async (sel, text) => {
@@ -280,6 +283,7 @@ try {
 } catch (e) {
   check('끝까지 돌았다', false, String(e?.stack ?? e).slice(0, 600));
 }
+await Promise.all(explained);
 if (child.exitCode === null) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 await wait(1200);
 try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 가짜 코디네이터가 아직 잡고 있음 */ }

@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { inspect } from './inspect-installer.mjs';
 
 const fail = (message) => { console.error(`stage-assets: ${message}`); process.exit(1); };
 const outAt = process.argv.indexOf('--out');
@@ -25,6 +26,8 @@ if (field('path') !== exe) fail(`latest.yml 파일 이름 ${field('path')} != ${
 if (!existsSync(built)) fail(`없음: ${built}`);
 if (!existsSync(`${built}.blockmap`)) fail(`없음: ${built}.blockmap`);
 if (field('sha512') !== createHash('sha512').update(readFileSync(built)).digest('base64')) fail('latest.yml의 sha512가 설치 파일과 다릅니다 (다시 빌드)');
+const inside = await inspect(built, { version });
+if (inside.problems.length) fail(`설치 파일 안에 문제가 있습니다. 올리지 않습니다.\n- ${inside.problems.join('\n- ')}`);
 
 // 릴리스 설명: 영어를 위에, 한국어는 접어서. 상대 링크는 main의 절대 주소로 바꾼다.
 const { owner, repo } = build.publish[0];
@@ -41,4 +44,4 @@ copyFileSync(built, join(out, exe));
 copyFileSync(`${built}.blockmap`, join(out, `${exe}.blockmap`));
 copyFileSync(join(dist, 'latest.yml'), join(out, 'latest.yml'));
 writeFileSync(join(out, 'notes.md'), `${english}\n\n<details>\n<summary>한국어로 보기</summary>\n\n${korean}\n\n</details>\n`);
-console.log(`ok ${version}: ${exe}, ${exe}.blockmap, latest.yml, notes.md -> ${out}`);
+console.log(`ok ${version}: ${exe}, ${exe}.blockmap, latest.yml, notes.md -> ${out} (설치 파일 안의 ${inside.files}개를 봄)`);
