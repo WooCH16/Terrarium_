@@ -257,13 +257,17 @@ pub fn end_same_program(pid: u32) -> bool {
     if pid == std::process::id() {
         return false;
     }
-    if !same_program(pid) {
-        return !process_alive(pid);
+    match program_of(pid) {
+        // 끝나는 중인 프로세스는 이름을 읽을 수 없는데 아직 살아 있다고 나온다: 끝내지 않고 끝나기만 기다린다
+        None => return ends_soon(pid),
+        // 읽는 사이에 끝났을 수도, 다른 프로그램일 수도 있다. 다른 프로그램은 끝내지 않는다
+        Some(_) if !same_program(pid) => return program_of(pid).is_none() && ends_soon(pid),
+        Some(_) => {}
     }
     unsafe {
         let p = OpenProcess(0x1 | 0x0010_0000 /* TERMINATE | SYNCHRONIZE */, 0, pid);
         if p.is_null() {
-            return !process_alive(pid);
+            return ends_soon(pid);
         }
         // 끝나는 중인 프로세스에는 TerminateProcess가 거부된다: 그 답이 아니라 정말 끝났는지를 본다
         TerminateProcess(p, 1);
@@ -271,6 +275,18 @@ pub fn end_same_program(pid: u32) -> bool {
         CloseHandle(p);
         ended
     }
+}
+
+/// 이미 끝나는 중이면 끝날 때까지 기다린다(문제 90의 두 번째 원인)
+fn ends_soon(pid: u32) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while process_alive(pid) {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    true
 }
 
 #[cfg(test)]
@@ -368,12 +384,13 @@ mod tests {
         for _ in 0..20 {
             let mut child = frozen();
             let pid = child.id();
-            let start = Arc::new(std::sync::Barrier::new(4));
-            let all: Vec<_> = (0..4).map(|_| (start.clone(), pid)).map(|(s, pid)| std::thread::spawn(move || { s.wait(); end_same_program(pid) })).collect();
+            // 조금씩 늦게 불러, 끝나는 중(이름은 못 읽는데 살아 있음)일 때 부르는 쪽이 꼭 생기게 한다
+            let start = Arc::new(std::sync::Barrier::new(8));
+            let all: Vec<_> = (0..8).map(|i| (start.clone(), i)).map(|(s, i)| std::thread::spawn(move || { s.wait(); std::thread::sleep(Duration::from_micros(i * 60)); end_same_program(pid) })).collect();
             let ended: Vec<bool> = all.into_iter().map(|t| t.join().unwrap()).collect();
             let _ = child.kill();
             child.wait().unwrap();
-            assert_eq!(ended, [true; 4]);
+            assert_eq!(ended, [true; 8]);
         }
     }
 

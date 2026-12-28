@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { isolatedApp } from './isolated.mjs';
+import { explain, trail } from './trail.mjs';
 
 // Terrarium.exe는 `cargo build --features testhooks`로 만든 것이어야 한다(배포 빌드에는 시험용 통로가 없다).
 const here = dirname(fileURLToPath(import.meta.url));
@@ -62,10 +63,12 @@ const child = spawn(exe, [], {
 });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const results = [];
+const results = [], explained = [];
+let where = null; // 실패하면 누른 자리와 직전의 일을 찍는다(trail.mjs)
 const check = (name, ok, detail) => {
   results.push({ name, ok: Boolean(ok), detail });
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== undefined ? `  ${JSON.stringify(detail)}` : ''}`);
+  if (!ok) explained.push(explain(where, results.at(-1)));
 };
 const errors = [];
 const until = async (fn, ms) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await fn(); if (v) return v; await wait(200); } return v; };
@@ -107,17 +110,18 @@ async function attach(match) {
 async function smoke() {
   const page = await attach(/tower\/index\.html/);
   const { js, send } = page;
+  where = await trail(send, js);
   const test = (channel, arg) => js(`window.__terrariumBridge.invoke(${JSON.stringify(`test:${channel}`)}, ${JSON.stringify(arg ?? null)})`);
   const state = () => test('state');
   const flowLog = () => test('flowLog');
   const debug = () => js('window.__terrariumDebug ? window.__terrariumDebug() : null');
   const shot = async (name) => writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const rectOf = (sel) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; })()`);
-  const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', {
+  const mouse = (type, x, y, extra = {}) => (type === 'mouseDown' && where.press(x, y), send('Input.dispatchMouseEvent', {
     type: { mouseDown: 'mousePressed', mouseUp: 'mouseReleased', mouseMove: 'mouseMoved' }[type],
     x: Math.round(x), y: Math.round(y), button: type === 'mouseMove' && !extra.down ? 'none' : 'left',
     buttons: type === 'mouseDown' || extra.down ? 1 : 0, clickCount: type === 'mouseMove' ? 0 : 1,
-  });
+  }));
   const click = async (x, y) => { await mouse('mouseDown', x, y); await wait(30); await mouse('mouseUp', x, y); await wait(80); };
   const typeInTerminal = async (text) => {
     await js("document.querySelector('#term .xterm-helper-textarea').focus()");
@@ -617,6 +621,7 @@ try {
 } catch (e) {
   check('스모크가 끝까지 돌았다', false, String(e?.stack ?? e).slice(0, 600));
 }
+await Promise.all(explained);
 // 창을 닫는 길까지 확인한다. 끝나지 않으면 프로세스 트리를 끝낸다(내가 띄운 것만).
 if (child.exitCode === null) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
 writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2));
