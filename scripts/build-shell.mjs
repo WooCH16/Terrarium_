@@ -2,7 +2,8 @@
 //   node scripts/build-shell.mjs [--out <폴더>] [--testhooks]
 // 설치 프로그램은 scripts/build-release.mjs가 이 폴더로 만든다. 화면(app/tower, app/renderer)은 그대로 복사한다.
 import { execFileSync } from 'node:child_process';
-import { cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,10 +13,20 @@ const args = process.argv.slice(2);
 const out = resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : join(shell, 'dist', 'Terrarium'));
 const hooks = args.includes('--testhooks');
 
+// 컴파일러는 소스의 전체 경로를 실행 파일에 남긴다. 빌드한 컴퓨터의 폴더 이름이 배포 파일에 들어가지 않게 바꿔 적는다(문제 기록 104).
+// 오류 기록이 읽는 뒷부분(/rust/src/, /registry/src/)은 그대로 둔다.
+const cargoHome = resolve(process.env.CARGO_HOME ?? join(homedir(), '.cargo'));
+const env = { ...process.env };
+env.CARGO_ENCODED_RUSTFLAGS = [
+  ...(env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ?? env.RUSTFLAGS?.split(' ') ?? []).filter(Boolean),
+  `--remap-path-prefix=${cargoHome}=/cargo`,
+  `--remap-path-prefix=${repo}=/terrarium`,
+].join('\x1f');
+
 // 배포 폴더의 앱에는 시험용 통로가 컴파일되지 않는다(--testhooks는 설치 연습에서만)
-execFileSync('cargo', ['build', '--release', ...(hooks ? ['--features', 'testhooks'] : [])], { cwd: shell, stdio: 'inherit' });
+execFileSync('cargo', ['build', '--release', ...(hooks ? ['--features', 'testhooks'] : [])], { cwd: shell, stdio: 'inherit', env });
 // 하네스 실행 파일은 모은 폴더에만 넣는다(저장소의 harness/bin에 두면 뒤의 시험이 조용히 Rust로 돈다)
-execFileSync('cargo', ['build', '--release', '--bin', 'terrarium-harness'], { cwd: join(repo, 'rust'), stdio: 'inherit' });
+execFileSync('cargo', ['build', '--release', '--bin', 'terrarium-harness'], { cwd: join(repo, 'rust'), stdio: 'inherit', env });
 
 const release = join(shell, 'target', 'release');
 // GNU 타깃은 WebView2Loader.dll을 묶지 못해 실행 파일 옆에 둔다
@@ -46,4 +57,10 @@ mkdirSync(join(out, 'resources', 'harness', 'bin'), { recursive: true });
 copyFileSync(join(repo, 'rust', 'target', 'release', 'terrarium-harness.exe'), join(out, 'resources', 'harness', 'bin', 'terrarium-harness.exe'));
 copyFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), join(out, 'resources', 'THIRD_PARTY_NOTICES.md'));
 copyFileSync(join(repo, 'rust', 'THIRD_PARTY_LICENSES.txt'), join(out, 'resources', 'THIRD_PARTY_LICENSES.txt'));
+for (const file of ['Terrarium.exe', join('resources', 'harness', 'bin', 'terrarium-harness.exe')]) {
+  const text = readFileSync(join(out, file), 'latin1').replaceAll('\\', '/').toLowerCase();
+  for (const dir of [homedir(), repo, cargoHome]) {
+    if (text.includes(Buffer.from(dir.replaceAll('\\', '/')).toString('latin1').toLowerCase())) throw new Error(`${file}에 이 컴퓨터의 폴더 경로가 들어 있습니다. 배포하지 않습니다.`);
+  }
+}
 console.log(`만들었습니다: ${out}`);
