@@ -8,6 +8,7 @@ use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{GetLastError, LocalFree, ERROR_ALREADY_EXISTS, FILETIME, HLOCAL, HWND, LPARAM, LRESULT, RECT, SYSTEMTIME, WPARAM};
 use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
@@ -20,17 +21,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 /// Windows에 지금 등록된 PATH(이 컴퓨터, 이 사용자 차례). 앱을 켠 뒤 깐 프로그램의 폴더가 여기에 먼저 생긴다.
 pub fn registered_paths() -> Vec<String> {
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
     let places = [(HKEY_LOCAL_MACHINE, w!("SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment")), (HKEY_CURRENT_USER, w!("Environment"))];
-    places
-        .into_iter()
-        .filter_map(|(root, key)| {
-            let mut buf = vec![0u16; 32768];
-            let mut size = (buf.len() * 2) as u32;
-            let r = unsafe { RegGetValueW(root, key, w!("Path"), RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size)) };
-            r.is_ok().then(|| String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches('\0').to_string())
-        })
-        .collect()
+    places.into_iter().filter_map(|(root, key)| registered_path(root, key)).collect()
+}
+pub(crate) fn registered_path(root: HKEY, key: PCWSTR) -> Option<String> {
+    let mut buf = vec![0u16; 32768];
+    let mut size = (buf.len() * 2) as u32;
+    let r = unsafe { RegGetValueW(root, key, w!("Path"), RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size)) };
+    // 변수를 푼 글이 원래 글보다 짧으면 size는 원래 길이이고 끝난 자리(NUL) 뒤에 원래 글의 꼬리가 남는다. 그래서 size를 믿지 않는다.
+    // NUL이 든 PATH를 환경에 넣으면 앱이 죽는다(문제 110).
+    let end = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+    r.is_ok().then(|| String::from_utf16_lossy(&buf[..end]))
 }
 
 pub fn hwnd_of(raw: isize) -> HWND {

@@ -146,3 +146,19 @@ fn the_registered_path_is_readable() {
     assert!(paths.iter().any(|p| p.to_ascii_lowercase().contains("\\system32")), "이 컴퓨터의 PATH");
     assert!(paths.iter().all(|p| !p.contains('%') && !p.contains('\0')), "변수를 풀어 읽는다");
 }
+
+/// 변수를 푼 글이 원래 글보다 짧으면 Windows는 원래 길이를 알려 주고, 끝난 자리 뒤에 원래 글의 꼬리가 남는다(문제 110).
+#[test]
+fn a_registered_path_that_shrinks_when_expanded_has_no_leftovers() {
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::System::Registry::{RegDeleteTreeW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_EXPAND_SZ};
+    let key = HSTRING::from(format!("Software\\TerrariumTest-{}", std::process::id()));
+    let key = PCWSTR(key.as_ptr());
+    let raw: Vec<u16> = "%SystemRoot%\\system32;%SystemRoot%;C:\\Tools\\tail\\\0".encode_utf16().collect();
+    let root = std::env::var("SystemRoot").unwrap();
+    assert!(root.len() < "%SystemRoot%".len(), "푼 글이 짧아지는 경우여야 한다");
+    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, windows::core::w!("Path"), REG_EXPAND_SZ.0, Some(raw.as_ptr().cast()), (raw.len() * 2) as u32) }.ok().unwrap();
+    let read = win::registered_path(HKEY_CURRENT_USER, key);
+    unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key) }.ok().unwrap();
+    assert_eq!(read.unwrap().to_lowercase(), format!("{root}\\system32;{root};C:\\Tools\\tail\\").to_lowercase());
+}
