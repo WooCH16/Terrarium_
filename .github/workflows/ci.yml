@@ -4,7 +4,9 @@ on:
   pull_request:
   push:
     # WooCH16/**: 작업 브랜치에 푸시한 커밋도 병합 전에 같은 검사를 받는다(PR 없이 확인). 결정 8-76.
-    branches: [main, 'WooCH16/**']
+    # main은 넣지 않는다(결정 8-89): main PR이 병합 결과를 이미 전체로 시험한다. 병합한 뒤에는 시험한 커밋과 내용이 같은지만 대조한다(release 스킬 3단계).
+    # main에서 돌지 않으므로 PR이 읽던 main의 빌드 캐시는 갱신되지 않는다. 없어도 rust 작업의 끝나는 시간은 거의 같았다(2026-12-29에 견줌).
+    branches: ['WooCH16/**']
 
 permissions:
   contents: read
@@ -43,7 +45,7 @@ jobs:
           node --version
           git --version
       # 빠른 시험과 오래 걸리는 통합 시험을 나눠 돌린다(이슈 #27). 실행 스크립트가 진짜 모델 CLI 대신 덫을 기본값으로 둔다.
-      # main이 아닌 브랜치(beta)로 가는 PR은 바뀐 부분에 닿는 시험만 돌린다. main PR과 main push는 전체(docs/plans/plan-ci-merge-queue.md).
+      # main이 아닌 브랜치(beta)로 가는 PR은 바뀐 부분에 닿는 시험만 돌린다. main PR과 작업 브랜치 push는 전체(docs/plans/plan-ci-merge-queue.md).
       - name: Harness changed tests
         if: github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
@@ -63,6 +65,7 @@ jobs:
     # harness-fast·harness-slow: 진입 파일은 실행 파일이 없으면 닫히므로(결정 8-77) 실행 파일을 만든 뒤 하네스 시험을 돌린다.
     #   명령 시험이 Rust로 돌리는 파일(scripts/parity/ported.mjs)은 뺀다. 같은 파일의 Node 판은 ubuntu의 harness-unit이 돌린다(문제 기록 103).
     #   ubuntu의 harness-unit은 실행 파일을 만들 수 없어 실행 파일이 필요한 시험(skipNoNative)을 건너뛰고, 그것들은 여기서 돈다.
+    # check, harness-unit과 아래 일곱 갈래는 GitHub의 main 필수 검사다(결정 8-90). 이름이나 갈래를 바꾸면 main 보호 설정도 함께 고친다.
     name: rust (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
