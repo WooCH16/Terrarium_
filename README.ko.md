@@ -136,7 +136,7 @@ node harness/e2e/verify.mjs --run C:/Users/<you>/my-run --since <시작 시각 I
 기본은 Pi와 `GEMINI_API_KEY`입니다. 원하면 실행 폴더마다 [Antigravity CLI](https://antigravity.google/docs/cli/reference/)(`agy`)로 바꿔 Antigravity 구독 한도를 씁니다(ADR 0014).
 
 1. **설치와 로그인:** `agy`를 설치하고 터미널에서 한 번 실행해 로그인합니다. `agy`에는 따로 로그인 명령이 없습니다.
-2. **켜기와 확인(앱):** 설정 → 에이전트의 `Antigravity CLI`를 펼쳐 `agy`를 고르고 [저장]한 뒤, 설정을 다시 열어 **[agy 확인하기]**를 누릅니다. `agy`를 1번 부릅니다(구독 한도를 씁니다).
+2. **켜기와 확인(앱):** 설정 → 에이전트의 `Antigravity CLI`를 펼쳐 `agy`를 고르고 [저장]한 뒤, 설정을 다시 열어 **[agy 확인하기]**를 누릅니다. `agy`를 2번 부릅니다(구독 한도를 씁니다).
 3. **켜기와 확인(CLI):** 실행 폴더의 `operator.local.json`에 `{"runners":{"gemini":{"cli":"agy"}}}`를 적고(있는 값은 남깁니다) `node harness/agy-verify.mjs --run <실행 폴더>`, 이어서 `node harness/preflight.mjs --run <실행 폴더>`를 돌립니다.
 
 `agy`가 스스로 업데이트하거나 앱 업데이트로 확인 항목이 바뀌면, 다시 확인할 때까지 다른 모델이 대신합니다. 대상 저장소에 `.agents/` 같은 `agy` 설정 폴더가 있어도 그렇습니다.
