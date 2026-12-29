@@ -136,7 +136,7 @@ Settings → 모델 (Models) has a tab each for the coordinator (코디네이터
 The default is Pi with `GEMINI_API_KEY`. If you want, each run folder can switch to [Antigravity CLI](https://antigravity.google/docs/cli/reference/) (`agy`) and use your Antigravity subscription limits (ADR 0014).
 
 1. **Install and log in:** install `agy` and run it once in a terminal to log in. `agy` has no separate login command.
-2. **Turn on and verify (app):** in Settings → 에이전트 (Agents), open `Antigravity CLI`, choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` once (uses your subscription limits).
+2. **Turn on and verify (app):** in Settings → 에이전트 (Agents), open `Antigravity CLI`, choose `agy` and press [저장] (Save), then open the settings again and press **[agy 확인하기]** (Verify agy). It calls `agy` twice (uses your subscription limits).
 3. **Turn on and verify (CLI):** put `{"runners":{"gemini":{"cli":"agy"}}}` in the run folder's `operator.local.json` (keep any existing values), run `node harness/agy-verify.mjs --run <run folder>`, then `node harness/preflight.mjs --run <run folder>`.
 
 When `agy` updates itself, or an app update changes what the check looks at, another model takes over until you verify again. The same happens when the target repository contains an `agy` settings folder such as `.agents/`.
