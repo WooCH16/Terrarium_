@@ -493,7 +493,7 @@ async function smoke() {
   // 앞에서 그린 목록에 표시를 해 두고, 다시 읽어 새로 그린 목록이 나올 때까지 기다린다(옛 목록을 보고 넘어가면 다시 그리는 틈에 걸린다)
   await sjs("document.querySelector('#tab-worker [data-company=opencode]').dataset.before = '1'");
   await test('openSettings', 'worker');
-  await until(async () => ((await openLines()).shown.length === 4 && (await sjs("!document.querySelector('#tab-worker [data-company=opencode]')?.dataset.before && document.getElementById('dirty').hidden")) ? true : null), 20000);
+  await until(() => sjs("(() => { const c = document.querySelector('#tab-worker [data-company=opencode]'); return Boolean(c) && !c.dataset.before && c.querySelectorAll('.mo-model').length === 4 && document.getElementById('dirty').hidden; })()"), 20000);
   await sjs("document.querySelector('#tab-worker [data-company=opencode]').open = true");
   await wait(200);
   await search('KIMI pro');
