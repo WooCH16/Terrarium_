@@ -21,8 +21,17 @@ test('coordinator-issue-flow: 10단계, 시작·끝 두 번만 묻는다', () =>
   assert.deepEqual(steps(flow).map(([, t]) => t), ['지시 판단', '조언', '계획 승인', '이슈', '하달', '리뷰·이슈 PR', '하달 PR·CI', '예외', '끝 보고', '트레인']);
   assert.match(flow, /## 사용자에게 묻는 것은 시작·끝 두 번만/);
   assert.match(flow, /그 사이\(4~8단계\)에는 묻지 않는다/);
-  for (const s of ['coordinator-direct', 'coordinator-advice', 'coordinator-issues', 'coordinator-handoff', 'coordinator-review', 'coordinator-exceptions', 'coordinator-records', 'coordinator-reflect']) assert.ok(flow.includes(`\`${s}\``), s);
+  for (const s of ['coordinator-direct', 'coordinator-advice', 'coordinator-issues', 'coordinator-bundle', 'coordinator-handoff', 'coordinator-review', 'coordinator-exceptions', 'coordinator-records', 'coordinator-reflect']) assert.ok(flow.includes(`\`${s}\``), s);
   assert.match(flow, /기존 스킬의 규칙과 부딪히면 기존 스킬을 따른다/);
+});
+
+test('묶음: 표는 계획 승인에 함께 보이고(따로 묻지 않음), 하달은 그 표대로 묶음마다 한 번', () => {
+  assert.match(flow, /3\. \*\*계획 승인:\*\*[^\n]*묶음 표[^\n]*`coordinator-bundle`/);
+  assert.match(flow, /5\. \*\*하달:\*\*[^\n]*승인받은 묶음 표대로/);
+  assert.match(agent, /이슈가 둘 이상이면 `coordinator-bundle` 스킬의 기준으로/);
+  assert.match(read('coordinator/skills/coordinator-handoff/SKILL.md'), /^0\. [^\n]*`coordinator-bundle`의 묶음 표대로/m);
+  assert.match(read('coordinator/skills/coordinator-direct/SKILL.md'), /6\. \*\*하달:\*\*[^\n]*묶음마다/);
+  assert.match(read('coordinator/skills/coordinator-bundle/SKILL.md'), /묶음만 따로 묻지 않는다/);
 });
 
 test('S1: 계획 승인은 한 번, 끝 보고에 트레인 승인 질문', () => {

@@ -14,7 +14,7 @@ description: 사용자가 "~해줘", "~추가해줘"처럼 작업을 직접 지�
 3. **지정 저장소가 비공개인가.** `gh repo view {{REPO}} --json visibility`가 `PRIVATE`가 아니면 아무것도 쓰지 않고 알린 뒤 멈춘다.
 4. **조언 받기:** `coordinator-advice` 스킬.
 5. **이슈 등록:** `coordinator-issues` 스킬. 허용된 제안문의 작업 단위마다 이슈 하나.
-6. **하달:** `coordinator-handoff` 스킬. 이슈 번호를 모아 `run-operator`를 한 번 부른다.
+6. **하달:** `coordinator-handoff` 스킬. 이슈가 둘 이상이면 `coordinator-bundle`로 묶고, 묶음마다 `run-operator`를 한 번 부른다.
 7. **판정·대조·보고:** `coordinator-review` 스킬.
 8. **반영:** 사용자가 `main` 반영을 정했을 때만 `coordinator-reflect` 스킬.
 

@@ -52,6 +52,7 @@
 | [plan-agy-worker.md](plans/plan-agy-worker.md) | Gemini 워커를 `agy`로 |
 | [plan-worker-escalation.md](plans/plan-worker-escalation.md) | 워커의 질문을 어드바이저까지 올리기 |
 | [plan-ci-merge-queue.md](plans/plan-ci-merge-queue.md) | 머지 큐와 바뀐 부분만 검사 |
+| [plan-bundle-issues.md](plans/plan-bundle-issues.md) | 관련된 이슈를 묶어 PR 하나로. 기준 파일 하나를 개발 세션과 앱이 함께 씀 |
 | [plan-auto-repo.md](plans/plan-auto-repo.md) | 지정 저장소를 설치할 때 알아서 만들기 |
 | [plan-code-signing.md](plans/plan-code-signing.md) | SignPath로 코드 서명(계획에서 뺌, 2026-12-26) |
 | [plan-sentry.md](plans/plan-sentry.md) | 앱 오류 기록과 보고. Sentry로 보내는 것은 계획에서 뺌(2026-12-26) |
