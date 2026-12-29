@@ -63,6 +63,38 @@ test('동시 워커 수: 저장하지 못하면 까닭을 보이고, 저장돼 �
   assert.deepEqual([select.disabled, select.value, s.$('wl-state').textContent], [false, 'auto', '파일을 쓰지 못했습니다']);
 });
 
+test('사전 점검: 고른 폴더를 넘기고, 어느 저장소로 인식했는지와 경고를 실패와 나눠 보인다', async () => {
+  const asked = [];
+  let recognized = { from: 'run', name: 'shop-run', repo: 'me/issues-shop', target: 'me/shop', ignored: null };
+  const s = await settings({
+    pickProject: async () => 'C:/src/app', install: async () => ({ ok: true, run: 'C:/runs/app-run' }), selectRun: async () => ({ ok: true }),
+    preflight: async (a) => { asked.push(a); return { ok: true, report: { ok: true, recognized, models: [], checks: [{ id: 'git', ok: true, required: true, label: 'git' }, { id: 'target-remote', ok: false, required: false, label: '대상 저장소', fix: '그대로 써도 됩니다' }] } }; },
+  });
+  const press = async () => { await s.$('pf-run').handlers.click(); return s.$('pf-result').textContent; };
+  s.choose('C:/runs/shop-run');
+  let shown = await press();
+  assert.deepEqual(asked.pop(), { run: 'C:/runs/shop-run', project: undefined, repo: undefined }, '저장하기 전이라도 지금 고른 실행 폴더');
+  assert.match(shown, /shop-run.*me\/issues-shop.*me\/shop/s);
+  assert.match(shown, /사전 점검 통과/);
+  assert.match(shown, /경고.*대상 저장소/s);
+  assert.doesNotMatch(shown, /실패/, '없어도 되는 것은 실패라고 하지 않는다');
+
+  recognized = { from: 'run', name: 'shop-run', repo: 'me/issues-shop', target: null, ignored: 'old/issues' };
+  shown = await press();
+  assert.match(shown, /GitHub에 연결 안 됨/);
+  assert.match(shown, /old\/issues/, '입력란의 다른 이름은 쓰지 않았다고 알린다');
+
+  // 설치하기 전에 고른 폴더도 본다. 설치하거나 실행 폴더를 다시 고르면 그쪽을 본다
+  await s.$('in-pick').handlers.click();
+  recognized = { from: 'project', name: 'C:/src/app', repo: null, target: 'me/app', ignored: null };
+  shown = await press();
+  assert.equal(asked.pop().project, 'C:/src/app');
+  assert.match(shown, /C:\/src\/app.*설치할 때.*me\/app/s);
+  await s.$('in-run').handlers.click();
+  await press();
+  assert.equal(asked.pop().project, undefined);
+});
+
 test('계정: 로그인 창이 닫히면 새로 고치지 않아도 바뀌고, 열려 있는 동안에는 두 번 열지 않는다', async () => {
   let signedIn = false, closed;
   const opened = [];

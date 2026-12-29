@@ -498,15 +498,15 @@ impl App {
     }
 
     // ---- 사전 점검 ----
-    fn preflight_job(&self, repo: Option<String>) -> impl FnOnce() -> Value + Send + 'static {
+    /// repo: 입력란에 적은 지정 저장소. project: 설치 화면에서 골랐지만 아직 설치하지 않은 폴더
+    fn preflight_job(&self, run: Option<String>, project: Option<String>, repo: Option<String>) -> impl FnOnce() -> Value + Send + 'static {
         let script = format!("{}/preflight.mjs", self.paths.harness);
-        let run = self.current_run();
         let env = self.keys_env();
         move || {
             let mut args = vec![script.as_str(), "--json"];
-            if let Some(r) = &repo {
-                args.extend(["--repo", r]);
-            }
+            let seen = svc::seen_repos(run.as_deref(), project.as_deref(), repo.as_deref(), &svc::run);
+            let found = svc::seen_args(&seen);
+            args.extend(found.iter().map(String::as_str));
             if let Some(r) = &run {
                 args.extend(["--run", r]);
             }
@@ -528,6 +528,8 @@ impl App {
                     }
                 }
             }
+            svc::explain_target(&mut report, &seen);
+            report["recognized"] = seen;
             json!({ "ok": true, "report": report })
         }
     }
@@ -541,7 +543,7 @@ impl App {
             return;
         }
         let saved = self.prefs().get("designatedRepo").and_then(Value::as_str).filter(|r| svc::is_repo_name(r)).map(str::to_string);
-        let job = self.preflight_job(saved);
+        let job = self.preflight_job(self.current_run(), None, saved);
         self.background(move || or_if_broken(job, json!({ "ok": false, "error": BROKEN })), |app, _, r| {
             let (passed, failed) = recheck_outcome(&r);
             if let Some(ok) = passed {
@@ -758,7 +760,8 @@ impl App {
                 if repo.as_ref().is_some_and(|r| !r.as_str().is_some_and(svc::is_repo_name)) {
                     return reply(self, json!({ "ok": false, "error": "지정 저장소는 <소유자>/<이름> 모양이어야 합니다." }));
                 }
-                let job = self.preflight_job(repo.and_then(|r| r.as_str().map(str::to_string)));
+                let run = self.allowed_run(arg.get("run")).or_else(|| self.current_run());
+                let job = self.preflight_job(run, field("project").and_then(|p| p.as_str().map(str::to_string)), repo.and_then(|r| r.as_str().map(str::to_string)));
                 self.background(job, |app, _, r| {
                     if truthy(r.get("ok")) {
                         let ok = r.pointer("/report/ok") == Some(&Value::Bool(true));

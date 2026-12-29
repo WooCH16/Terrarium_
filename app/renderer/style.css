@@ -111,6 +111,7 @@ pre.card { font-family: Consolas, "D2Coding", monospace; font-size: 13.5px; line
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
 .warn { color: var(--warn); }
+.recognized { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
 .checks { list-style: none; padding: 0; margin: 8px 0 0; }
 .checks li { padding: 4px 0; border-top: 1px solid var(--line); }
 .checks .mark { display: inline-block; min-width: 36px; font-weight: 600; }

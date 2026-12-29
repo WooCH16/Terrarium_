@@ -238,9 +238,7 @@
         "kind": "invoke",
         "channel": "preflight",
         "arg": {
-          "repo": {
-            "sample": "preflight"
-          }
+          "sample": "preflight"
         }
       }
     ],

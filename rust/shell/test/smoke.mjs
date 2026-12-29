@@ -32,6 +32,8 @@ const { version } = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'
 writeFileSync(join(userData, 'prefs.json'), JSON.stringify({ currentRun: run, extraRuns: [run], preflightOk: true, preflightApp: version }));
 const fakeSsh = join(userData, 'fake-ssh.mjs');
 writeFileSync(fakeSsh, "console.error('ssh: connect to host x port 22: Connection timed out'); process.exit(255);");
+const fakeGh = join(userData, 'fake-gh.mjs');
+writeFileSync(fakeGh, "const a = process.argv.slice(2).join(' '); console.log(a === '--version' ? 'gh version 2.99.0' : a.startsWith('repo view') ? 'PRIVATE' : a.startsWith('api') ? '{}' : 'ok');");
 const readPrefs = () => JSON.parse(readFileSync(join(userData, 'prefs.json'), 'utf8'));
 
 // 가짜 Sentry: 받은 것을 모으기만 한다
@@ -54,6 +56,7 @@ const child = spawn(exe, [], {
     HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), // 설정의 모델 탭이 묻는 곳. 코디네이터는 위의 가짜로 뜬다
     HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs'),
     FAKE_SIGNED_OUT: join(userData, 'signed-out'),
+    HARNESS_GH_BIN: fakeGh, // 사전 점검이 진짜 GitHub에 묻지 않는다
     HARNESS_SSH_BIN: fakeSsh, // 진짜 컴퓨터에 접속하지 않는다
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
@@ -392,6 +395,23 @@ async function smoke() {
   check('계정: [새로 고침]을 누르면 화살표가 한 바퀴 돌고 다시 읽는다', (spin.still || (spin.count === 1 && spin.turns === 1 && spin.to === 'rotate(360deg)')) && spin.state === '확인 중…', spin);
   await until(async () => (await acc()).claude.state.startsWith('연결됨'), 15000);
   writeFileSync(join(out, '09-settings-accounts.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+
+  // ---- 설정 화면: 사전 점검이 실행 폴더의 저장소를 스스로 찾는다 ----
+  const beforePreflight = readPrefs(), runConfig = readFileSync(`${run}/harness.json`, 'utf8');
+  writeFileSync(`${run}/harness.json`, JSON.stringify({ ...JSON.parse(runConfig), targetRepo: 'owner/smoke-app', targetRemote: 'https://github.com/owner/smoke-app.git' }));
+  const preflight = async () => {
+    await sjs("document.getElementById('pf-run').click()");
+    return until(async () => { const x = await sjs("({ seen: document.querySelector('#pf-result .recognized')?.textContent ?? '', rows: [...document.querySelectorAll('#pf-result .checks li')].map((li) => li.textContent) })"); return x.seen ? x : null; }, 60000);
+  };
+  await sjs("document.getElementById('pf-repo').value = ''");
+  const linked = await preflight();
+  check('사전 점검: 입력란을 비워도 실행 폴더의 두 저장소를 찾아 점검하고, 무엇으로 인식했는지 보인다', linked && ['smoke-run', 'owner/smoke-issues', 'owner/smoke-app'].every((t) => linked.seen.includes(t)) && linked.rows.some((r) => /^통과 지정 저장소 owner\/smoke-issues 비공개/.test(r)) && linked.rows.some((r) => /^통과 대상 저장소 owner\/smoke-app/.test(r)), linked);
+  await sjs("document.getElementById('pf-result').scrollIntoView()");
+  writeFileSync(join(out, '09-settings-preflight.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  writeFileSync(`${run}/harness.json`, runConfig);
+  const alone = await preflight();
+  check('사전 점검: GitHub에 없는 프로젝트는 실패가 아니라 경고이고, 터미널 명령을 시키지 않는다', alone && alone.seen.includes('GitHub에 연결 안 됨') && alone.rows.some((r) => /^경고 대상 저장소/.test(r) && r.includes('그대로 써도 됩니다') && !r.includes('setup.mjs')), alone);
+  writeFileSync(join(userData, 'prefs.json'), JSON.stringify(beforePreflight)); // 이 시험에는 Jev 키가 없어 점검이 실패로 적힌다
 
   await test('openSettings', 'accounts');
   await wait(900);

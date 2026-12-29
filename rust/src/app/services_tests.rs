@@ -42,6 +42,46 @@ fn a_repository_that_is_not_private_is_refused_before_setup() {
     assert!(check_install_input(&json!({ "repo": "nope", "runName": "a" })).unwrap().contains("소유자"));
 }
 
+/// 사전 점검이 저장소를 스스로 찾는다: 실행 폴더에 적힌 것이 먼저, 아직 설치하지 않은 폴더는 그 폴더의 origin
+#[test]
+fn preflight_finds_the_repositories_by_itself() {
+    let calls = RefCell::new(Vec::new());
+    let exec = recording(&calls, |_, args| if args[1] == "C:/src/app" { out(0, "git@github.com:me/app.git\n") } else { out(2, "") });
+    let run = Temp::new("seen-run");
+    let config = |v: Value| run.write("harness.json", v.to_string());
+    config(json!({ "designatedRepo": "me/issues", "targetRepo": "me/shop", "targetRemote": "https://github.com/me/shop.git" }));
+    let seen = seen_repos(Some(&run.0), None, Some("old/issues"), &exec);
+    assert_eq!((&seen["from"], &seen["repo"], &seen["target"], &seen["ignored"]), (&json!("run"), &json!("me/issues"), &json!("me/shop"), &json!("old/issues")), "저장해 둔 다른 프로젝트의 이름이 이기지 않는다");
+    assert_eq!(seen_args(&seen), ["--repo", "me/issues", "--target-repo", "me/shop"]);
+    assert_eq!(seen_repos(Some(&run.0), None, Some("me/issues"), &exec)["ignored"], Value::Null);
+    assert!(calls.borrow().is_empty(), "실행 폴더는 파일만 읽는다");
+
+    config(json!({ "designatedRepo": "me/issues" }));
+    assert_eq!(seen_args(&seen_repos(Some(&run.0), None, None, &exec)), ["--repo", "me/issues"], "GitHub에 없는 프로젝트");
+    config(json!({ "designatedRepo": null, "targetRepo": "--bad" }));
+    assert_eq!(seen_args(&seen_repos(Some(&run.0), None, Some("me/typed"), &exec)), ["--repo", "me/typed"], "적힌 것이 없거나 모양이 틀리면 입력란의 것");
+
+    config(json!({ "designatedRepo": "me/issues" }));
+    let picked = seen_repos(Some(&run.0), Some("C:/src/app"), Some("me/typed"), &exec);
+    assert_eq!((&picked["from"], &picked["name"], &picked["repo"]), (&json!("project"), &json!("C:/src/app"), &Value::Null), "방금 고른 폴더가 먼저다. 이슈 저장소는 설치할 때 정한다");
+    assert_eq!(seen_args(&picked), ["--target-repo", "me/app"]);
+    assert_eq!(seen_args(&seen_repos(None, Some("C:/src/none"), None, &exec)), Vec::<String>::new());
+    let none = seen_repos(None, None, Some("me/typed"), &exec);
+    assert_eq!((&none["from"], seen_args(&none)), (&json!("none"), vec!["--repo".to_string(), "me/typed".into()]));
+}
+
+#[test]
+fn a_project_without_github_is_explained_without_a_command() {
+    let report = || json!({ "ok": true, "checks": [{ "id": "git", "ok": true, "detail": "2.45" }, { "id": "target-remote", "required": false, "ok": false, "detail": "지정하지 않음", "fix": "setup.mjs --target-repo" }] });
+    let told = |from: &str, target: Value| { let mut r = report(); explain_target(&mut r, &json!({ "from": from, "target": target })); r["checks"][1].clone() };
+    for (from, why) in [("run", "이 실행 폴더에 연결된 GitHub 저장소가 없음"), ("project", "이 폴더에 GitHub 원격(origin)이 없음"), ("none", "실행 폴더를 고르면 자동으로 찾습니다")] {
+        let c = told(from, Value::Null);
+        assert_eq!(text(&c["detail"]), why);
+        assert!(text(&c["fix"]).contains("그대로 써도 됩니다") && !text(&c["fix"]).contains("setup.mjs"), "{c}");
+    }
+    assert_eq!(told("run", json!("me/app")), report()["checks"][1], "저장소를 찾았으면 점검이 낸 말 그대로");
+}
+
 #[test]
 fn the_project_is_prepared_after_the_repository_is_checked_and_before_setup() {
     let calls = RefCell::new(Vec::new());
