@@ -26,7 +26,7 @@ metadata:
    - `docs/releases/v<버전>.md`(영어, 맨 위에 `[한국어](v<버전>.ko.md)`)와 `v<버전>.ko.md`(한국어, 맨 위에 `[English](v<버전>.md)`). 직전 노트의 절 순서(고침, 바뀜, 설치, 알려진 한계)를 따른다. 실제로 돌려 보지 않은 것은 알려진 한계에 적는다.
    - README 두 벌의 설치·업데이트 설명이 바뀐 동작과 맞는지 본다
    - `Cargo.lock`이 바뀌었으면 `node scripts/rust-licenses.mjs`를 돌려 함께 커밋한다
-3. **PR → `main`:** beta를 push하고 `main` 대상 PR을 연다. 전체 CI가 통과하면 병합한다(`gh pr merge <N> --merge`). 병합 커밋 해시를 적어 둔다.
+3. **PR → `main`:** beta를 push하고 `main` 대상 PR을 연다. 전체 CI가 통과하면 그 커밋만 병합한다(`gh pr merge <N> --merge --match-head-commit <시험한 커밋>`). 병합 커밋 해시를 적어 둔다. `main`에서는 CI가 다시 돌지 않으므로(결정 8-89) `git fetch` 뒤 `git rev-parse origin/main^{tree} <시험한 커밋>^{tree}`의 두 줄이 같은지 대조한다.
 4. **빌드:** `git fetch` 뒤 작업 폴더가 병합 커밋과 같은지 `git diff --quiet origin/main`으로 확인한다. 의존성이 바뀌었으면 먼저 `app/`에서 `npm ci`(electron-builder와 화면 라이브러리). 저장소 루트에서 `node scripts/build-release.mjs`(cargo가 PATH에 없으면 `%LOCALAPPDATA%\terrarium-rust`를 쓴다). 결과는 `rust/shell/dist/release`.
 5. **앱 확인:** `app/`에서 `npm test`. 저장소 루트에서 `node rust/shell/test/run.mjs`, `node rust/shell/test/upgrade.mjs <없는 폴더>`(둘 다 창이 뜨고 cargo가 PATH에 있어야 한다. 하네스의 Rust 시험은 3단계의 CI가 돌린다). 창 시험은 가끔 흔들린다. 전체 출력을 파일에 남기고, 실패하면 한 번 더 돌린다. 같은 항목이 또 실패하면 멈춘다.
 6. **파일 준비:**
@@ -50,7 +50,7 @@ metadata:
 
 - 파일 확인 스크립트나 CI, 빌드가 실패했다.
 - 태그·릴리스가 이미 있다. 지우거나 덮어쓰지 않고 묻는다.
-- 병합 커밋과 작업 폴더가 다르다.
+- 병합 커밋이 CI가 시험한 커밋이나 작업 폴더와 다르다. 다르면 `main`을 `beta`에 합치고 새 PR로 CI를 다시 받는다.
 
 ## 자주 하는 실수
 

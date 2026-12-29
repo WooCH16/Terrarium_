@@ -57,10 +57,15 @@ test('바뀐 파일을 알 수 없으면 전체: git 실패, 빈 목록', () => 
   assert.match(calls[1], /^diff --name-only --no-renames -z abc$/);
 });
 
-test('CI: main이 아닌 PR은 바뀐 부분만, main PR과 push는 전체. 작업 이름은 그대로', () => {
+test('CI: main이 아닌 PR은 바뀐 부분만, main PR과 beta push는 전체. main push에서는 돌지 않는다(결정 8-89). 작업 이름은 그대로', () => {
   const ci = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(ci, /^  pull_request:$/m);
+  assert.deepEqual(ci.match(/^    branches: (.*)$/gm), ["    branches: ['WooCH16/**']"]);
   assert.match(ci, /^  check:$/m);
   assert.match(ci, /^  harness-unit:$/m);
+  // 이 이름들이 GitHub의 main 필수 검사로 걸려 있다(결정 8-90). 바꾸면 PR이 오지 않는 검사를 기다리므로 main 보호 설정도 함께 고친다
+  assert.match(ci, /^    name: rust \(\$\{\{ matrix\.part \}\}\)$/m, 'rust 작업 이름을 바꾸면 main 보호의 필수 검사도 고친다');
+  assert.match(ci, /^        part: \[core, commands-1, commands-2, live, shell, harness-fast, harness-slow\]$/m, 'rust 갈래를 바꾸면 main 보호의 필수 검사도 고친다');
   assert.match(ci, /fetch-depth: 0/);
   assert.match(ci, /if: github\.event_name == 'pull_request' && github\.base_ref != 'main'\n(.*\n){0,3}.*--changed "origin\/\$BASE_REF"/);
   assert.equal((ci.match(/if: github\.event_name != 'pull_request' \|\| github\.base_ref == 'main'/g) ?? []).length, 2);

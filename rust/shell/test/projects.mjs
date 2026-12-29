@@ -136,6 +136,7 @@ async function main() {
   let t = await text();
   check('가운데 창이 봐 줄 것을 먼저 보인다', t.includes('프로젝트 2개를 봐 주세요') && t.includes('이슈 #12에 답이 필요합니다') && t.includes('이슈 #7을 끝내지 못했습니다'));
   await shot('1-all');
+  check('처음 열면 배율이 70%다', Math.abs(s.cam.z - 0.7) < 0.001 && (await text()).includes('70%'), s.cam.z);
   check('창이 서로 겹치지 않는다(모두 보기)', !(await overlap()), await overlap());
   const boxes = await js('[...document.querySelectorAll("#projects .win")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })');
   check('모든 창이 화면 안에 들어온다', boxes.every(([l, a, r, b]) => l >= 0 && a >= 32 && r <= W + 1 && b <= H + 1), boxes.find(([l, a, r, b]) => l < 0 || a < 32 || r > W + 1 || b > H + 1));
@@ -162,6 +163,7 @@ async function main() {
   await until(async () => (await state()).pick);
   await still();
   t = await text();
+  check('골라서 펼친 화면도 70%를 넘지 않는다', (await state()).cam.z <= 0.701, (await state()).cam.z);
   check('고르면 하달과 워커가 펼쳐진다', ['디자인 오퍼레이터', '개발 오퍼레이터', '워커 #21', '워커 #22', '워커 #23', 'Antigravity', 'Muse', '이슈 4개 중 1개 끝남'].every((x) => t.includes(x)));
   await shot('2-run');
   check('창이 서로 겹치지 않는다(상세)', !(await overlap()), await overlap());
@@ -216,6 +218,7 @@ async function main() {
   check('옮겨 둔 화면은 다시 읽어도 그대로다', Math.abs((await state()).cam.x - cam1.x) > 0 && (await state()).cam.z > cam1.z * 1.2);
   await click('#projects .pill', '창 정렬');
   await wait(100); await still();
+  check('확대한 뒤 창 정렬을 누르면 70%로 돌아온다', Math.abs((await state()).cam.z - 0.7) < 0.001, (await state()).cam.z);
 
   // ---- 기록이 바뀌면 따라온다 ----
   handoff(site, { n: 1, issues: [40], workers: [[40, 'opencode']], running: true });

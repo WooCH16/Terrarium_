@@ -224,12 +224,12 @@
     rewrite($('.left'), l);
     rewrite($('.right'), r);
   }
-  /** 모든 창이 들어오게 화면을 맞춘다 */
+  /** 창을 기본 배율(70%)로 가운데에 둔다. 그래도 다 들어오지 않으면 들어올 때까지 줄인다 */
   function fit(now) {
     moved = false;
     const all = [...layout().L.values()], W = root.clientWidth, H = root.clientHeight;
     const x0 = Math.min(...all.map((t) => t.x)), x1 = Math.max(...all.map((t) => t.x + t.w)), y0 = Math.min(...all.map((t) => t.y)) - 52, y1 = Math.max(...all.map((t) => t.y + t.h));
-    const z = Math.max(0.3, Math.min(1.35, (W - 64) / (x1 - x0), (H - 84) / (y1 - y0)));
+    const z = Math.max(0.3, Math.min(0.7, (W - 64) / (x1 - x0), (H - 84) / (y1 - y0)));
     camTo = { x: -((x0 + x1) / 2) * z, y: -((y0 + y1) / 2) * z + 10, z };
     if (now || calm.matches) { Object.assign(cam, camTo); camTo = null; }
     awake = true;
