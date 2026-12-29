@@ -3,6 +3,7 @@ use super::status::{read_handoffs, Alive};
 use crate::jsx::{get, js_str, js_trim, truthy, utf16_prefix};
 use crate::port::agy::{allowed_env, usage_rows, verified_version};
 use crate::port::exec::{env_get, new_command, set_env, Env};
+use crate::port::github_flow::target_of;
 use crate::port::model_exec::launcher;
 use crate::port::{sys, worker_slots};
 use regex::Regex;
@@ -135,6 +136,37 @@ pub fn origin_repo(project: Option<&str>, exec: Exec) -> Option<String> {
     let project = project.filter(|p| !p.is_empty())?;
     let r = call(exec, "git", &["-C", project, "remote", "get-url", "origin"], &[], None, 60);
     r.ok().then(|| github_repo_from_url(&r.stdout)).flatten()
+}
+/// 사전 점검이 볼 저장소와 그것을 찾은 곳: { from: run|project|none, name, repo, target, ignored }.
+/// 방금 고른 프로젝트 폴더(아직 설치 안 함), 실행 폴더의 harness.json, 입력란 차례로 본다.
+/// ignored: 실행 폴더에 적힌 것과 달라서 쓰지 않은 입력란의 이름
+pub fn seen_repos(run: Option<&str>, project: Option<&str>, typed: Option<&str>, exec: Exec) -> Value {
+    if let Some(project) = project.filter(|p| !p.is_empty()) {
+        return json!({ "from": "project", "name": project, "repo": null, "target": origin_repo(Some(project), exec), "ignored": null });
+    }
+    let Some(run) = run else { return json!({ "from": "none", "name": null, "repo": typed, "target": null, "ignored": null }) };
+    let config = std::fs::read(format!("{run}/harness.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).unwrap_or(Value::Null);
+    let own = config["designatedRepo"].as_str().filter(|r| is_repo_name(r));
+    let target = target_of(&config).map(|(repo, _)| repo);
+    json!({ "from": "run", "name": run.rsplit('/').next(), "repo": own.or(typed), "target": target, "ignored": typed.filter(|t| own.is_some_and(|o| !o.eq_ignore_ascii_case(t))) })
+}
+pub fn seen_args(seen: &Value) -> Vec<String> {
+    [("--repo", "repo"), ("--target-repo", "target")].iter().filter_map(|(flag, key)| Some([flag.to_string(), seen[*key].as_str()?.to_string()])).flatten().collect()
+}
+/// 대상 저장소를 찾지 못한 줄: 터미널 명령 안내를 앱에서 할 수 있는 말로 바꾼다.
+pub fn explain_target(report: &mut Value, seen: &Value) {
+    if seen["target"].is_string() {
+        return;
+    }
+    let why = match seen["from"].as_str() {
+        Some("run") => "이 실행 폴더에 연결된 GitHub 저장소가 없음",
+        Some("project") => "이 폴더에 GitHub 원격(origin)이 없음",
+        _ => "실행 폴더를 고르면 자동으로 찾습니다",
+    };
+    for c in report["checks"].as_array_mut().into_iter().flatten().filter(|c| c["id"] == "target-remote") {
+        c["detail"] = json!(why);
+        c["fix"] = json!("그대로 써도 됩니다. 결과를 이 컴퓨터 안에서 합치고, PR과 CI만 없습니다. PR과 CI를 쓰려면 프로젝트를 GitHub에 올린 뒤 그 폴더로 새 프로젝트를 만드세요.");
+    }
 }
 pub struct Install<'a> {
     pub harness_dir: &'a str,

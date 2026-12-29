@@ -34,7 +34,7 @@
   addEventListener('unhandledrejection', (e) => report(e.reason));
 
   const api = {
-    preflight: (repo) => invoke('preflight', { repo }),
+    preflight: (what) => invoke('preflight', what),
     keyStatus: () => invoke('keys:status'),
     setKey: (name, value) => invoke('keys:set', { name, value }),
     // 로그인 창이 닫힐 때 답한다

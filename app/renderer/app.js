@@ -74,9 +74,10 @@ T.onSettingsTab(async (msg) => {
 });
 
 // 일반 프로젝트 폴더를 골랐을 때(설정의 열기… 또는 관제탑 오른쪽 패널의 폴더…): 설치 탭에 대상 프로젝트와 실행 폴더 이름을 채운다.
+let pickedProject = ''; // 고르기만 하고 아직 설치하지 않은 폴더. 사전 점검이 이 폴더의 저장소를 찾는다
 let filledName = ''; // 마지막으로 채워 준 이름. 직접 친 이름은 바꾸지 않는다
 function prefillInstall(project) {
-  $('in-project').value = project;
+  $('in-project').value = pickedProject = project;
   const base = project.split('/').filter(Boolean).pop() ?? '';
   const name = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 60);
   if ([filledName, ''].includes($('in-name').value)) $('in-name').value = filledName = name ? `${name}-run` : '';
@@ -93,6 +94,7 @@ async function loadRuns(select) {
   s.replaceChildren(el('option', '', '(없음)'));
   s.firstChild.value = '';
   for (const r of runs) { const o = el('option', '', r.split('/').pop()); o.value = r; s.append(o); }
+  if (select || savedRun !== (current ?? '')) pickedProject = '';
   savedRun = current ?? '';
   currentRun = select ?? savedRun;
   s.value = currentRun;
@@ -103,7 +105,7 @@ async function loadRuns(select) {
 }
 $('mo-reset').addEventListener('click', () => changeModels(() => { modelPick.workers = null; }));
 // 실행 폴더를 바꾸면 코디네이터 터미널이 그 폴더로 다시 뜬다. 그래서 고르기만 하고 [저장] 때 적용한다.
-$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; markDirty(); loadGemini(); loadWorkerLimit(); loadModels(); refreshProgress(); });
+$('run-select').addEventListener('change', (e) => { currentRun = e.target.value; pickedProject = ''; markDirty(); loadGemini(); loadWorkerLimit(); loadModels(); refreshProgress(); });
 $('run-add').addEventListener('click', async () => { const r = await T.addRun(); if (r.ok) { await loadRuns(r.run); refreshProgress(); } else if (r.install) { showTab('install'); prefillInstall(r.install); } else if (r.error) alert(r.error); });
 
 // ---- 동시 워커 수 (실행 폴더마다): 고르면 바로 저장한다. 기본은 자동 ----
@@ -175,19 +177,30 @@ $('gm-verify').addEventListener('click', async () => {
 });
 
 // ---- 계정 ----
+// 점검이 어느 저장소를 봤는지. 틀렸으면 여기서 알아볼 수 있어야 한다.
+function recognizedCard(r) {
+  const project = r.from === 'project';
+  const card = el('div', 'recognized');
+  const line = (label, value, cls) => { const d = el('div'); d.append(el('span', 'muted', `${label}: `), el('span', cls ?? '', value)); card.append(d); };
+  if (r.name) line(project ? '프로젝트 폴더(아직 설치 안 함)' : '실행 폴더', r.name);
+  line('이슈·기록 저장소', r.repo ?? (project ? '설치할 때 정합니다. 비우면 비공개로 새로 만듭니다' : '없음'), r.repo ? 'ok' : 'muted');
+  line('프로젝트 저장소', r.target ?? (r.name ? 'GitHub에 연결 안 됨' : '실행 폴더를 고르면 찾습니다'), r.target ? 'ok' : 'muted');
+  if (r.ignored) line('쓰지 않음', `입력란의 ${r.ignored}. 이 실행 폴더에는 다른 저장소가 적혀 있습니다`, 'warn');
+  return card;
+}
 $('pf-run').addEventListener('click', async () => {
   const box = $('pf-result');
   box.className = 'card muted';
   box.textContent = '점검 중… (모델 계정 확인에 1분쯤 걸릴 수 있습니다)';
-  const r = await T.preflight($('pf-repo').value.trim() || undefined);
+  const r = await T.preflight({ run: currentRun || undefined, project: pickedProject || undefined, repo: $('pf-repo').value.trim() || undefined });
   box.replaceChildren();
   box.className = 'card';
   if (!r.ok) { box.append(el('div', 'bad', r.error)); return; }
   const rep = r.report;
   const list = el('ul', 'checks');
   for (const c of rep.checks ?? []) {
-    const li = el('li', c.ok ? 'ok' : 'bad');
-    li.append(el('span', 'mark', c.ok ? '통과' : '실패'), el('span', '', ` ${c.label}`));
+    const li = el('li', c.ok ? 'ok' : c.required === false ? 'warn' : 'bad');
+    li.append(el('span', 'mark', c.ok ? '통과' : c.required === false ? '경고' : '실패'), el('span', '', ` ${c.label}`));
     if (c.detail) li.append(el('span', 'muted', ` — ${c.detail}`));
     if (!c.ok && c.fix) li.append(el('div', 'fix', c.fix));
     list.append(li);
@@ -198,7 +211,7 @@ $('pf-run').addEventListener('click', async () => {
     li.append(el('span', 'mark', m.ok ? '통과' : '실패'), el('span', '', ` ${m.model === 'gemini' ? 'Antigravity' : m.model} (agy)`), el('span', 'muted', ` — ${m.detail}`));
     list.append(li);
   }
-  box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), list);
+  box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), ...(rep.recognized ? [recognizedCard(rep.recognized)] : []), list);
 });
 // 로그인 상태: 로그인 창이 닫히면 그 줄을 다시 읽는다. 앱을 다시 켜거나 새로 고치지 않아도 된다.
 const ACCOUNTS = { claude: 'Claude Code', gh: 'GitHub', 'pi-meta': 'Meta', pi: 'Pi' };
@@ -436,7 +449,8 @@ $('close').addEventListener('click', back);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('confirm').open) back(); });
 
 // ---- 설치 ----
-$('in-pick').addEventListener('click', async () => { const p = await T.pickProject(); if (p) $('in-project').value = p; });
+$('in-pick').addEventListener('click', async () => { const p = await T.pickProject(); if (p) $('in-project').value = pickedProject = p; });
+$('in-project').addEventListener('input', (e) => { pickedProject = e.target.value.trim(); });
 $('in-run').addEventListener('click', async () => {
   const out = $('in-result');
   out.className = 'card muted';
@@ -446,7 +460,7 @@ $('in-run').addEventListener('click', async () => {
     const r = await T.install({ repo: $('in-repo').value.trim(), runName: $('in-name').value.trim(), project: $('in-project').value.trim() || undefined });
     out.className = r.ok ? 'card ok' : 'card bad';
     out.textContent = r.ok ? `설치했습니다: ${r.run}\n${r.prepared ? `\n${r.prepared}\n` : ''}\n${r.output ?? ''}` : `${r.error}${r.output ? `\n\n${r.output}` : ''}`;
-    if (r.ok) { await T.selectRun(r.run); await loadRuns(r.run); }
+    if (r.ok) { pickedProject = ''; await T.selectRun(r.run); await loadRuns(r.run); }
   } finally { $('in-run').disabled = false; }
 });
 
