@@ -513,6 +513,37 @@ test('--refresh --check는 다른 파일만 알리고 아무것도 쓰지 않는
   assert.doesNotMatch(setupRaw(['--run', run, '--refresh', '--backup']).stdout, /^백업:/m, '바뀐 것이 없으면 백업도 없다');
 });
 
+test('--refresh는 하네스에서 없어진 스킬을 백업하고 치운다. 사용자가 둔 파일과 스킬은 남긴다', () => {
+  const run = runSetup();
+  const old = '.claude/skills/coordinator-direct/SKILL.md';
+  const put = (path, text) => { mkdirSync(dirname(join(run, path)), { recursive: true }); writeFileSync(join(run, path), text); };
+  put(old, '옛 스킬');
+  put('.claude/skills/my-skill/SKILL.md', '사용자의 스킬');
+  const check = setupRaw(['--run', run, '--refresh', '--check']);
+  assert.deepEqual(JSON.parse(check.stdout.trim().split('\n').at(-1)).changed, [old]);
+  assert.ok(existsSync(join(run, old)), '--check는 치우지 않는다');
+  const r = setupRaw(['--run', run, '--refresh', '--backup', '--no-workflows']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`치운 옛 파일: ${old}`), r.stdout);
+  assert.equal(readFileSync(join(r.stdout.match(/^백업: (.+)$/m)[1].trim(), old), 'utf8'), '옛 스킬');
+  assert.ok(!existsSync(join(run, '.claude/skills/coordinator-direct')), '빈 폴더도 남기지 않는다');
+  assert.equal(readFileSync(join(run, '.claude/skills/my-skill/SKILL.md'), 'utf8'), '사용자의 스킬');
+  assert.doesNotMatch(setupRaw(['--run', run, '--refresh', '--no-workflows']).stdout, /치운 옛 파일/);
+  // 그 폴더에 다른 파일이 있으면 폴더와 그 파일은 둔다
+  put(old, '옛 스킬');
+  put('.claude/skills/coordinator-direct/note.md', '내 메모');
+  assert.equal(setupRaw(['--run', run, '--refresh', '--no-workflows']).status, 0);
+  assert.ok(!existsSync(join(run, old)));
+  assert.equal(readFileSync(join(run, '.claude/skills/coordinator-direct/note.md'), 'utf8'), '내 메모');
+});
+
+test('치울 스킬 목록에는 지금 있는 스킬이 없다', () => {
+  const src = readFileSync(join(harnessDir, '../rust/src/port/cmd/setup.rs'), 'utf8');
+  const retired = [...(/const RETIRED[^=]*= \[([^\]]*)\]/.exec(src)?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(retired.length > 0);
+  for (const path of retired) for (const role of ['coordinator', 'advisor']) assert.ok(!existsSync(join(harnessDir, role, path.replace('.claude/', ''))), path);
+});
+
 test('--check와 --backup은 --refresh와 함께만 쓴다', () => {
   for (const flag of ['--check', '--backup']) {
     const run = join(mkdtempSync(join(tmpdir(), 'setup-')), 'run');

@@ -3,7 +3,7 @@
 // setup --refresh가 새 스킬을 실행 폴더에 복사하는지도 본다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +21,22 @@ test('coordinator-issue-flow: 10단계, 시작·끝 두 번만 묻는다', () =>
   assert.deepEqual(steps(flow).map(([, t]) => t), ['지시 판단', '조언', '계획 승인', '이슈', '하달', '리뷰·이슈 PR', '하달 PR·CI', '예외', '끝 보고', '트레인']);
   assert.match(flow, /## 사용자에게 묻는 것은 시작·끝 두 번만/);
   assert.match(flow, /그 사이\(4~8단계\)에는 묻지 않는다/);
-  for (const s of ['coordinator-direct', 'coordinator-advice', 'coordinator-issues', 'coordinator-bundle', 'coordinator-handoff', 'coordinator-review', 'coordinator-exceptions', 'coordinator-records', 'coordinator-reflect']) assert.ok(flow.includes(`\`${s}\``), s);
+  for (const s of ['coordinator-advice', 'coordinator-issues', 'coordinator-bundle', 'coordinator-handoff', 'coordinator-review', 'coordinator-exceptions', 'coordinator-records', 'coordinator-reflect']) assert.ok(flow.includes(`\`${s}\``), s);
   assert.match(flow, /기존 스킬의 규칙과 부딪히면 기존 스킬을 따른다/);
+});
+
+test('작업 지시의 순서표는 하나다: coordinator-direct를 합쳤고, 그 확인은 1단계와 확인할 점에 남아 있다', () => {
+  assert.ok(!existsSync(join(harnessDir, 'coordinator/skills/coordinator-direct')));
+  for (const n of readdirSync(join(harnessDir, 'coordinator/skills'))) assert.ok(!read(`coordinator/skills/${n}/SKILL.md`).includes('coordinator-direct'), n);
+  const first = flow.slice(flow.indexOf('1. **지시 판단:**'), flow.indexOf('2. **조언:**'));
+  assert.match(first, /advisors\.md[^\n]*없으면[^\n]*멈춘다/);
+  assert.match(first, /완료 기준을[^\n]*못 쓰거나[^\n]*둘 이상으로 읽히거나[^\n]*되돌리기 어려운/);
+  assert.match(first, /제안 \/ 이유 \/ 예상 결과/);
+  assert.match(first, /gh repo view \{\{REPO\}\} --json visibility[^\n]*PRIVATE[^\n]*멈춘다/);
+  const points = flow.slice(flow.indexOf('## 확인할 점'));
+  assert.match(points, /완료 기준을 낮추지 않는다/);
+  assert.match(points, /스스로 작업을 시작하지 않는다/);
+  assert.match(flow, /^description: [^\n]*"~해줘"[^\n]*"~추가해줘"[^\n]*먼저 부른다/m);
 });
 
 test('묶음: 표는 계획 승인에 함께 보이고(따로 묻지 않음), 하달은 그 표대로 묶음마다 한 번', () => {
@@ -30,7 +44,6 @@ test('묶음: 표는 계획 승인에 함께 보이고(따로 묻지 않음), �
   assert.match(flow, /5\. \*\*하달:\*\*[^\n]*승인받은 묶음 표대로/);
   assert.match(agent, /이슈가 둘 이상이면 `coordinator-bundle` 스킬의 기준으로/);
   assert.match(read('coordinator/skills/coordinator-handoff/SKILL.md'), /^0\. [^\n]*`coordinator-bundle`의 묶음 표대로/m);
-  assert.match(read('coordinator/skills/coordinator-direct/SKILL.md'), /6\. \*\*하달:\*\*[^\n]*묶음마다/);
   assert.match(read('coordinator/skills/coordinator-bundle/SKILL.md'), /묶음만 따로 묻지 않는다/);
 });
 
