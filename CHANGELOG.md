@@ -7,6 +7,11 @@
 ### 바뀜 (앱·하네스)
 
 - 코디네이터가 이슈를 담당 팀만이 아니라 주제로 묶어 하달한다(`coordinator-bundle`). 하달 PR 하나에 한 주제만 들어가고, 한 묶음은 5개까지다. 묶음 표는 계획 승인 때 함께 보인다. 기존 실행 폴더는 규칙을 갱신해야 쓴다(결정 8-87).
+- 작업 지시를 받았을 때 부르는 스킬 둘(`coordinator-direct`, `coordinator-issue-flow`)을 `coordinator-issue-flow` 하나로 합쳤다. 규칙을 갱신하면 없어진 스킬을 백업한 뒤 치운다(결정 8-88).
+
+### 바뀜 (개발)
+
+- 바뀐 파일을 보고 이 컴퓨터에서 돌릴 검증을 골라 돌리는 `verify-change` 스킬을 더했다.
 
 ## [0.4.3] - 2026-12-29 (Windows)
  노트: [docs/releases/v0.4.3.md](docs/releases/v0.4.3.md).

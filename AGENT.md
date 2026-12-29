@@ -27,6 +27,6 @@
 
 ## 검증과 보고
 
-- 변경 후 `node scripts/check.js`를 실행합니다.
+- 변경 후 `node scripts/check.js`를 실행합니다. 커밋하기 전에는 `node .claude/skills/verify-change/verify.mjs`가 바뀐 파일에 맞는 검증을 골라 돌립니다(`check.js` 포함).
 - 확인하지 않은 것을 통과했다고 쓰지 않습니다. 실행한 명령, 결과, 남은 한계를 보고합니다.
 - 요청하지 않으면 커밋, 푸시, 배포를 하지 않습니다. 커밋 전에 저장소와 브랜치를 확인합니다.
