@@ -128,10 +128,13 @@ async function main() {
 
   // ---- 열기 ----
   check('앱은 전처럼 코디네이터 화면으로 열린다', !(await state()).shown && await js('Boolean(document.querySelector("#term .xterm"))'));
+  const box = (sel, label) => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(label)})), r = e.getBoundingClientRect(), s = getComputedStyle(e); return [r.x, r.y, r.width, r.height, s.fontSize, s.fontWeight, s.borderRadius, s.borderColor].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join(' '); })()`);
+  const here = await box('nav button', '모든 프로젝트');
   await click('nav button', '모든 프로젝트');
   await until(async () => (await state()).list.length === 4);
   await still();
   let s = await state();
+  check('[코디네이터 화면] 단추가 [모든 프로젝트] 단추와 크기와 자리가 같다', (await box('#projects .nav', '코디네이터 화면')) === here, { here, there: await box('#projects .nav', '코디네이터 화면') });
   check('실행 폴더마다 카드가 있고 볼 것이 앞에 온다', JSON.stringify(s.list.map((p) => [p.name, p.state])) === JSON.stringify([['lab-notes', 'ask'], ['stock-tool', 'stop'], ['booking-app', 'run'], ['company-site', 'wait']]), s.list.map((p) => [p.name, p.state]));
   let t = await text();
   check('가운데 창이 봐 줄 것을 먼저 보인다', t.includes('프로젝트 2개를 봐 주세요') && t.includes('이슈 #12에 답이 필요합니다') && t.includes('이슈 #7을 끝내지 못했습니다'));

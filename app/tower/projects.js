@@ -217,7 +217,7 @@
   function bars() {
     const busy = list.reduce((a, p) => a + p.handoffs.filter((h) => h.state === 'run').reduce((b, h) => b + 1 + h.workers.filter((w) => w.state === 'doing').length, 0), 0);
     const usage = host.usage().map((u) => `<span>${esc(u)}</span>`).join('');
-    const l = `<button type="button" class="b" ${act('close')}><span class="coral">${svg(ICON.back, 15, 2.4)}</span>코디네이터 화면</button><h1>모든 프로젝트</h1>`;
+    const l = `<button type="button" class="nav" ${act('close')}><span class="coral">${svg(ICON.back, 13, 2.4)}</span>코디네이터 화면</button><h1>모든 프로젝트</h1>`;
     const r = `<button type="button" class="pill" ${act('tidy')} title="옮긴 창을 제자리로">창 정렬</button><button type="button" class="pill" ${act('new')}>${svg(ICON.plus, 13)}새 프로젝트</button><span class="pill" title="지금 도는 오퍼레이터와 워커"><i class="dot" style="background:${busy ? C.green : C.off}"></i>${busy} live</span>${usage ? `<span class="pill">${usage}</span>` : ''}<button type="button" class="icon" aria-label="설정" ${act('settings')}>${svg(ICON.gear, 17)}</button>`;
     if (l + r === barHtml) return;
     barHtml = l + r;
@@ -502,6 +502,7 @@
     if (!root) build();
     if (shown) return;
     shown = true; root.hidden = false; menu = false; barHtml = '';
+    if (h.navWidth) root.style.setProperty('--nav-w', h.navWidth() + 'px');
     document.getElementById('root').inert = true; // 떠 있는 동안 글쇠가 아래 터미널로 가지 않게
     size(); sync(); fit(true); root.focus({ preventScroll: true });
     before = performance.now(); raf = requestAnimationFrame(loop);

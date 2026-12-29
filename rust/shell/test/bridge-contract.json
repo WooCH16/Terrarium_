@@ -1,6 +1,7 @@
 {
   "names": [
     "account.get:function",
+    "accounts:function",
     "addRun:function",
     "agents:function",
     "app.info:function",
@@ -71,6 +72,17 @@
       {
         "kind": "invoke",
         "channel": "account:get"
+      }
+    ],
+    "accounts": [
+      {
+        "kind": "invoke",
+        "channel": "accounts:status",
+        "arg": {
+          "ids": {
+            "sample": "accounts"
+          }
+        }
       }
     ],
     "addRun": [

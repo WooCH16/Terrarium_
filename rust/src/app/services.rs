@@ -146,6 +146,10 @@ pub struct Install<'a> {
     pub add_workflows: bool,
 }
 pub fn install(i: &Install, exec: Exec) -> Value {
+    install_with(i, exec, &|_| Ok(None))
+}
+/// prepare: 대상 프로젝트를 복제할 수 있게 갖추고 한 일을 알리는 글을 준다(prepare.rs). 입력과 지정 저장소를 확인한 뒤에 부른다.
+pub fn install_with(i: &Install, exec: Exec, prepare: &dyn Fn(&str) -> Result<Option<String>, String>) -> Value {
     let fail = |error: String| json!({ "ok": false, "error": error });
     if let Some(bad) = check_install_input(i.input) {
         return fail(bad.into());
@@ -164,12 +168,17 @@ pub fn install(i: &Install, exec: Exec) -> Value {
     if i.target_repo.is_some_and(|t| !REPO.is_match(t)) {
         return fail("대상 저장소는 <소유자>/<이름> 모양이어야 합니다.".into());
     }
+    let project = get(i.input, "project").and_then(Value::as_str).filter(|p| !p.is_empty());
+    let prepared = match project.map(prepare).transpose() {
+        Ok(said) => said.flatten(),
+        Err(e) => return fail(e),
+    };
     let setup = format!("{}/setup.mjs", i.harness_dir);
     let mut args: Vec<&str> = vec![&setup, "--run", &run_dir];
     if !repo.is_empty() {
         args.extend(["--repo", &repo]);
     }
-    if let Some(project) = get(i.input, "project").and_then(Value::as_str).filter(|p| !p.is_empty()) {
+    if let Some(project) = project {
         args.extend(["--project", project]);
     }
     if missing {
@@ -184,7 +193,11 @@ pub fn install(i: &Install, exec: Exec) -> Value {
         let why = if r.timed_out { r.error.clone().unwrap_or_default() } else { format!("종료 코드 {}", r.status.map(|s| s.to_string()).unwrap_or_else(|| "null".into())) };
         return json!({ "ok": false, "error": format!("setup.mjs가 실패했습니다({why})."), "output": output });
     }
-    json!({ "ok": true, "run": run_dir, "output": output })
+    let mut done = json!({ "ok": true, "run": run_dir, "output": output });
+    if let Some(said) = prepared {
+        done["prepared"] = json!(said);
+    }
+    done
 }
 
 // ---- rules.mjs ----

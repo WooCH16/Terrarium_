@@ -75,7 +75,11 @@
 #projects .menu button:hover{background:#2a2825}
 
 #projects .ui{position:absolute;z-index:8}
-#projects .left{left:16px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+/* 코디네이터 화면의 [모든 프로젝트] 단추(index.html)와 같은 크기와 자리. 폭은 그 단추에서 읽는다(왼쪽 메뉴는 폭을 바꿀 수 있다) */
+#projects .nav{display:flex;align-items:center;gap:6px;width:var(--nav-w,170px);min-height:32px;padding:6px 10px;text-align:left;font-size:12px;line-height:normal;font-weight:600;background:#1b1a18;border:1px solid #2e2d2a;border-radius:8px}
+#projects .nav:hover{background:#262421}
+#projects .nav .coral{display:flex}
+#projects .left{left:19px;top:33px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 #projects .right{right:16px;top:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #projects .zoom{right:16px;bottom:10px;font:13px 'JetBrains Mono',monospace;color:#96938a;pointer-events:none}
 #projects .pill{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid #2e2d2a;border-radius:16px;font-size:13px;color:#c9c6bd;background:#0e0d0b}

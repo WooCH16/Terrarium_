@@ -53,6 +53,7 @@ const child = spawn(exe, [], {
     HARNESS_AGY_BIN: join(appDir, 'test', 'fake-agy.mjs'),
     HARNESS_CLAUDE_BIN: join(appDir, 'test', 'fake-models.mjs'), // 설정의 모델 탭이 묻는 곳. 코디네이터는 위의 가짜로 뜬다
     HARNESS_PI_BIN: join(appDir, 'test', 'fake-models.mjs'),
+    FAKE_SIGNED_OUT: join(userData, 'signed-out'),
     HARNESS_SSH_BIN: fakeSsh, // 진짜 컴퓨터에 접속하지 않는다
     TERRARIUM_FLOW_QUIET_MS: '3000',
     TERRARIUM_FLOW_LINGER_MS: '2000',
@@ -376,6 +377,21 @@ async function smoke() {
   await sjs("document.getElementById('confirm-yes').click()");
   await wait(800);
   check('설정 [저장] → "저장하시겠습니까?" → 저장하기 → 관제탑으로 돌아온다', confirm.open && !(await attached()) && readPrefs().designatedRepo === 'owner/smoke-issues', confirm);
+
+  // ---- 설정 화면: 계정 상태 ----
+  writeFileSync(join(userData, 'signed-out'), '');
+  await test('openSettings', 'accounts');
+  const acc = () => sjs("Object.fromEntries([...document.querySelectorAll('[data-account]')].map((r) => [r.dataset.account, { state: r.querySelector('.state').textContent, button: r.querySelector('button').hidden ? '' : r.querySelector('button').textContent }]))");
+  const accOut = await until(async () => { const x = await acc(); return x.claude.state === '로그인 안 됨' && x.pi.state === '설치됨' ? x : null; }, 15000);
+  check('계정: 로그인하지 않은 것과 설치된 프로그램이 보인다', accOut && accOut.claude.button === '로그인' && accOut.pi.button === '', accOut ?? await acc());
+  rmSync(join(userData, 'signed-out'));
+  await sjs("document.querySelector('[data-account=claude] button').click()");
+  const accIn = await until(async () => { const x = await acc(); return x.claude.state.startsWith('연결됨') ? x : null; }, 15000);
+  check('계정: 로그인 창이 닫히면 새로 고치지 않아도 연결됨으로 바뀐다', accIn && accIn.claude.state === '연결됨 · fake@example.com' && accIn.claude.button === '다시 로그인' && (await state()).opened.includes('login:claude'), accIn ?? await acc());
+  const spin = await sjs("(() => { const b = document.getElementById('ac-refresh'); b.click(); const a = b.querySelector('.ico').getAnimations(); const t = a[0]?.effect.getTiming(); return { count: a.length, turns: t?.iterations, ms: t?.duration, to: a[0]?.effect.getKeyframes().at(-1).transform, state: document.querySelector('[data-account=claude] .state').textContent, still: matchMedia('(prefers-reduced-motion: reduce)').matches }; })()");
+  check('계정: [새로 고침]을 누르면 화살표가 한 바퀴 돌고 다시 읽는다', (spin.still || (spin.count === 1 && spin.turns === 1 && spin.to === 'rotate(360deg)')) && spin.state === '확인 중…', spin);
+  await until(async () => (await acc()).claude.state.startsWith('연결됨'), 15000);
+  writeFileSync(join(out, '09-settings-accounts.png'), Buffer.from((await settings.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 
   await test('openSettings', 'accounts');
   await wait(900);

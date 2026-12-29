@@ -213,6 +213,15 @@ test('새 프로젝트: 저장소는 비워 두고, 폴더를 고르면 이름�
   assert.deepEqual(c.state.ws.map((w) => w.name), ['old', 'my_shop']);
 });
 
+test('새 프로젝트: 폴더를 git 저장소로 만들었으면 만든 뒤에 알린다', async () => {
+  const { c } = newProject({ install: { ok: true, run: 'C:/runs/my_shop', output: '', prepared: '프로젝트 폴더를 git 저장소로 만들었습니다.' } });
+  c.addWs();
+  await c.npPick();
+  await c.create();
+  await settle();
+  assert.match(c.state.folderNote, /git 저장소로 만들었습니다/);
+});
+
 test('새 프로젝트: 저장소를 비우면 어느 저장소를 쓰는지 알리고, 적으면 그것을 쓴다', async () => {
   const output = '지정 저장소를 비공개로 만들었다: me/harness-issues-my_shop\n실행 폴더 준비 완료';
   for (const [typed, note] of [['', /me\/harness-issues-my_shop/], ['me/mine', /^$/]]) {

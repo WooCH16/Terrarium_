@@ -63,7 +63,7 @@
 
         <div class="list-head">
           <h2>설치됨 <span id="ag-count" class="pill">확인 중…</span></h2>
-          <button id="ag-refresh" class="ghost"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button>
+          <button id="ag-refresh" class="ghost refresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button>
         </div>
         <div class="panel agents">
           <details class="agent" id="ag-claude" open>
@@ -142,18 +142,23 @@
       <section id="tab-accounts" class="tab active">
         <h2>계정 연결</h2>
         <div class="panel">
-          <p class="hint">사전 점검으로 필요한 프로그램과 로그인을 확인합니다. 로그인은 각 프로그램의 창에서 합니다. Pi로 쓰는 워커 모델에는 쓸 수 있는지 보려고 짧은 요청을 한 번씩 보냅니다. 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 코디네이터 터미널이 뜨지 않습니다.</p>
+          <p class="hint">사전 점검으로 필요한 프로그램과 로그인을 확인합니다. Pi로 쓰는 워커 모델에는 쓸 수 있는지 보려고 짧은 요청을 한 번씩 보냅니다. 워커 모델 계정이 하나도 없거나 Jev 키가 없으면 코디네이터 터미널이 뜨지 않습니다.</p>
           <div class="row">
             <input id="pf-repo" placeholder="지정 저장소 (소유자/이름, 선택)" spellcheck="false">
             <button id="pf-run" class="primary">사전 점검</button>
           </div>
           <div id="pf-result" class="card muted">아직 점검하지 않았습니다.</div>
         </div>
-        <h3>로그인 창 열기</h3>
+        <div class="list-head">
+          <h3>로그인</h3>
+          <button id="ac-refresh" class="ghost refresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button>
+        </div>
         <div class="panel">
-          <div class="set"><span class="brand-name"><img class="logo" src="icons/claude.svg" alt="">Claude Code</span><button data-login="claude">로그인</button></div>
-          <div class="set"><span class="brand-name"><img class="logo" src="icons/github.svg" alt="">GitHub (gh)</span><button data-login="gh">로그인</button></div>
-          <div class="set"><span class="brand-name"><img class="logo" src="icons/meta.svg" alt="">Meta (muse, Pi로 로그인)</span><button data-login="pi-meta">로그인</button></div>
+          <div class="set" data-account="claude"><span class="brand-name"><img class="logo" src="icons/claude.svg" alt="">Claude Code</span><span class="account-side"><span class="state">확인 중…</span><button data-login="claude">로그인</button></span></div>
+          <div class="set" data-account="gh"><span class="brand-name"><img class="logo" src="icons/github.svg" alt="">GitHub (gh)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="gh">로그인</button></span></div>
+          <div class="set" data-account="pi-meta"><span class="brand-name"><img class="logo" src="icons/meta.svg" alt="">Meta (muse)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="pi-meta">로그인</button></span></div>
+          <div class="set" data-account="pi"><span class="brand-name"><img class="logo" src="icons/pi.svg" alt="">Pi (Antigravity·Meta·OpenCode 워커용 프로그램)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="pi">설치</button></span></div>
+          <p id="ac-note" class="hint">[로그인]을 누르면 로그인 창이 뜨고, 마치면 여기에 바로 보입니다. Meta는 Pi가 없으면 먼저 설치합니다.</p>
         </div>
         <h3>API 키 (CLI 로그인이 없는 것만)</h3>
         <div class="panel">
@@ -189,7 +194,7 @@
       <section id="tab-install" class="tab">
         <h2>실행 폴더 설치</h2>
         <div class="panel">
-          <p class="hint">지정 저장소를 비우면 이 GitHub 계정에 <b>비공개</b> 저장소를 알아서 만듭니다. 직접 적는 저장소도 비공개여야 합니다. 대상 프로젝트는 main 브랜치가 있는 git 폴더입니다. 비워 두면 시험용 메모 프로그램을 씁니다. 원래 저장소에는 쓰지 않고 복제본에서 일합니다.</p>
+          <p class="hint">지정 저장소를 비우면 이 GitHub 계정에 <b>비공개</b> 저장소를 알아서 만듭니다. 직접 적는 저장소도 비공개여야 합니다. 대상 프로젝트가 git 저장소가 아니거나 main 브랜치가 없으면 만들어 주고, 파일은 바꾸지 않습니다. 비워 두면 시험용 메모 프로그램을 씁니다. 원래 저장소에는 쓰지 않고 복제본에서 일합니다.</p>
           <div class="form">
             <label>지정 저장소 <input id="in-repo" placeholder="(비우면 새로 만듦) 소유자/이름" spellcheck="false"></label>
             <label>실행 폴더 이름 <input id="in-name" placeholder="예: my-project" spellcheck="false"></label>
@@ -201,7 +206,7 @@
       </section>
 
       <section id="tab-progress" class="tab">
-        <h2>진행 <button id="pg-refresh" class="small">새로 고침</button> <span id="pg-time" class="muted"></span></h2>
+        <h2>진행 <button id="pg-refresh" class="small refresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button> <span id="pg-time" class="muted"></span></h2>
         <div class="grid">
           <div class="card"><h3>이슈</h3><div id="pg-issues" class="muted">실행 폴더를 고르세요.</div></div>
           <div class="card"><h3>하달</h3><div id="pg-handoffs" class="muted">—</div></div>
@@ -221,7 +226,7 @@
         </div>
         <div class="list-head">
           <h2>남은 기록 <span id="er-count" class="pill">0가지</span></h2>
-          <div class="row"><button id="er-refresh" class="ghost">새로 고침</button><button id="er-open" class="ghost">폴더 열기</button><button id="er-clear" class="ghost" disabled>모두 지우기</button></div>
+          <div class="row"><button id="er-refresh" class="ghost refresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>새로 고침</button><button id="er-open" class="ghost">폴더 열기</button><button id="er-clear" class="ghost" disabled>모두 지우기</button></div>
         </div>
         <div id="er-list" class="panel"></div>
       </section>

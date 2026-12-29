@@ -37,7 +37,10 @@
     preflight: (repo) => invoke('preflight', { repo }),
     keyStatus: () => invoke('keys:status'),
     setKey: (name, value) => invoke('keys:set', { name, value }),
+    // 로그인 창이 닫힐 때 답한다
     openLogin: (which) => invoke('login:open', { which }),
+    // 계정마다의 로그인 상태. ids를 주면 그 줄만 읽는다
+    accounts: (ids) => invoke('accounts:status', { ids }),
     gemini: (run) => invoke('gemini:get', { run }),
     setGemini: (run, cli) => invoke('gemini:set', { run, cli }),
     verifyGemini: (run) => invoke('gemini:verify', { run }),
