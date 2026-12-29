@@ -27,6 +27,8 @@ test('문서는 건너뛰지 않는다: 읽는 시험을 고른다', () => {
   has(pick('docs/design/01-overview.md'), 'rules');
   has(pick('docs/design/operator.md'), 'operator-docs');
   assert.equal(pick('docs/design/operator.md').all, false);
+  has(pick('.claude/skills/ci-batch-flow/SKILL.md'), 'skills', 'verify-change'); // 개발 스킬이 기준 파일과 스크립트를 가리키는지 본다
+  assert.equal(pick('.claude/skills/ci-batch-flow/SKILL.md').all, false);
 });
 
 test('공용 파일, 설정, 시험 도우미, 스크립트, CI, 모르는 경로는 전체', () => {
@@ -65,11 +67,11 @@ test('CI: main이 아닌 PR은 바뀐 부분만, main PR과 push는 전체. 작�
 });
 
 test('역할 문서를 말하는 시험은 모두 문서 시험 목록에 있다(새 시험이 빠지지 않게)', async () => {
-  const { ROLE_DOC_TESTS } = await import('../../scripts/changed-tests.mjs');
+  const { ROLE_DOC_TESTS, DEV_SKILL_TESTS } = await import('../../scripts/changed-tests.mjs');
   const { readdirSync } = await import('node:fs');
   const dir = join(root, 'harness', 'test');
   const missing = readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && f !== 'changed-tests.test.mjs' && /AGENT\.md|SKILL\.md/.test(readFileSync(join(dir, f), 'utf8')))
-    .map((f) => f.replace('.test.mjs', '')).filter((n) => !ROLE_DOC_TESTS.includes(n));
+    .map((f) => f.replace('.test.mjs', '')).filter((n) => !ROLE_DOC_TESTS.includes(n) && !DEV_SKILL_TESTS.includes(n));
   assert.deepEqual(missing, []);
   has(pick('harness/advisor/AGENT.md'), 'operator-docs', 'advisor');
 });

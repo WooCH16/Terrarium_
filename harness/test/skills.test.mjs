@@ -123,3 +123,31 @@ test('분야 지식: 어드바이저 대역(--advisor-stub)에는 지식 파일�
   assert.ok(!existsSync(join(run, '.claude/skills/advisor-domain-knowledge')));
   assert.doesNotMatch(readFileSync(join(run, '.claude/agents/advisor.md'), 'utf8'), /advisor-domain-knowledge/);
 });
+
+// 묶는 기준은 한 파일이다. 앱의 코디네이터와 이 저장소의 개발 스킬이 같은 것을 읽고, 옮겨 적지 않는다(두 벌이 되면 서로 달라진다).
+const CRITERIA = 'coordinator/skills/coordinator-bundle/criteria.md';
+test('묶는 기준: 앱과 개발 스킬이 같은 파일을 가리키고 내용을 옮겨 적지 않는다', () => {
+  const text = readFileSync(join(harnessDir, CRITERIA), 'utf8');
+  assert.doesNotMatch(text, /\{\{/, '개발 세션은 채우지 않은 원본을 읽는다');
+  const questions = [...text.matchAll(/^ {3}- (.+\?)\r?$/gm)].map((m) => m[1]);
+  assert.equal(questions.length, 4);
+  const dev = readFileSync(join(harnessDir, '../.claude/skills/ci-batch-flow/SKILL.md'), 'utf8');
+  const app = readFileSync(join(harnessDir, 'coordinator/skills/coordinator-bundle/SKILL.md'), 'utf8');
+  assert.ok(dev.includes(`harness/${CRITERIA}`));
+  assert.ok(app.includes('{{RUN}}/.claude/skills/coordinator-bundle/criteria.md'));
+  for (const doc of [dev, app]) for (const q of [...questions, '5개까지']) assert.ok(!doc.includes(q), q);
+});
+
+test('묶는 기준: setup이 스킬 옆에 설치하고, 코디네이터는 읽기만 할 수 있다', { skip: skipNoNative }, () => {
+  const run = join(mkdtempSync(join(tmpdir(), 'bundle-')), 'run').replaceAll('\\', '/');
+  const r = spawnSync(process.execPath, [join(harnessDir, 'setup.mjs'), '--run', run, '--repo', 'owner/harness-issues', '--no-clone'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const skill = readFileSync(join(run, '.claude/skills/coordinator-bundle/SKILL.md'), 'utf8');
+  const path = /`([^`]+\/criteria\.md)`/.exec(skill)[1];
+  assert.equal(readFileSync(path, 'utf8'), readFileSync(join(harnessDir, CRITERIA), 'utf8'));
+  // 진짜 안전장치(실행 파일)로 본다
+  const guard = (tool_name, tool_input) => spawnSync(process.execPath, [join(harnessDir, 'guard.mjs'), '--config', join(run, 'harness.json')], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: run }), encoding: 'utf8' }).status;
+  assert.equal(guard('Read', { file_path: path }), 0);
+  assert.equal(guard('Write', { file_path: path, content: 'x' }), 2);
+  assert.equal(guard('Skill', { skill: 'coordinator-bundle' }), 0);
+});

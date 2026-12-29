@@ -26,6 +26,9 @@ static GIT_SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.git$").
 static MAIN_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)\trefs/heads/main$").expect("regex"));
 const WORKFLOW_BRANCH: &str = "harness/add-workflows";
 const USAGE: &str = "usage: node setup.mjs --run <dir> [--repo <owner/name> [--create-repo]] [--project <git 폴더>] [--no-clone | --refresh [--check] [--backup]] [--advisor-stub] [--target-repo <owner/name> [--target-remote <주소>] [--add-workflows | --no-workflows] [--test-command <명령>] [--ci-workflow <파일.yml>]]";
+/// 전에 설치했지만 지금은 하네스에 없는 파일. 갱신할 때 치운다: 남으면 옛 스킬이 새 스킬과 함께 불린다.
+/// 스킬을 지우거나 이름을 바꾸면 여기에 더한다. 사용자가 만든 스킬은 건드리지 않게 적힌 것만 치운다.
+const RETIRED: [&str; 1] = [".claude/skills/coordinator-direct/SKILL.md"];
 const RESERVED: [&str; 8] = ["issues", "worktrees", "logs", "handoffs", "reviewer-inbox", ".claude", "records", ""];
 /// 진입 파일이 넘긴 node 실행 파일(자식에게는 물려주지 않는다).
 pub const NODE_EXEC_VAR: &str = "HARNESS_NATIVE_NODE_EXEC";
@@ -465,7 +468,9 @@ impl Setup<'_> {
         }
 
         let same = |name: &str, text: &str| std::fs::read(format!("{run}/{name}")).is_ok_and(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n") == text.replace("\r\n", "\n"));
-        let changed: Vec<String> = if refresh { files.0.iter().filter(|(n, t)| !same(n, t)).map(|(n, _)| n.clone()).collect() } else { Vec::new() };
+        let retired: Vec<&str> = if refresh { RETIRED.into_iter().filter(|n| exists(&format!("{run}/{n}"))).collect() } else { Vec::new() };
+        let mut changed: Vec<String> = if refresh { files.0.iter().filter(|(n, t)| !same(n, t)).map(|(n, _)| n.clone()).collect() } else { Vec::new() };
+        changed.extend(retired.iter().map(|n| n.to_string()));
         if check {
             self.say(&json!({ "changed": changed }).to_string());
             return Ok(0);
@@ -490,6 +495,13 @@ impl Setup<'_> {
             mkdirs(&guard::split_parent(&path).map(|p| p.0).unwrap_or_default())?;
             write(&path, text)?;
         }
+        for name in &retired {
+            let path = format!("{run}/{name}");
+            std::fs::remove_file(&path).map_err(io)?;
+            if let Some((dir, _)) = guard::split_parent(&path) {
+                let _ = std::fs::remove_dir(dir); // 비었을 때만 지워진다
+            }
+        }
 
         let next = format!("cd \"{run}\" && claude --setting-sources project,local --allowedTools \"Bash Write Edit Read Glob Grep Agent TodoWrite Skill CronCreate CronList CronDelete\"");
         let workflows = Workflows {
@@ -504,6 +516,9 @@ impl Setup<'_> {
         if refresh {
             self.say(&format!("역할 파일 갱신 완료: {run}"));
             self.say(&format!("다시 쓴 파일: {}", files.names().join(", ")));
+            if !retired.is_empty() {
+                self.say(&format!("치운 옛 파일: {}", retired.join(", ")));
+            }
             self.offer(&workflows);
             self.say(&format!("다음 실행 명령: {next}"));
             return Ok(0);
