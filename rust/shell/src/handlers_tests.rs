@@ -120,3 +120,29 @@ fn an_unreadable_config_still_lists_agents_without_models() {
     assert!(agents.iter().all(|a| a["models"] == json!([])));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_login_window_is_waited_for_and_tells_how_it_ended() {
+    const NO_WINDOW: u32 = 0x0800_0000; // 시험에서는 창을 띄우지 않는다
+    let dir = std::env::temp_dir().join(format!("terrarium 로그인 & 시험-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = |name: &str, body: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, body).unwrap();
+        path.to_string_lossy().replace('\\', "/")
+    };
+    let cmd = std::env::var("ComSpec").unwrap();
+    let began = Instant::now();
+    assert!(run_login(&cmd, &file("ok.cmd", "@ping -n 2 127.0.0.1 >nul\r\n@exit /b 0\r\n"), NO_WINDOW));
+    assert!(began.elapsed() >= Duration::from_millis(700), "끝날 때까지 기다린다");
+    assert!(!run_login(&cmd, &file("bad.cmd", "@exit /b 1\r\n"), NO_WINDOW));
+    assert!(!run_login("C:/없음/cmd.exe", "x", NO_WINDOW));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_registered_path_is_readable() {
+    let paths = win::registered_paths();
+    assert!(paths.iter().any(|p| p.to_ascii_lowercase().contains("\\system32")), "이 컴퓨터의 PATH");
+    assert!(paths.iter().all(|p| !p.contains('%') && !p.contains('\0')), "변수를 풀어 읽는다");
+}

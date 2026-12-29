@@ -10,7 +10,7 @@ use terrarium_harness::app::flow::FlowTracker;
 use terrarium_harness::app::models as choice;
 use terrarium_harness::app::reports::Kind;
 use terrarium_harness::app::services as svc;
-use terrarium_harness::app::{projects, status, ui};
+use terrarium_harness::app::{accounts, prepare, projects, status, ui};
 #[cfg(feature = "testhooks")]
 use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
@@ -62,6 +62,13 @@ fn read_json(file: &str) -> Option<Value> {
 }
 fn basename(path: &str) -> String {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_string()
+}
+
+/// 로그인 스크립트를 새 콘솔 창에서 돌리고 창이 닫힐 때까지 기다린다. 끝까지 했으면 true.
+pub(crate) fn run_login(comspec: &str, file: &str, flags: u32) -> bool {
+    use std::os::windows::process::CommandExt;
+    let line = format!("/d /s /c \"\"{}\"\"", file.replace('/', "\\"));
+    std::process::Command::new(comspec).raw_arg(line).creation_flags(flags).status().is_ok_and(|s| s.success())
 }
 
 /// 설정 화면의 에이전트 목록. 감지는 하네스가 실행할 때 쓰는 launcher, 모델은 operator.config.json.
@@ -192,6 +199,21 @@ impl App {
     }
     fn status_line(&self) -> Value {
         read_json(&self.status_file()).unwrap_or(Value::Null)
+    }
+    /// 앱을 켠 뒤 깐 프로그램도 찾게 PATH를 넓힌다. npm으로 깐 것의 폴더는 등록돼 있지 않을 때도 있어 함께 본다.
+    fn widen_path(&mut self) {
+        if self.testing.on {
+            return;
+        }
+        let mut more = win::registered_paths();
+        more.extend(self.env.iter().find(|(k, _)| k.eq_ignore_ascii_case("APPDATA")).map(|(_, v)| format!("{v}\\npm")));
+        let name = self.env.keys().find(|k| k.eq_ignore_ascii_case("PATH")).cloned().unwrap_or_else(|| "PATH".into());
+        let now = self.env.get(&name).cloned().unwrap_or_default();
+        let wide = accounts::wider_path(&now, &more);
+        if wide != now {
+            std::env::set_var(&name, &wide); // 앱의 환경을 물려받는 프로그램(사전 점검, gh)도 찾게
+            self.env.insert(name, wide);
+        }
     }
     fn keys_env(&self) -> Vec<(String, String)> {
         let file = format!("{}/keys.json", self.paths.data);
@@ -623,7 +645,7 @@ impl App {
                     let (harness, runs, input) = (harness.clone(), runs.clone(), input.clone());
                     let (t, i) = (target.clone(), input.clone());
                     app.background(
-                        move || svc::install(&svc::Install { harness_dir: &harness, runs_dir: &runs, input: &i, create_repo: create, target_repo: t.as_deref(), add_workflows: add }, &svc::run),
+                        move || svc::install_with(&svc::Install { harness_dir: &harness, runs_dir: &runs, input: &i, create_repo: create, target_repo: t.as_deref(), add_workflows: add }, &svc::run, &|p| prepare::prepare_project(p, &svc::run)),
                         move |app, _, result| then(app, result, target, add, input),
                     );
                 };
@@ -722,6 +744,9 @@ impl App {
 
     fn invoke(&mut self, channel: &str, arg: Value, reply: Reply) {
         let field = |k: &str| arg.get(k).cloned();
+        if matches!(channel, "preflight" | "accounts:status" | "login:open" | "models:get" | "agents:list" | "term:start") {
+            self.widen_path();
+        }
         match channel {
             "update:status" => {
                 let status = self.update_status();
@@ -761,19 +786,39 @@ impl App {
                 });
             }
             "login:open" => {
-                let command = match field("which").as_ref().and_then(Value::as_str) {
-                    Some("claude") => "claude",
-                    Some("gh") => "gh auth login",
-                    Some("pi-meta") => "pi auth login meta",
-                    _ => return reply(self, json!({ "ok": false, "error": "알 수 없는 로그인입니다." })),
-                };
-                if !self.testing.on {
-                    use std::os::windows::process::CommandExt;
-                    let comspec = self.env.iter().find(|(k, _)| k.eq_ignore_ascii_case("ComSpec")).map(|x| x.1.clone()).unwrap_or_else(|| "C:/Windows/System32/cmd.exe".into());
-                    let _ = std::fs::create_dir_all(&self.paths.data);
-                    let _ = std::process::Command::new(&comspec).args(["/c", "start", "", &comspec, "/k"]).args(command.split(' ')).current_dir(&self.paths.data).creation_flags(0x0000_0008).spawn();
+                let which = field("which").and_then(|w| w.as_str().map(str::to_string)).unwrap_or_default();
+                let Some(script) = accounts::login_script(&which) else { return reply(self, json!({ "ok": false, "error": "알 수 없는 로그인입니다." })) };
+                if self.testing.on {
+                    self.testing.opened.push(format!("login:{which}"));
+                    return reply(self, json!({ "ok": true }));
                 }
-                reply(self, json!({ "ok": true }));
+                let comspec = self.env.iter().find(|(k, _)| k.eq_ignore_ascii_case("ComSpec")).map(|x| x.1.clone()).unwrap_or_else(|| "C:/Windows/System32/cmd.exe".into());
+                let file = format!("{}/login-{which}.cmd", self.paths.data);
+                if let Err(e) = std::fs::create_dir_all(&self.paths.data).and_then(|_| std::fs::write(&file, script)) {
+                    return reply(self, json!({ "ok": false, "error": format!("로그인 창을 준비하지 못했습니다: {e}") }));
+                }
+                const NEW_CONSOLE: u32 = 0x0000_0010;
+                self.background(move || run_login(&comspec, &file, NEW_CONSOLE), |app, _, done| {
+                    // 관제탑의 GitHub 계정 이름도 다음에 새로 읽는다
+                    if let Some(name) = app.remembered.get_mut("gh-login").filter(|r| r.waiting.is_empty()) {
+                        name.at = None;
+                    }
+                    reply(app, json!({ "ok": done }));
+                });
+            }
+            "accounts:status" => {
+                let ids: Vec<String> = match field("ids").as_ref().and_then(Value::as_array) {
+                    Some(l) => l.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+                    None => accounts::IDS.map(String::from).into(),
+                };
+                let (env, keys, offline) = (self.env.clone(), self.keys_env(), self.offline());
+                self.background(
+                    move || {
+                        let ids: Vec<&str> = ids.iter().map(String::as_str).filter(|id| !(offline && *id == "gh")).collect();
+                        accounts::Ask { env: &env, keys: &keys, exec: &svc::run }.state(&ids)
+                    },
+                    |app, _, v| reply(app, v),
+                );
             }
             "gemini:get" => {
                 let Some(run) = self.allowed_run(arg.get("run")) else { return reply(self, json!({ "error": NO_RUN })) };
@@ -842,7 +887,7 @@ impl App {
                     Err(e) => json!({ "ok": false, "error": e }),
                 });
             }
-            "project:pick" => self.pick_folder("대상 프로젝트(git 폴더) 고르기", Box::new(move |app, p| reply(app, json!(p)))),
+            "project:pick" => self.pick_folder("대상 프로젝트 폴더 고르기", Box::new(move |app, p| reply(app, json!(p)))),
             "install" => self.install(if arg.is_object() { arg.clone() } else { json!({}) }, reply),
             "runs:list" | "folders:list" => {
                 let runs = self.known_runs();

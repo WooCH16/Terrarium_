@@ -254,7 +254,7 @@ class Component extends DCLogic {
         if (!r.ok) { setNp({ busy: false, error: r.error || '만들지 못했습니다.', output: r.output || '' }); return; }
         // 저장소를 비웠으면 setup.mjs가 정한 이름을 알려 준다(출력의 "…만들었다: 이름", "있는 저장소를 씁니다: 이름")
         const made = n.repo.trim() ? null : /저장소를 .*?: ([\w.-]+\/[\w.-]+)/.exec(r.output || '');
-        let note = made ? '이슈와 기록은 비공개 저장소 ' + made[1] + '에 둡니다.' : '';
+        let note = [r.prepared, made ? '이슈와 기록은 비공개 저장소 ' + made[1] + '에 둡니다.' : ''].filter(Boolean).join(' ');
         if (n.coordinator || n.operator) {
           const m = await this.backend.models.set(r.run, { coordinator: n.coordinator || null, operator: n.operator || null, workers: null });
           if (!(m && m.ok)) note = (note ? note + ' ' : '') + '프로젝트는 만들었지만 고른 모델을 저장하지 못했습니다. 설정에서 다시 고르세요.' + (m && m.error ? ' ' + m.error : '');
@@ -283,6 +283,7 @@ class Component extends DCLogic {
         titles: (path, numbers) => be.projects.titles(path, numbers).then((r) => { if (!r.ok) throw new Error(r.error); return r.titles; }),
         openRun: (path) => this.pickFolder({ path }, () => window.TerrariumProjects.close()),
         newProject: this.openNew,
+        navWidth: () => document.querySelector('nav[aria-label="Workspace"] > button').offsetWidth,
         openSettings: () => this.openSettings(),
         usage: () => (this.limitRows || []).filter((r) => r.chip && r.pct !== null).map((r) => r.name + ' ' + r.pct + '%'),
         closed: () => { const t = window.__terrariumTerm; if (t) t.focus(); }

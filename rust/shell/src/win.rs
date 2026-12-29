@@ -18,6 +18,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetSystemMetrics, GetWindowRect, MINMAXINFO, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW, SWP_NOACTIVATE, WM_GETMINMAXINFO, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYFRAME, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOWNORMAL, WM_NCCALCSIZE,
 };
 
+/// Windows에 지금 등록된 PATH(이 컴퓨터, 이 사용자 차례). 앱을 켠 뒤 깐 프로그램의 폴더가 여기에 먼저 생긴다.
+pub fn registered_paths() -> Vec<String> {
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
+    let places = [(HKEY_LOCAL_MACHINE, w!("SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment")), (HKEY_CURRENT_USER, w!("Environment"))];
+    places
+        .into_iter()
+        .filter_map(|(root, key)| {
+            let mut buf = vec![0u16; 32768];
+            let mut size = (buf.len() * 2) as u32;
+            let r = unsafe { RegGetValueW(root, key, w!("Path"), RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size)) };
+            r.is_ok().then(|| String::from_utf16_lossy(&buf[..(size as usize / 2).min(buf.len())]).trim_end_matches('\0').to_string())
+        })
+        .collect()
+}
+
 pub fn hwnd_of(raw: isize) -> HWND {
     HWND(raw as *mut core::ffi::c_void)
 }

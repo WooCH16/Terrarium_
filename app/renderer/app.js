@@ -27,6 +27,7 @@ function showTab(tab) {
   $('crumb').closest('.body').querySelector('main').scrollTop = 0;
   if (tab === 'progress') refreshProgress();
   if (tab === 'agents') loadAgents();
+  if (tab === 'accounts') loadAccounts();
 }
 for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 
@@ -199,7 +200,63 @@ $('pf-run').addEventListener('click', async () => {
   }
   box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), list);
 });
-for (const b of document.querySelectorAll('[data-login]')) b.addEventListener('click', () => T.openLogin(b.dataset.login));
+// 로그인 상태: 로그인 창이 닫히면 그 줄을 다시 읽는다. 앱을 다시 켜거나 새로 고치지 않아도 된다.
+const ACCOUNTS = { claude: 'Claude Code', gh: 'GitHub', 'pi-meta': 'Meta', pi: 'Pi' };
+const accountState = {}; // 마지막으로 읽은 것. 읽는 중이면 null
+const accountSeq = {};
+const loginOpen = new Set();
+function drawAccount(id) {
+  const row = document.querySelector(`[data-account="${id}"]`);
+  const a = accountState[id];
+  const open = loginOpen.has(id);
+  const pi = id === 'pi';
+  const label = row.querySelector('.state');
+  label.className = `state ${open || !a ? '' : a.ok ? 'ok' : 'bad'}`;
+  label.textContent = open ? (pi ? '설치 창이 열려 있습니다' : '로그인 창이 열려 있습니다')
+    : !a ? '확인 중…'
+      : pi ? (a.ok ? '설치됨' : '설치 안 됨')
+        : a.ok ? `연결됨${a.name ? ` · ${a.name}` : ''}`
+          : !a.installed ? (id === 'pi-meta' ? '로그인 안 됨 · Pi부터 설치합니다' : '프로그램이 설치되지 않음')
+            : a.why ?? '로그인 안 됨';
+  for (const b of document.querySelectorAll(`[data-login="${id}"]`)) b.disabled = open;
+  const button = row.querySelector('button');
+  button.hidden = pi && Boolean(a?.ok);
+  if (!pi) button.textContent = a?.ok ? '다시 로그인' : '로그인';
+}
+async function loadAccounts(ids = Object.keys(ACCOUNTS)) {
+  const mine = Object.fromEntries(ids.map((id) => [id, accountSeq[id] = (accountSeq[id] ?? 0) + 1]));
+  for (const id of ids) { accountState[id] = null; drawAccount(id); }
+  const r = await T.accounts(ids).catch(() => ({}));
+  for (const id of ids) {
+    if (mine[id] !== accountSeq[id]) continue; // 그 사이 다시 읽었다
+    accountState[id] = r[id] ?? { installed: true, ok: false, why: '확인하지 못함' };
+    drawAccount(id);
+  }
+}
+async function openLogin(id) {
+  if (loginOpen.has(id)) return;
+  loginOpen.add(id);
+  drawAccount(id);
+  const r = await T.openLogin(id).catch((e) => ({ error: e.message }));
+  loginOpen.delete(id);
+  if (r.error) alert(r.error);
+  await loadAccounts(id === 'pi-meta' ? ['pi-meta', 'pi'] : [id]);
+  if (id === 'pi') loadAccounts(['pi-meta']);
+  if (document.querySelector('#tab-agents.active')) loadAgents();
+  if (!modelsDirty()) loadModels(); // 모델 탭의 연결 상태. 저장하지 않은 고르기가 있으면 두고 나중에 읽는다
+}
+for (const b of document.querySelectorAll('[data-login]')) b.addEventListener('click', () => openLogin(b.dataset.login));
+$('ac-refresh').addEventListener('click', () => loadAccounts());
+// 로그인을 브라우저나 다른 창에서 마치고 돌아온 때
+window.addEventListener('focus', () => { if (document.querySelector('#tab-accounts.active') && Object.values(accountState).every(Boolean)) loadAccounts(); });
+
+// 새로 고침 단추를 누르면 화살표가 한 바퀴 돈다.
+for (const b of document.querySelectorAll('button.refresh')) {
+  b.addEventListener('click', () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    b.querySelector('.ico').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 700, easing: 'ease-in-out' });
+  });
+}
 
 async function loadKeys() {
   const s = await T.keyStatus();
@@ -342,7 +399,8 @@ async function save() {
   for (const [name, i] of keyInputs) {
     if (i.value === '') continue;
     const r = await T.setKey(name, i.value);
-    if (r.ok) i.value = ''; else errors.push(`${name}: ${r.error}`);
+    // 이 키들은 Pi가 쓴다. Pi가 없으면 설치 창을 띄운다(기다리지 않는다)
+    if (r.ok) { i.value = ''; if (name !== 'TYPESAFE_API_KEY') T.accounts(['pi']).then((a) => { if (a.pi && !a.pi.installed) openLogin('pi'); }, () => {}); } else errors.push(`${name}: ${r.error}`);
   }
   const repo = $('pf-repo').value.trim();
   if (repo !== savedRepo) { const r = await T.saveSettings({ designatedRepo: repo }); if (r.ok) savedRepo = repo; else errors.push(r.error); }
@@ -387,7 +445,7 @@ $('in-run').addEventListener('click', async () => {
   try {
     const r = await T.install({ repo: $('in-repo').value.trim(), runName: $('in-name').value.trim(), project: $('in-project').value.trim() || undefined });
     out.className = r.ok ? 'card ok' : 'card bad';
-    out.textContent = r.ok ? `설치했습니다: ${r.run}\n\n${r.output ?? ''}` : `${r.error}${r.output ? `\n\n${r.output}` : ''}`;
+    out.textContent = r.ok ? `설치했습니다: ${r.run}\n${r.prepared ? `\n${r.prepared}\n` : ''}\n${r.output ?? ''}` : `${r.error}${r.output ? `\n\n${r.output}` : ''}`;
     if (r.ok) { await T.selectRun(r.run); await loadRuns(r.run); }
   } finally { $('in-run').disabled = false; }
 });

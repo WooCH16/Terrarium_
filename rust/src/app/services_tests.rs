@@ -43,6 +43,24 @@ fn a_repository_that_is_not_private_is_refused_before_setup() {
 }
 
 #[test]
+fn the_project_is_prepared_after_the_repository_is_checked_and_before_setup() {
+    let calls = RefCell::new(Vec::new());
+    let exec = |vis: &'static str| recording(&calls, move |bin, _| if bin == "gh" { out(0, vis) } else { out(0, "ok") });
+    let i = input("o/r", "p1", Some("C:/src/app"));
+    let done = |said: Result<Option<String>, String>| { let calls = &calls; move |p: &str| { calls.borrow_mut().push(vec!["prepare".into(), p.into()]); said.clone() } };
+    let order = || calls.borrow_mut().drain(..).map(|c| c[0].clone()).collect::<Vec<_>>();
+    let ok = install_with(&setup(&i, false, None, false), &exec("PRIVATE"), &done(Ok(Some("만들었습니다".into()))));
+    assert_eq!((&ok["ok"], &ok["prepared"], order()), (&json!(true), &json!("만들었습니다"), vec!["gh".to_string(), "prepare".into(), "node".into()]));
+    let refused = install_with(&setup(&i, false, None, false), &exec("PRIVATE"), &done(Err("못 만듦".into())));
+    assert_eq!((&refused["error"], order()), (&json!("못 만듦"), vec!["gh".to_string(), "prepare".into()]), "준비하지 못하면 실행 폴더를 만들지 않는다");
+    install_with(&setup(&i, false, None, false), &exec("PUBLIC"), &done(Ok(None)));
+    assert_eq!(order(), ["gh"], "멈출 설치라면 프로젝트 폴더를 건드리지 않는다");
+    let none = input("o/r", "p1", None);
+    assert_eq!(install_with(&setup(&none, false, None, false), &exec("PRIVATE"), &done(Ok(None))).get("prepared"), None);
+    assert_eq!(order(), ["gh", "node"], "고른 폴더가 없으면 준비할 것도 없다");
+}
+
+#[test]
 fn an_empty_repository_is_left_to_setup_which_makes_a_private_one() {
     let calls = RefCell::new(Vec::new());
     let exec = recording(&calls, |_, _| out(0, "지정 저장소를 비공개로 만들었다: me/harness-issues-app"));
