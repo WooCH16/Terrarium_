@@ -19,7 +19,9 @@ const agent = readFileSync(config + '/agents/' + val('--agent') + '.md', 'utf8')
 const settings = read(val('--settings'));
 const mcp = read(config + '/mcp_config.json').mcpServers.terrarium;
 const has = (tool) => agent.split('\\n---\\n')[0].split('\\n').includes('  - ' + tool) || (tool.startsWith('mcp_terrarium_') && mcp.tools[tool.slice(14)]?.eager) || (E.FAKE_MODE === 'more-tools' && tool === 'search_web');
-const server = (method, params) => JSON.parse(spawnSync(mcp.command, mcp.args, { input: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) + '\\n', encoding: 'utf8' }).stdout.split('\\n')[0]).result;
+// 진짜 agy처럼 답이 올 때까지 입력을 열어 둔다: 입력이 닫히면 서버는 기다리던 부름을 두고 끝난다
+const ASK = "const [bin, args, line] = JSON.parse(process.argv[1]); const p = require('child_process').spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'] }); let out = ''; p.stdout.setEncoding('utf8').on('data', (d) => { out += d; if (out.includes(String.fromCharCode(10))) { process.stdout.write(out); p.stdin.end(); } }); p.stdin.write(line + String.fromCharCode(10));";
+const server = (method, params) => JSON.parse(spawnSync(process.execPath, ['-e', ASK, JSON.stringify([mcp.command, mcp.args, JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })])], { encoding: 'utf8' }).stdout).result;
 const hook = read(config + '/hooks.json').terrarium.PreToolUse[0].hooks[0].command;
 function use(name, args) {
   if (!has(name)) return { missing: true };
@@ -42,6 +44,7 @@ if (argv.includes('--print')) {
   const prompt = val('--print');
   if (val('--agent') === 'terrarium-advisor') {
     appendFileSync(E.FAKE_REC, JSON.stringify({ advisor: { prompt, agent, tools: server('tools/list').tools.map((t) => t.name), write: use('write_file', { Path: E.FAKE_MEMO + '/x.md', Content: 'x' }), nested: use('mcp_terrarium_advisor', { prompt: 'x' }) } }) + '\\n');
+    await new Promise((ok) => setTimeout(ok, 700)); // 진짜 어드바이저는 몇 분 걸린다
     console.log(JSON.stringify({ response: '초안: a.md' })); process.exit(0);
   }
   appendFileSync(E.FAKE_REC, JSON.stringify({ check: true }) + '\\n');
@@ -189,10 +192,11 @@ test('화면에서 "항상 허용"을 골랐어도 다음에는 남지 않는다
   writeFileSync(`${home}/antigravity-cli/settings.json`, JSON.stringify({ ...allow, toolPermission: 'always-proceed', agentMode: 'auto', trustedWorkspaces: ['C:/x'], colorScheme: 'dark' }));
   writeFileSync(`${home}/config/config.json`, JSON.stringify({ userSettings: allow }));
   mkdirSync(`${home}/config/projects`, { recursive: true });
-  writeFileSync(`${home}/config/projects/p.json`, JSON.stringify(allow));
+  writeFileSync(`${home}/config/projects/p.json`, JSON.stringify({ id: 'p', name: 'P', projectResources: { permissionGrants: allow }, ...allow }));
   ok(s.open());
   assert.deepEqual(JSON.parse(readFileSync(`${home}/antigravity-cli/settings.json`, 'utf8')), { trustedWorkspaces: ['C:/x'], colorScheme: 'dark' });
-  assert.deepEqual([existsSync(`${home}/config/config.json`), existsSync(`${home}/config/projects/p.json`), existsSync(`${home}/config/hooks.json`)], [false, false, true]);
+  assert.deepEqual([existsSync(`${home}/config/config.json`), existsSync(`${home}/config/hooks.json`)], [false, true]);
+  assert.deepEqual(JSON.parse(readFileSync(`${home}/config/projects/p.json`, 'utf8')), { id: 'p', name: 'P', projectResources: {} }, '대화가 가리키는 이름만 남는다');
   assert.ok(s.talks().at(-1).argv.includes('conv-a'), '대화는 이어진다');
 });
 

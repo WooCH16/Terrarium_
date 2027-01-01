@@ -246,7 +246,21 @@ fn carry_onboarding(home: &str, env: &Env) {
 fn forget_approvals(home: &str) -> Result<(), String> {
     const KEEP: [&str; 5] = ["trustedWorkspaces", "colorScheme", "lightColorScheme", "darkColorScheme", "altScreenMode"];
     let gone = |e: &std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
-    remove_tree(&format!("{home}/.gemini/config")).or_else(|e| if gone(&e) { Ok(()) } else { Err(format!("agy의 지난 설정을 지우지 못했습니다: {e}")) })?;
+    let config = format!("{home}/.gemini/config");
+    // 대화는 프로젝트 파일을 가리킨다. 없으면 agy가 이어 열 때마다 "Invalid Project"라고 한다. 이름만 남기고 허용 규칙은 버린다
+    let projects: Vec<(String, Value)> = std::fs::read_dir(format!("{config}/projects"))
+        .into_iter().flatten().flatten()
+        .filter_map(|e| Some((e.file_name().to_string_lossy().into_owned(), serde_json::from_slice::<Value>(&std::fs::read(e.path()).ok()?).ok()?)))
+        .map(|(file, v)| (file, json!({ "id": v["id"], "name": v["name"], "projectResources": {} })))
+        .filter(|(_, v)| v["id"].is_string() && v["name"].is_string())
+        .collect();
+    remove_tree(&config).or_else(|e| if gone(&e) { Ok(()) } else { Err(format!("agy의 지난 설정을 지우지 못했습니다: {e}")) })?;
+    if !projects.is_empty() {
+        std::fs::create_dir_all(format!("{config}/projects")).map_err(|e| e.to_string())?;
+    }
+    for (file, v) in projects {
+        std::fs::write(format!("{config}/projects/{file}"), format!("{v:#}\n")).map_err(|e| e.to_string())?;
+    }
     let file = format!("{home}/.gemini/antigravity-cli/settings.json");
     let bytes = match std::fs::read(&file) {
         Ok(b) => b,

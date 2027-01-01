@@ -4,7 +4,7 @@
 - 날짜: 2027-01-01
 - 소유자 결정: "Antigravity도 코디네이터로 사용할 수 있게 만들어 줘. 안전장치가 고장 났을 때 닫히지 않아 아직 열지 않았다고 되어 있는데 수정해 줘"(2027-01-01, 맞춤법만 고침). 세부는 어시스턴트가 정했다
 - 대체: [0024](0024-coordinator-on-other-models.md)의 "Gemini는 열지 않았다". 오퍼레이터는 [0023](0023-operator-on-other-models.md) 그대로 열지 않는다
-- 근거: [T9](../checks/T9-agy-hook-failure.md) 4차 시험. 터미널 화면의 확인(K3)은 남았고, 통과하기 전에는 배포하지 않는다
+- 근거: [T9](../checks/T9-agy-hook-failure.md) 4차 시험
 
 ## 배경
 
