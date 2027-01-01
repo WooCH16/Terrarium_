@@ -56,7 +56,7 @@ impl Job {
     pub fn new() -> Result<Job, String> {
         Job::with_flags(0x2000)
     }
-    fn with_flags(flags: u32) -> Result<Job, String> {
+    pub(crate) fn with_flags(flags: u32) -> Result<Job, String> {
         unsafe {
             let h = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
             if h.is_null() {

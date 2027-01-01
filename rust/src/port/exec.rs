@@ -147,8 +147,9 @@ fn spawn_quiet(bin: &str, args: &[String], env: &Env, flags: u32) -> std::io::Re
     cmd.spawn()
 }
 /// 분리 실행(부모가 끝나도 산다). Node의 { detached: true, stdio: 'ignore' }.
+/// 부르는 쪽의 작업 개체에서도 빠져나온다: agy는 명령이 끝나면 그 명령의 작업 개체를 통째로 끝낸다(문제 113). 허락하지 않으면 안에 남는다.
 pub fn spawn_detached(bin: &str, args: &[String], env: &Env) -> std::io::Result<std::process::Child> {
-    spawn_quiet(bin, args, env, 0x0000_0008 | 0x0000_0200) // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    spawn_outside_job(bin, args, env).or_else(|_| spawn_quiet(bin, args, env, 0x0000_0008 | 0x0000_0200)) // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 }
 /// 부르는 쪽의 작업 개체(Job)에서도 빠져나온 분리 실행. Windows의 SSH 서버는 연결이 끊기면 그 연결의 작업 개체를 통째로 끝낸다.
 /// 작업 개체가 빠져나가기를 허락하지 않으면 실패한다.
@@ -266,6 +267,40 @@ mod tests {
         block_handle_inheritance();
         let env: Env = std::env::vars().collect();
         spawn_detached("ping", &["-n".into(), "12".into(), "127.0.0.1".into()], &env).unwrap();
+    }
+
+    // agy는 명령마다 작업 개체를 만들고 명령이 끝나면 안의 것을 모두 끝낸다. 빠져나가는 것은 허락한다(0x2800, 문제 113).
+    #[test]
+    fn a_detached_run_outlives_the_job_of_the_command_that_started_it() {
+        let t = crate::app::testing::Temp::new("작업 개체");
+        let (go, pid) = (t.path("go"), t.path("pid"));
+        let job = crate::job::Job::with_flags(0x2000 | 0x0800).unwrap();
+        let mut helper = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "port::exec::tests::helper_in_a_job"])
+            .envs([("TERRARIUM_TEST_JOB_GO", &go), ("TERRARIUM_TEST_JOB_PID", &pid)])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        job.assign(&helper).unwrap();
+        std::fs::write(&go, "").unwrap();
+        assert!(helper.wait().unwrap().success());
+        let left: u32 = std::fs::read_to_string(&pid).unwrap().parse().unwrap();
+        job.terminate();
+        std::thread::sleep(Duration::from_millis(300));
+        let alive = crate::job::process_alive(left);
+        let _ = Command::new("taskkill").args(["/f", "/pid", &left.to_string()]).output();
+        assert!(alive, "분리한 실행이 명령의 작업 개체와 함께 끝났다");
+    }
+
+    #[test]
+    fn helper_in_a_job() {
+        let Ok(go) = std::env::var("TERRARIUM_TEST_JOB_GO") else { return };
+        while !std::path::Path::new(&go).exists() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let env: Env = std::env::vars().collect();
+        let child = spawn_detached("ping", &["-n".into(), "30".into(), "127.0.0.1".into()], &env).unwrap();
+        std::fs::write(&env["TERRARIUM_TEST_JOB_PID"], child.id().to_string()).unwrap();
     }
 
     // 두 단계: 중간 자식(파이프)이 분리 실행을 띄운다. 중간 자식에게 부른 쪽의 출력 핸들이 넘어가면 손자가 그것을 쥔다.
