@@ -8,7 +8,7 @@
 
 | 자리 | 무엇 | 출처 |
 |---|---|---|
-| 가운데 코디네이터 창 | 진짜 Claude Code 코디네이터 터미널(대화형, 실행 폴더에서 뜸. 코디네이터에 다른 회사의 모델을 골랐으면 Pi, ADR 0024). 창 아래 한 줄은 최근 흐름 기록 | 의사 터미널(`rust/shell/src/term.rs`) + xterm(`app/tower/terminal.js`), 흐름 기록은 아래 이벤트 |
+| 가운데 코디네이터 창 | 진짜 Claude Code 코디네이터 터미널(대화형, 실행 폴더에서 뜸. 코디네이터에 다른 회사의 모델을 골랐으면 Pi, ADR 0024. Antigravity면 `agy`, ADR 0025). 창 아래 한 줄은 최근 흐름 기록 | 의사 터미널(`rust/shell/src/term.rs`) + xterm(`app/tower/terminal.js`), 흐름 기록은 아래 이벤트 |
 | 오른쪽 ADVISORS | 코디네이터가 부른 어드바이저 하나당 창 하나 | `guard.log` |
 | 아래 OPERATORS | 하달 한 번(`handoffs/h<N>`)당 창 하나. 이름은 맡은 팀(개발·디자인·테스터·기획·보안 Operator), 팀이 없는 하달은 `Operator`(조사 하달은 `조사 Operator`). 하달 번호는 창의 `from Coordinator · h<N>` 줄에 | `handoffs/h<N>/dispatch.json`, `session.json` |
 | 그 아래 WORKERS | 그 하달에서 워커를 부른 이슈 하나당 창 하나(한 줄에 셋, 넷째부터 아랫줄), 모델은 하네스가 고른 값 | `handoffs/h<N>/workers.jsonl`의 `start` |
@@ -66,7 +66,7 @@
 - **계정:** GitHub 로그인 이름(`gh api user`, 5분 기억), 실행 폴더의 지정 저장소, 사전 점검 통과 여부.
 - **워커 모델:** 이슈마다의 배정은 하네스가 정합니다(Jev 라우팅). 쓸 회사와 모델은 설정 → 모델 → 워커에서 고릅니다(ADR 0017, Rust 판).
 - **설정 화면:** 왼쪽 메뉴(검색, 에이전트, 계정, 오퍼레이터 컴퓨터, 모델(코디네이터·오퍼레이터·워커), 실행 폴더 설치, 진행 기록, 오류 기록)와 오른쪽 카드로 되어 있습니다. 에이전트 화면은 Claude Code·Antigravity CLI·Pi를 이 컴퓨터에서 찾았는지, 실행 파일 경로, 하네스 설정의 워커 모델, 코디네이터가 확인 없이 쓰는 도구를 보입니다(`agents:list`). 회사 로고는 `app/renderer/icons/`에 있습니다. 여기서 바꿀 수 있는 것은 Gemini 워커를 부르는 방법과 동시 워커 수뿐입니다.
-- **계정 화면의 로그인:** Claude Code, GitHub, Meta, Pi 줄마다 상태("연결됨 · 계정 이름", "로그인 안 됨", "프로그램이 설치되지 않음", "확인하지 못함")를 보입니다(`accounts:status`, `rust/src/app/accounts.rs`). [로그인]은 새 콘솔 창에서 그 프로그램의 로그인을 돌리고, 창이 닫히면 앱이 상태를 다시 읽습니다. Meta 로그인과 Pi 줄의 [설치]는 Pi가 없으면 npm으로 깝니다. Gemini·OpenCode 키를 저장할 때도 Pi가 없으면 설치 창이 뜹니다. 창으로 돌아올 때와 [새로 고침]을 누를 때도 다시 읽습니다.
+- **계정 화면의 로그인:** Claude Code, GitHub, Antigravity, Meta, Pi 줄마다 상태("연결됨 · 계정 이름", "로그인 안 됨", "프로그램이 설치되지 않음", "확인하지 못함")를 보입니다(`accounts:status`, `rust/src/app/accounts.rs`). [로그인]은 새 콘솔 창에서 그 프로그램의 로그인을 돌리고, 창이 닫히면 앱이 상태를 다시 읽습니다. Meta 로그인과 Pi 줄의 [설치]는 Pi가 없으면 npm으로 깝니다. Gemini·OpenCode 키를 저장할 때도 Pi가 없으면 설치 창이 뜹니다. 창으로 돌아올 때와 [새로 고침]을 누를 때도 다시 읽습니다.
 - **계정 화면의 사전 점검:** 저장소 이름을 적지 않아도 됩니다. 설치 화면에서 방금 고른 프로젝트 폴더(아직 설치 안 함)가 있으면 그 폴더의 `origin`을, 아니면 화면에서 고른 실행 폴더의 `harness.json`(`designatedRepo`, `targetRepo`)을 봅니다(`rust/src/app/services.rs`의 `seen_repos`). 무엇으로 인식했는지 결과 맨 위에 보입니다. 입력란의 이름은 실행 폴더에 적힌 것이 없을 때만 쓰고, 다르면 쓰지 않았다고 알립니다. 지정 저장소가 비공개가 아니거나 읽지 못하면 실패이고, GitHub에 연결되지 않은 프로젝트처럼 없어도 도는 것은 "경고"로 보입니다. 프로젝트를 설치한 뒤에 GitHub에 올린 것은 알지 못합니다(그 폴더로 새 프로젝트를 만들어야 합니다).
 - **새 프로젝트의 폴더 준비:** 고른 폴더가 git 저장소가 아니면 만들고 지금 파일로 `main`에 첫 커밋을 합니다. `main`만 없으면 `origin/main`, `master`, 지금 커밋 차례로 찾아 브랜치를 만듭니다(`rust/src/app/prepare.rs`). 파일과 열려 있는 브랜치는 바꾸지 않습니다. 첫 커밋에는 `.env`, 키 파일, `node_modules`, 가상 환경, Unity의 `Library` 등을 넣지 않고, 그 목록은 `.git/info/exclude`에 적습니다. 다른 저장소에 들어 있는 폴더를 고르면 맨 위 폴더를 고르라고 알립니다. 설치 화면도 같습니다.
 - **오퍼레이터 컴퓨터:** 오퍼레이터를 띄울 다른 컴퓨터를 `+`로 더해 적어 둡니다(이름과 주소, 사용자와 포트는 선택, 32대까지). [저장]을 눌러야 `prefs.json`의 `computers`에 적힙니다. 암호는 저장하지 않습니다. 그 아래 "오퍼레이터를 돌릴 곳"에서 등록한 컴퓨터를 고르면 다음 하달부터 오퍼레이터와 워커가 그쪽에서 돕니다([plan-remote-operator.md](plans/plan-remote-operator.md)). 고른 값은 앱 데이터의 `operator-remote.json`에, Claude 토큰은 Windows 암호화로 잠근 `operator-remote-token.bin`에 있습니다. Rust 판에만 있습니다.

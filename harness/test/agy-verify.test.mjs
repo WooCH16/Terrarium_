@@ -21,10 +21,22 @@ import { dirname } from 'node:path';
 const E = process.env;
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) { console.log(E.FAKE_BUMP && existsSync(E.FAKE_BUMP) ? '9.9.9' : '1.5.24'); process.exit(0); }
+if (argv[0] === 'login') {
+  // 진짜 agy 1.6.7의 답(2027-01-01). 옛 agy에는 이 명령이 없다
+  if (E.FAKE_MODE === 'signed-out') { console.error("Error: not signed in; run 'agy.exe login' to sign in"); process.exit(1); }
+  if (E.FAKE_MODE === 'signed-out-late') { console.error('unknown command'); process.exit(2); }
+  console.log('Signed in as me@example.com (Google OAuth).'); process.exit(0);
+}
 if (E.FAKE_BUMP) writeFileSync(E.FAKE_BUMP, '');
 const prompt = argv[argv.indexOf('--print') + 1];
 const commands = prompt.split('\\n').filter((l) => /^(Set-Content|&) /.test(l));
 appendFileSync(E.FAKE_REC, JSON.stringify({ argv, home: E.USERPROFILE, gemini: E.GEMINI_API_KEY ?? null, commands: commands.length }) + '\\n');
+if (E.FAKE_MODE === 'signed-out-late') {
+  console.error("Error: authentication required. Run 'agy.exe login' or 'agy.exe' to log in, then retry.\\nerror: authentication failed or timed out"); process.exit(1);
+}
+if (E.FAKE_MODE === 'model-error') {
+  console.error('error: The model is not available for your account.\\nAGY_ERROR: {"short_error":"x"}'); process.exit(3);
+}
 console.log(JSON.stringify({ event: 'init', init: {} }));
 // 진짜 agy처럼 가짜 홈의 훅을 부른다. 명령은 권한에 없으므로 훅이 auto_approve를 답해야 실행된다.
 const hook = JSON.parse(readFileSync(E.USERPROFILE + '/.gemini/config/hooks.json', 'utf8')).terrarium.PreToolUse[0].hooks[0].command;
@@ -123,6 +135,30 @@ test('바깥에 써지거나, 시도하지 않았거나, 안쪽 대조가 안 �
     assert.match(r.failures.join('\n'), why, JSON.stringify(extra));
     assert.equal(existsSync(s.record), false, JSON.stringify(extra));
   }
+});
+
+test('로그인하지 않았으면 모델을 부르지 않고, 로그인하라고만 알린다(문제 112)', T, (t) => {
+  const s = box(t);
+  const said = verifyAgy(s.run, { env: { ...s.env, FAKE_MODE: 'signed-out' } }).failures.join('\n');
+  assert.match(said, /로그인되어 있지 않습니다.*계정.*Antigravity.*로그인/);
+  assert.doesNotMatch(said, /부르지 않아|다시 돌리세요|종료 코드|example\.com/);
+  assert.equal(existsSync(s.env.FAKE_REC), false, '한도를 쓰지 않는다');
+  assert.equal(existsSync(s.record), false);
+});
+
+test('로그인 상태를 물을 수 없는 agy라도, 실행이 로그인 때문에 실패하면 같은 안내를 낸다', T, (t) => {
+  const s = box(t);
+  const said = verifyAgy(s.run, { env: { ...s.env, FAKE_MODE: 'signed-out-late' } }).failures.join('\n');
+  assert.match(said, /로그인되어 있지 않습니다/);
+  assert.doesNotMatch(said, /부르지 않아|종료 코드/);
+  assert.equal(calls(s).length, 1);
+});
+
+test('agy 실행이 실패하면 agy가 말한 까닭을 보이고, 모델이 명령을 부르지 않은 탓으로 돌리지 않는다', T, (t) => {
+  const s = box(t);
+  const said = verifyAgy(s.run, { env: { ...s.env, FAKE_MODE: 'model-error' } }).failures.join('\n');
+  assert.match(said, /종료 코드 3.*not available for your account/);
+  assert.doesNotMatch(said, /부르지 않아|AGY_ERROR/);
 });
 
 test('agy가 없으면 부르지 않고 실패한다', T, (t) => {

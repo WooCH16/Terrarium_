@@ -191,22 +191,28 @@ fn handle(message: &Value, asker: &Asker) -> Option<Value> {
 }
 
 pub fn mcp_main(_argv: &[String], env: &Env, _host: &mut dyn Host) -> Result<i32, String> {
-    let asker = Arc::new(Asker::new(env));
+    let asker = Asker::new(env);
+    serve(move |message| handle(message, &asker));
+    Ok(0)
+}
+/// 표준 입출력의 MCP 서버: 한 줄에 JSON 하나. tools/call은 답이 늦을 수 있어 저마다 스레드에서 한다.
+pub(super) fn serve(handle: impl Fn(&Value) -> Option<Value> + Send + Sync + 'static) {
+    let handle = Arc::new(handle);
     let busy = Arc::new(AtomicUsize::new(0));
     let on_line = |line: &str| {
         // JSON.parse처럼 짝 없는 서로게이트가 든 줄에도 답한다(답이 없으면 부른 쪽이 끝없이 기다린다)
         let Some(message) = crate::port::observer::parse_line(line) else { return };
         // 답을 기다리는 동안에도 ping에는 답해야 한다
         if message.get("method").and_then(Value::as_str) != Some("tools/call") {
-            if let Some(response) = handle(&message, &asker) {
+            if let Some(response) = handle(&message) {
                 reply(&response);
             }
             return;
         }
-        let (asker, busy) = (asker.clone(), busy.clone());
+        let (handle, busy) = (handle.clone(), busy.clone());
         busy.fetch_add(1, Ordering::SeqCst);
         std::thread::spawn(move || {
-            if let Some(response) = handle(&message, &asker) {
+            if let Some(response) = handle(&message) {
                 reply(&response);
             }
             busy.fetch_sub(1, Ordering::SeqCst);
@@ -237,7 +243,6 @@ pub fn mcp_main(_argv: &[String], env: &Env, _host: &mut dyn Host) -> Result<i32
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    Ok(0)
 }
 /// (줄 끝의 자리, 줄 끝 문자의 길이). \r\n은 앞의 \r에서 빈 줄 하나가 더 생기지만 빈 줄은 무시된다.
 fn line_end(b: &[u8]) -> Option<(usize, usize)> {

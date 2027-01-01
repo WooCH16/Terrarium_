@@ -43,6 +43,7 @@ import { appendFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 appendFileSync(new URL('seen.jsonl', import.meta.url), JSON.stringify({ args, names: Object.keys(process.env) }) + '\n');
 if (args[0] === '--version') console.log('1.6.3');
+if (args[0] === 'login') console.log('Signed in as me@example.com (Google OAuth).');
 if (args[0] === 'usage') console.log('Gemini Models\tWeekly Limit Remaining\t94%');
 if (args[0] === 'models') console.log('gemini-4-neon-high\tGemini Neon (High)');
 "#;

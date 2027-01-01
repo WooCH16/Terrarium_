@@ -23,6 +23,21 @@ fn main() {
     if name == "pi-coordinator" {
         std::process::exit(cmd::pi_coordinator::main(&argv, &env));
     }
+    // agy로 도는 코디네이터(ADR 0025)와, agy가 부르는 훅·실행기·MCP·상태줄
+    let agy_part: Option<fn(&[String]) -> i32> = match name.as_str() {
+        cmd::agy_tools::GUARD => Some(cmd::agy_tools::guard_main),
+        cmd::agy_tools::RUN => Some(cmd::agy_tools::run_main),
+        cmd::agy_tools::MCP => Some(cmd::agy_tools::mcp_main),
+        cmd::agy_tools::STATUS => Some(cmd::agy_tools::status_main),
+        cmd::agy_tools::BROKEN => Some(cmd::agy_tools::broken_main),
+        _ => None,
+    };
+    if let Some(part) = agy_part {
+        std::process::exit(part(&argv));
+    }
+    if name == cmd::agy_coordinator::COMMAND {
+        std::process::exit(cmd::agy_coordinator::main(&argv, &env));
+    }
     if name == remote::server::COMMAND {
         std::process::exit(remote::server::main());
     }

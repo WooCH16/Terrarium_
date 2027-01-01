@@ -387,6 +387,9 @@ async function smoke() {
   const acc = () => sjs("Object.fromEntries([...document.querySelectorAll('[data-account]')].map((r) => [r.dataset.account, { state: r.querySelector('.state').textContent, button: r.querySelector('button').hidden ? '' : r.querySelector('button').textContent }]))");
   const accOut = await until(async () => { const x = await acc(); return x.claude.state === '로그인 안 됨' && x.pi.state === '설치됨' ? x : null; }, 15000);
   check('계정: 로그인하지 않은 것과 설치된 프로그램이 보인다', accOut && accOut.claude.button === '로그인' && accOut.pi.button === '', accOut ?? await acc());
+  const accAgy = await until(async () => { const x = await acc(); return x.agy?.state.startsWith('연결됨') ? x.agy : null; }, 15000);
+  await sjs("document.querySelector('[data-account=agy] button').click()");
+  check('계정: Antigravity 줄에 계정이 보이고, 단추가 그 로그인을 연다', accAgy?.state === '연결됨 · fake@example.com' && accAgy.button === '다시 로그인' && await until(async () => (await state()).opened.includes('login:agy'), 15000), accAgy ?? await acc());
   rmSync(join(userData, 'signed-out'));
   await sjs("document.querySelector('[data-account=claude] button').click()");
   const accIn = await until(async () => { const x = await acc(); return x.claude.state.startsWith('연결됨') ? x : null; }, 15000);
@@ -531,7 +534,7 @@ async function smoke() {
   await wait(900); // 앞에서 그린 목록이 아니라 다시 읽은 목록을 보게
   const coRows = await until(async () => { const x = await moRows('coordinator'); return x.length === 4 ? x : null; }, 20000);
   const coRow = (name) => coRows?.find((r) => r.text.includes(name))?.text ?? '';
-  check('코디네이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', coRows && coRows[0].open && /연결됨 · 사용 안 함/.test(coRow('Meta')) && /비활성화.*계정에서 연결/.test(coRow('OpenCode')) && /아직 열지 않았습니다/.test(coRow('Antigravity')), coRows);
+  check('코디네이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 agy를 켠 뒤에 고른다', coRows && coRows[0].open && /연결됨 · 사용 안 함/.test(coRow('Meta')) && /비활성화.*계정에서 연결/.test(coRow('OpenCode')) && /(agy 확인 필요|agy 구독으로만).*에이전트에서 보기/.test(coRow('Antigravity')), coRows);
   await sjs("document.querySelector('#tab-coordinator details').open = true");
   await wait(200);
   await moPick('coordinator', 'claude-opus-5-6');
@@ -545,7 +548,7 @@ async function smoke() {
   await wait(900);
   const opRows = await until(async () => { const x = await moRows('operator'); return x.length === 4 ? x : null; }, 20000);
   const opRow = (name) => opRows?.find((r) => r.text.includes(name))?.text ?? '';
-  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /아직 열지 않았습니다/.test(opRow('Antigravity')), opRows);
+  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /아직 이 역할로는/.test(opRow('Antigravity')), opRows);
   await sjs("document.querySelector('#tab-operator details[data-company=muse]').open = true");
   await wait(200);
   await moPick('operator', 'meta/muse-spark-1.3');

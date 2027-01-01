@@ -83,7 +83,7 @@
             <summary><span class="agent-mark"><img class="logo" src="icons/antigravity.svg" alt=""></span><span class="agent-name"><b>Antigravity CLI</b><code>agy</code></span><span class="state">확인 중…</span></summary>
             <div class="agent-body">
               <dl>
-                <dt>역할</dt><dd>Gemini 워커(켠 실행 폴더에서만)</dd>
+                <dt>역할</dt><dd>Gemini 워커, 코디네이터(켠 실행 폴더에서만)</dd>
                 <dt>실행 파일</dt><dd><code class="path">—</code></dd>
               </dl>
               <h3>Gemini 워커를 부르는 방법 <span id="gm-scope"></span></h3>
@@ -91,7 +91,7 @@
                 <label><input type="radio" name="gm-cli" value="pi" checked> Pi + Gemini API 키 (기본)</label>
                 <label><input type="radio" name="gm-cli" value="agy"> Antigravity CLI (agy) 구독 한도</label>
                 <div id="gm-state" class="muted">—</div>
-                <div class="row"><button id="gm-verify">agy 확인하기</button><span class="muted">agy를 1번 부릅니다. 구독 한도를 쓰고 1분쯤 걸립니다.</span></div>
+                <div class="row"><button id="gm-verify">agy 확인하기</button><span class="muted">agy를 2번 부릅니다. 구독 한도를 쓰고 1분쯤 걸립니다. 로그인은 계정 탭에서 합니다.</span></div>
                 <pre id="gm-result" class="card" hidden></pre>
               </fieldset>
             </div>
@@ -156,6 +156,7 @@
         <div class="panel">
           <div class="set" data-account="claude"><span class="brand-name"><img class="logo" src="icons/claude.svg" alt="">Claude Code</span><span class="account-side"><span class="state">확인 중…</span><button data-login="claude">로그인</button></span></div>
           <div class="set" data-account="gh"><span class="brand-name"><img class="logo" src="icons/github.svg" alt="">GitHub (gh)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="gh">로그인</button></span></div>
+          <div class="set" data-account="agy"><span class="brand-name"><img class="logo" src="icons/antigravity.svg" alt="">Antigravity (agy)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="agy">로그인</button></span></div>
           <div class="set" data-account="pi-meta"><span class="brand-name"><img class="logo" src="icons/meta.svg" alt="">Meta (muse)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="pi-meta">로그인</button></span></div>
           <div class="set" data-account="pi"><span class="brand-name"><img class="logo" src="icons/pi.svg" alt="">Pi (Antigravity·Meta·OpenCode 워커용 프로그램)</span><span class="account-side"><span class="state">확인 중…</span><button data-login="pi">설치</button></span></div>
           <p id="ac-note" class="hint">[로그인]을 누르면 로그인 창이 뜨고, 마치면 여기에 바로 보입니다. Meta는 Pi가 없으면 먼저 설치합니다.</p>

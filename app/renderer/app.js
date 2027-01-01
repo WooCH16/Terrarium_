@@ -135,7 +135,7 @@ $('wl-select').addEventListener('change', async (e) => {
 let geminiSeq = 0;
 function geminiText(st) {
   if (st.error) return st.error;
-  if (!st.installed) return `agy를 찾지 못했습니다. Antigravity CLI를 설치하고 한 번 열어 로그인하세요.${st.cli === 'agy' ? ' (지금은 켜짐: 다른 모델이 대신합니다)' : ''}`;
+  if (!st.installed) return `agy를 찾지 못했습니다. Antigravity CLI를 설치한 뒤 계정 탭에서 로그인하세요.${st.cli === 'agy' ? ' (지금은 켜짐: 다른 모델이 대신합니다)' : ''}`;
   const text = {
     off: st.verified === st.version ? `꺼짐 · 확인은 됨 (${st.version})` : '꺼짐',
     unverified: '켜짐 · 확인 필요',
@@ -168,7 +168,7 @@ $('gm-verify').addEventListener('click', async () => {
   $('gm-verify').disabled = true;
   out.hidden = false;
   out.className = 'card muted';
-  out.textContent = '확인 중… agy를 한 번 부릅니다(1분쯤). 이 창을 닫아도 계속 돕니다.';
+  out.textContent = '확인 중… agy를 두 번 부릅니다(1분쯤). 이 창을 닫아도 계속 돕니다.';
   const r = await T.verifyGemini(run);
   if (run !== currentRun) return;
   out.className = r.ok ? 'card ok' : 'card bad';
@@ -214,7 +214,7 @@ $('pf-run').addEventListener('click', async () => {
   box.append(el('div', rep.ok ? 'ok' : 'bad', rep.ok ? '사전 점검 통과' : '사전 점검 실패: 아래 실패 항목을 고치세요'), ...(rep.recognized ? [recognizedCard(rep.recognized)] : []), list);
 });
 // 로그인 상태: 로그인 창이 닫히면 그 줄을 다시 읽는다. 앱을 다시 켜거나 새로 고치지 않아도 된다.
-const ACCOUNTS = { claude: 'Claude Code', gh: 'GitHub', 'pi-meta': 'Meta', pi: 'Pi' };
+const ACCOUNTS = { claude: 'Claude Code', gh: 'GitHub', agy: 'Antigravity', 'pi-meta': 'Meta', pi: 'Pi' };
 const accountState = {}; // 마지막으로 읽은 것. 읽는 중이면 null
 const accountSeq = {};
 const loginOpen = new Set();

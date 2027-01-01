@@ -94,15 +94,17 @@ function changeModels(change) {
 
 function companyRow(role, c) {
   const closed = role !== 'worker' && !c.upper.includes(role);
-  const why = !closed ? c.why : '안전장치가 고장 났을 때 닫히지 않아 아직 열지 않았습니다';
+  const first = role !== 'worker' && !closed ? c.upperWhy : null; // 윗 역할만의 조건
+  const why = closed ? '아직 이 역할로는 쓸 수 없습니다' : first ?? c.why;
   const mark = el('span', 'agent-mark', MODEL_ICONS[c.id] ? undefined : c.name.replace(/[^A-Z]/g, ''));
   if (MODEL_ICONS[c.id]) { const img = el('img', 'logo'); img.src = `icons/${MODEL_ICONS[c.id]}.svg`; img.alt = ''; mark.append(img); }
   const name = el('span', 'agent-name');
   name.append(el('b', '', c.name));
   if (role === 'worker' && c.route) name.append(el('span', 'muted mo-route', c.route));
   const connect = () => {
-    const go = el('button', 'small', c.tab === 'agents' ? '에이전트에서 보기' : '계정에서 연결');
-    go.addEventListener('click', () => showTab(c.tab));
+    const tab = first ? 'agents' : c.tab;
+    const go = el('button', 'small', tab === 'agents' ? '에이전트에서 보기' : '계정에서 연결');
+    go.addEventListener('click', () => showTab(tab));
     return go;
   };
   // 윗 역할은 대신할 회사가 없으므로 연결한 뒤에만 고른다
@@ -147,7 +149,9 @@ function modelLine(key, label, checked, { disabled = false, note = '' } = {}, on
   return line;
 }
 /** 이 모델의 회사. 고르지 않았으면(기본값) Claude다. */
-const companyOfModel = (id) => ({ meta: 'muse', 'opencode-go': 'opencode', google: 'gemini' })[id?.includes('/') ? id.split('/')[0] : ''] ?? 'claude';
+const companyOfModel = (id) => (id?.startsWith('gemini-') ? 'gemini' : null) ?? ({ meta: 'muse', 'opencode-go': 'opencode', google: 'gemini' })[id?.includes('/') ? id.split('/')[0] : ''] ?? 'claude';
+/** 코디네이터를 띄우는 도구. 같은 도구의 모델끼리는 대화가 이어진다. */
+const toolOfModel = (id) => ({ claude: 'claude', gemini: 'agy' })[companyOfModel(id)] ?? 'pi';
 /** 코디네이터·오퍼레이터: 하나만. 다른 것을 체크하면 앞의 것이 풀리고, 풀면 기본값이다. */
 function roleModels(role, c) {
   const now = modelPick[role];
@@ -208,7 +212,7 @@ function modelChanges() {
   if (!modelsDirty()) return [];
   const before = JSON.parse(modelSaved);
   const out = [];
-  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel(companyOfModel(modelPick.coordinator), modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜹니다. ${companyOfModel(modelPick.coordinator) === companyOfModel(before.coordinator) || [modelPick.coordinator, before.coordinator].every((m) => companyOfModel(m) !== 'claude') ? '대화는 이어집니다' : '도구가 달라 지금 대화는 이어지지 않고, 그 도구의 지난 대화가 있으면 그것을 엽니다'})`);
+  if (modelPick.coordinator !== before.coordinator) out.push(`코디네이터 모델: ${modelPick.coordinator ? modelLabel(companyOfModel(modelPick.coordinator), modelPick.coordinator) : '기본값'} (코디네이터 터미널이 다시 뜹니다. ${toolOfModel(modelPick.coordinator) === toolOfModel(before.coordinator) ? '대화는 이어집니다' : '도구가 달라 지금 대화는 이어지지 않고, 그 도구의 지난 대화가 있으면 그것을 엽니다'})`);
   if (modelPick.operator !== before.operator) out.push(`오퍼레이터 모델: ${modelPick.operator ? modelLabel(companyOfModel(modelPick.operator), modelPick.operator) : '기본값'} (다음 하달부터${companyOfModel(modelPick.operator) === 'claude' ? '' : '. 조사는 Claude로 합니다'})`);
   if (JSON.stringify(modelPick.workers) !== JSON.stringify(before.workers)) {
     if (!modelPick.workers) out.push('워커 모델: 기본값 (다음 하달부터)');

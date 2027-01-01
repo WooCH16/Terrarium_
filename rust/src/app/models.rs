@@ -177,10 +177,13 @@ fn current(cfg: &Value) -> Map<String, Value> {
         .collect()
 }
 
-/// 워커 말고 이 회사가 맡을 수 있는 역할(ADR 0023)
+/// Antigravity 코디네이터는 agy로만 돈다
+const AGY_FIRST: &str = "코디네이터는 agy 구독으로만 됨, 에이전트 탭에서 켬";
+/// 워커 말고 이 회사가 맡을 수 있는 역할(ADR 0023, 0025)
 fn upper_roles(company: &str) -> &'static [&'static str] {
     match company {
         "claude" => &["coordinator", "operator"],
+        "gemini" => &["coordinator"],
         c if models::UPPER_VIA_PI.contains(&c) => &["coordinator", "operator"],
         _ => &[],
     }
@@ -226,7 +229,8 @@ pub fn state(ask: &Ask, alive: Alive) -> Value {
                 }
             }
             let route = if *id == "gemini" { Some(if on_agy { "agy 구독" } else { "Pi + Gemini API 키" }) } else { None };
-            json!({ "id": id, "name": name, "route": route, "upper": upper_roles(id), "why": c.why.as_ref().map(|w| &w.0), "tab": c.why.as_ref().map(|w| w.1), "models": models })
+            json!({ "id": id, "name": name, "route": route, "upper": upper_roles(id), "why": c.why.as_ref().map(|w| &w.0), "tab": c.why.as_ref().map(|w| w.1), "models": models,
+                "upperWhy": (*id == "gemini" && !on_agy).then_some(AGY_FIRST) })
         })
         .collect();
     json!({
@@ -249,6 +253,20 @@ pub fn save(ask: &Ask, alive: Alive, pick: &Value) -> Result<(), String> {
     let mut refused = Vec::new();
     let mut listed: Listed = None;
     // 윗 역할은 대신할 회사가 없다: 아직 연결하지 않은 회사를 골라 두면 멈춘다
+    if let Some(id) = next.get("coordinator").and_then(Value::as_str).filter(|id| models::via_agy("coordinator", id)) {
+        if models::role_model(ask.run, "coordinator").ok().flatten().as_deref() != Some(id) {
+            if cfg.pointer("/runners/gemini/cli").and_then(Value::as_str) != Some("agy") {
+                return Err(format!("{id}: {AGY_FIRST}"));
+            }
+            let agy = ask.agy();
+            if let Some((why, _)) = agy.why {
+                return Err(format!("{id}를 고를 수 없습니다: {why}"));
+            }
+            if !agy.models.iter().any(|(m, _)| m == id) {
+                return Err(format!("이 계정의 agy에는 {id}가 없습니다."));
+            }
+        }
+    }
     for role in ["coordinator", "operator"] {
         let Some((id, company)) = next.get(role).and_then(Value::as_str).and_then(|id| Some((id, models::pi_upper_company(id)?))) else { continue };
         if models::role_model(ask.run, role).ok().flatten().as_deref() == Some(id) {
@@ -466,7 +484,7 @@ mod tests {
     fn the_operator_can_be_another_company_once_it_is_connected() {
         let w = world();
         let s = w.state();
-        assert_eq!(["claude", "gemini", "muse", "opencode"].map(|c| company(&s, c)["upper"].clone()), [json!(["coordinator", "operator"]), json!([]), json!(["coordinator", "operator"]), json!(["coordinator", "operator"])]);
+        assert_eq!(["claude", "gemini", "muse", "opencode"].map(|c| company(&s, c)["upper"].clone()), [json!(["coordinator", "operator"]), json!(["coordinator"]), json!(["coordinator", "operator"]), json!(["coordinator", "operator"])]);
         w.save(json!({ "operator": "meta/muse-spark-1.3" })).unwrap();
         assert_eq!(w.run.json(MODELS_FILE), json!({ "operator": "meta/muse-spark-1.3" }));
         assert!(w.calls.lock().unwrap().iter().any(|c| c.contains("meta/muse-spark-1.3")), "쓸 수 있는 모델인지 물어본다");
@@ -480,6 +498,27 @@ mod tests {
         w.run.write("operator.local.json", r#"{"runners":{"muse":{"publicOnly":false}}}"#);
         w.save(json!({ "coordinator": "meta/muse-spark-1.3" })).unwrap();
         assert_eq!(w.run.json(MODELS_FILE), json!({ "coordinator": "meta/muse-spark-1.3" }));
+    }
+
+    #[test]
+    fn antigravity_coordinates_only_on_a_checked_agy() {
+        let run = Temp::new("app-models-agy-upper");
+        let env = env_with_secrets(&run);
+        let harness = format!("{}/harness", crate::app::testing::repo());
+        let ask = || Ask { run: &run.0, harness: &harness, env: &env, keys: &[], exec: &crate::app::services::run };
+        let pick = |id: &str| save(&ask(), &|_| false, &json!({ "coordinator": id }));
+        let gemini = || company(&state(&ask(), &|_| false), "gemini").clone();
+        assert_eq!(gemini()["upperWhy"], json!(AGY_FIRST));
+        assert!(pick("gemini-4-neon-high").unwrap_err().contains("에이전트 탭"));
+        run.write("operator.local.json", r#"{"runners":{"gemini":{"cli":"agy"}}}"#);
+        assert_eq!((&gemini()["upperWhy"], &gemini()["why"]), (&Value::Null, &Value::Null));
+        assert!(pick("gemini-4-none").unwrap_err().contains("없습니다"));
+        pick("gemini-4-neon-high").unwrap();
+        assert_eq!(run.json(MODELS_FILE), json!({ "coordinator": "gemini-4-neon-high" }));
+        run.write(crate::port::agy::VERIFIED_FILE, "{}");
+        pick("gemini-4-neon-high").unwrap(); // 이미 고른 것을 다시 저장하는 것은 막지 않는다
+        pick("opus").unwrap();
+        assert!(pick("gemini-4-neon-high").unwrap_err().contains("확인"));
     }
 
     #[test]

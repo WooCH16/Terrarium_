@@ -27,7 +27,8 @@
 | [0021](0021-remove-electron.md) | Electron 판을 지우고 앱은 Rust 판 하나로 한다. 0.3.15에서 올라오는 길과 저장한 키를 읽는 길은 남긴다 | 채택됨 | 0010 결정 1의 Electron, 0011의 node-pty | - |
 | [0022](0022-server-lifetime.md) | 오퍼레이터 서버는 첫 하달이 띄우고, 다 끝나고 10분 동안 일이 없으면 스스로 내려간다. 스위치와 1시간 확인은 없다 | 채택됨 | 0019 결정 4 | - |
 | [0023](0023-operator-on-other-models.md) | 오퍼레이터를 Meta·OpenCode의 모델로도 돌린다(Pi). 판정은 Claude와 같은 가드, 읽기는 더 좁게. 조사는 아직 Claude | 채택됨 | 0017의 한 부분 | "코디네이터는 아직 Claude" (→ 0024) |
-| [0024](0024-coordinator-on-other-models.md) | 코디네이터를 OpenCode·Meta의 모델로도 돌린다(하네스의 `pi-coordinator` 명령). 어드바이저, 하달하는 동안의 대화, 보존 노트를 연결 파일이 잇는다. 기본은 Claude Code | 채택됨 | 0017, 0023의 한 부분 | - |
+| [0024](0024-coordinator-on-other-models.md) | 코디네이터를 OpenCode·Meta의 모델로도 돌린다(하네스의 `pi-coordinator` 명령). 어드바이저, 하달하는 동안의 대화, 보존 노트를 연결 파일이 잇는다. 기본은 Claude Code | 채택됨 | 0017, 0023의 한 부분 | "Gemini는 열지 않았다" (→ 0025) |
+| [0025](0025-coordinator-on-agy.md) | 코디네이터를 Antigravity CLI(`agy`)로도 돌린다(하네스의 `agy-coordinator` 명령). 도구 목록과 권한을 닫아 두고 훅의 승인으로만 연다. 닫히는지 확인한 버전만 쓴다 | 채택됨 | 0024의 한 부분 | - |
 | [workflow](workflow.md) | 작업 흐름: `coordinator-issue-flow`(시작·끝 두 번만 묻기), 이슈 PR·하달 PR·머지 트레인은 대상 저장소의 GitHub Actions, 하네스는 브랜치 두 모양 push와 승인 뒤 트레인 시작만(결정 8-32) | 채택됨 | - | 6절 동시 하달 (→ 0019) |
 
 ## 규칙
