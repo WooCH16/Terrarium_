@@ -183,7 +183,11 @@ fn prepare(argv: &[String], env: &Env, t: &Target, host: &mut dyn Host) -> Resul
         models::apply(&mut operator, m);
     }
     // 오퍼레이터를 맡은 회사는 워커에서 꺼져 있어도 키가 가야 한다
-    let company = crate::port::launch::pi_model("work", &run, env)?.and_then(|id| models::pi_upper_company(&id));
+    let other = crate::port::launch::other_model("work", &run, env)?;
+    if let Some(id) = other.as_ref().filter(|id| models::via_agy(id)) {
+        return Err(format!("다른 컴퓨터에서는 Antigravity 오퍼레이터를 쓸 수 없습니다({id}). 그쪽에는 agy 로그인을 두지 않습니다. 앱 [설정]의 오퍼레이터 탭에서 다른 모델을 고르거나, 오퍼레이터 컴퓨터에서 이 PC를 고르세요."));
+    }
+    let company = other.and_then(|id| models::pi_upper_company(&id));
     let mut keys_for = operator;
     if let (Some(c), Some(on)) = (company, keys_for["allowedModels"].as_array_mut()) {
         if !on.contains(&json!(c)) {

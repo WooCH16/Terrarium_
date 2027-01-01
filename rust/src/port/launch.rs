@@ -1,4 +1,5 @@
 //! operator/launch.mjs(와 guard-command.mjs, supervisor.mjs): 세션 설정, 자식 claude 실행, 하달 이름 공간 정리.
+use super::cmd::agy_operator::Seat;
 use super::exec::{env_get, exec_file, new_command, node_bin, Env, Opts};
 use super::model_exec::{is_script, kill_tree, launcher, Utf8Stream};
 use super::sys;
@@ -260,7 +261,7 @@ pub fn session_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>,
     if !matches!(mode, "work" | "research") {
         return Ok(None);
     }
-    // Pi로 띄우는 회사의 모델은 pi_model이 맡는다. 조사는 웹 도구가 Pi에 없어 Claude로 한다
+    // 다른 회사의 모델은 other_model이 맡는다. 조사는 웹 도구가 Pi와 agy에 없어 Claude로 한다
     let chosen = super::models::role_model(run, "operator")?.filter(|id| super::models::is_claude_id(id));
     if mode == "research" {
         return Ok(chosen);
@@ -269,13 +270,13 @@ pub fn session_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>,
     Ok(Some(chosen.filter(|_| !from_env).unwrap_or_else(|| operator_model(env))))
 }
 
-/// 이 세션을 Pi로 띄울 모델(ADR 0023). 작업 세션과, 그 세션이 부르는 어드바이저가 오퍼레이터에 고른 모델을 쓴다.
+/// 이 세션을 Claude가 아닌 도구(Pi, agy)로 띄울 모델(ADR 0023, 0026). 작업 세션과, 그 세션이 부르는 어드바이저가 오퍼레이터에 고른 모델을 쓴다.
 /// 환경 변수로 Claude 모델을 지정했으면 그것이 먼저다.
-pub fn pi_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>, String> {
+pub fn other_model(mode: &str, run: &str, env: &Env) -> Result<Option<String>, String> {
     if !matches!(mode, "work" | "advise") || env_get(env, "HARNESS_OPERATOR_MODEL").is_some_and(|v| OPERATOR_MODEL.is_match(v)) {
         return Ok(None);
     }
-    Ok(super::models::role_model(run, "operator")?.filter(|id| super::models::pi_upper_company(id).is_some()))
+    Ok(super::models::role_model(run, "operator")?.filter(|id| super::models::upper_company(id).is_some()))
 }
 
 /// operator/pi-guard.js의 PI_TOOLS와 같다. 어드바이저는 읽기만 한다
@@ -283,6 +284,8 @@ pub const PI_TOOLS: &str = "read,bash,edit,write,grep,find,ls";
 const PI_READ_TOOLS: &str = "read,grep,find,ls";
 /// 하네스가 띄우는 Pi는 사용자의 확장·스킬·지침 파일을 읽지 않는다. 필요한 것만 경로로 준다
 pub const PI_FLAGS: [&str; 7] = ["--no-extensions", "--no-skills", "--no-mcp", "--no-context-files", "--no-prompt-templates", "--no-themes", "--no-approve"];
+/// agy 세션의 출력에서 남길 뒤쪽(바이트)
+const AGY_TAIL: usize = 1024 * 1024;
 const PI_NOTE: &str = "\n\n# 이 세션의 도구\n\n지침의 도구 이름은 이렇게 읽는다: Bash → bash, Read → read, Grep → grep, Glob → find(이름으로 찾기)·ls(폴더 안 보기), Write → write, Edit → edit. bash의 `timeout`은 **초**다(10분 = 600). read·grep·find·ls는 실행 폴더, 대상 프로젝트, 하네스 폴더 안의 경로를 꼭 적는다. 그 밖과 비밀값 파일은 막힌다.";
 
 /// (실행 파일, 인자, 더할 환경 변수, 뺄 환경 변수)
@@ -373,12 +376,17 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     let advise = s.mode == "advise";
     let dir = format!("{}/handoffs/{}", fwd(s.run), s.handoff);
     let settings_file = format!("{dir}/settings-{}.json", s.mode);
-    let cwd = if advise { advise_cwd(s.run, s.handoff, env)? } else { session_cwd(s.run, s.handoff, env)? };
     let io = |e: std::io::Error| e.to_string();
     fs::create_dir_all(&dir).map_err(io)?;
+    let other = other_model(s.mode, s.run, env)?;
+    let agy = other.as_ref().filter(|id| super::models::via_agy(id)).map(|id| Seat::new(s, id, env)).transpose()?;
+    let cwd = match &agy {
+        Some(seat) => seat.desk.clone(),
+        None if advise => advise_cwd(s.run, s.handoff, env)?,
+        None => session_cwd(s.run, s.handoff, env)?,
+    };
     fs::create_dir_all(&cwd).map_err(io)?;
-    let pi = pi_model(s.mode, s.run, env)?;
-    if pi.is_none() {
+    if other.is_none() {
         write_pretty(&settings_file, &settings).map_err(io)?;
     }
 
@@ -391,7 +399,9 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     let tools = tool_list(s.mode).ok_or_else(|| format!("알 수 없는 모드입니다: {}", s.mode))?;
     let (mut bin, mut args) = (bin, args);
     let (mut set, mut unset) = (Vec::new(), Vec::new());
-    if let Some(id) = &pi {
+    if let Some(seat) = &agy {
+        (bin, args) = (seat.bin.clone(), seat.args.clone());
+    } else if let Some(id) = &other {
         (bin, args, set, unset) = pi_launch(s, id, env)?;
     } else {
         args.extend(["-p", "--settings", &settings_file, "--setting-sources", "user", "--allowedTools", tools, "--no-session-persistence"].map(str::to_string));
@@ -409,6 +419,9 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     }
     child_env.retain(|name, _| !unset.iter().chain(set.iter().map(|(k, _)| k)).any(|k| name.eq_ignore_ascii_case(k)));
     child_env.extend(set);
+    if let Some(seat) = &agy {
+        child_env = super::cmd::agy_tools::hide(&child_env, &seat.home);
+    }
     let spawned = new_command(&bin).map_err(str::to_string).and_then(|mut cmd| {
         crate::port::exec::set_env(&mut cmd, &child_env);
         cmd.args(&args).current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -416,7 +429,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     });
     if !advise {
         let mut session = json!({ "pid": spawned.as_ref().ok().map(std::process::Child::id), "startedAt": sys::iso_from_ms(sys::now_ms()), "mode": s.mode, "driverPid": s.driver_pid });
-        if let Some(id) = &pi {
+        if let Some(id) = &other {
             session["model"] = json!(id);
         }
         if !s.issues.is_empty() {
@@ -437,7 +450,9 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
                 let _ = write_session(&session_json, &cur);
             }
         }
-        if result.spawn_error.is_none() && result.code == 0 && !result.timed_out {
+        if let Some(seat) = &agy {
+            seat.close();
+        } else if result.spawn_error.is_none() && result.code == 0 && !result.timed_out {
             let _ = fs::remove_dir_all(&cwd);
         }
         result
@@ -450,6 +465,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     let pid = child.id();
     let collected = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let out_done = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let whole = agy.is_some();
     let drain = |mut r: Box<dyn Read + Send>, keep: bool| {
         let (collected, done) = (collected.clone(), out_done.clone());
         std::thread::spawn(move || {
@@ -462,7 +478,14 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
                 if keep {
                     let text = utf8.push(&buf[..n]);
                     let mut c = collected.lock().expect("stdout");
-                    if c.encode_utf16().count() < 64 * 1024 {
+                    if whole {
+                        // agy는 마지막 줄에 일을 마쳤는지를 적는다: 뒤쪽을 남긴다
+                        c.push_str(&text);
+                        if c.len() > 2 * AGY_TAIL {
+                            let from = (c.len() - AGY_TAIL..c.len()).find(|i| c.is_char_boundary(*i)).unwrap_or(0);
+                            c.drain(..from);
+                        }
+                    } else if c.encode_utf16().count() < 64 * 1024 {
                         c.push_str(&text);
                     }
                 }
@@ -470,7 +493,7 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
             done.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         });
     };
-    drain(Box::new(child.stdout.take().expect("stdout")), advise);
+    drain(Box::new(child.stdout.take().expect("stdout")), advise || whole);
     drain(Box::new(child.stderr.take().expect("stderr")), false);
     let mut stdin = child.stdin.take().expect("stdin");
     let kill = |child: &mut std::process::Child| {
@@ -481,7 +504,11 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
     if is_stopped(s.run, s.handoff) {
         kill(&mut child);
     } else {
-        let prompt = if pi.is_some() { format!("{}{PI_NOTE}", s.prompt) } else { s.prompt.to_string() };
+        let prompt = match (&agy, &other) {
+            (Some(_), _) => super::cmd::agy_closed::asked(s.prompt),
+            (None, Some(_)) => format!("{}{PI_NOTE}", s.prompt),
+            _ => s.prompt.to_string(),
+        };
         std::thread::spawn(move || {
             let _ = stdin.write_all(prompt.as_bytes());
         });
@@ -507,8 +534,15 @@ pub fn launch_session(s: &Session, env: &Env) -> Result<SessionResult, String> {
         std::thread::sleep(Duration::from_millis(10));
     }
     let timed_out = killed_at.is_some();
-    let code = status.and_then(|s| s.code()).unwrap_or(1);
-    let stdout = advise.then(|| collected.lock().expect("stdout").clone());
+    let mut code = status.and_then(|s| s.code()).unwrap_or(1);
+    let mut stdout = (advise || whole).then(|| collected.lock().expect("stdout").clone());
+    if whole {
+        let said = stdout.as_deref().and_then(super::cmd::agy_closed::said);
+        if code == 0 && said.is_none() {
+            code = 1; // 종료 코드 0이어도 일을 마친 기록이 없으면 하지 않은 것이다
+        }
+        stdout = said.filter(|_| advise);
+    }
     Ok(finish(SessionResult { code, timed_out, stdout, spawn_error: None }))
 }
 
@@ -762,13 +796,18 @@ mod tests {
         assert_eq!((of("work", &none).as_deref(), of("work", &set).as_deref()), (Some("claude-opus-5-6"), Some("haiku")));
         assert_eq!(of("research", &none).as_deref(), Some("claude-opus-5-6"));
         assert_eq!(of("advise", &none), None, "어드바이저는 코디네이터를 따른다");
-        let pi = |mode: &str, env: &Env| pi_model(mode, &run.0, env).unwrap();
+        let pi = |mode: &str, env: &Env| other_model(mode, &run.0, env).unwrap();
         assert_eq!(["work", "advise", "research"].map(|m| pi(m, &none)), [None, None, None], "Claude를 고르면 Pi를 쓰지 않는다");
         // 다른 회사: 작업과 어드바이저는 Pi로, 조사는 Claude 기본 모델로. 환경 변수의 Claude 모델이 먼저다
         run.write(MODELS_FILE, r#"{"operator":"opencode-go/deepseek-v4.1-flash"}"#);
         let id = Some("opencode-go/deepseek-v4.1-flash".to_string());
         assert_eq!(["work", "advise", "research"].map(|m| pi(m, &none)), [id.clone(), id, None]);
         assert_eq!((of("research", &none), pi("work", &set), of("work", &set).as_deref()), (None, None, Some("haiku")));
+        // agy도 같다
+        run.write(MODELS_FILE, r#"{"operator":"gemini-4-neon-high"}"#);
+        let id = Some("gemini-4-neon-high".to_string());
+        assert_eq!(["work", "advise", "research"].map(|m| pi(m, &none)), [id.clone(), id, None]);
+        assert_eq!((of("research", &none), pi("work", &set)), (None, None));
         run.write(MODELS_FILE, "{");
         assert!(session_model("work", &run.0, &none).unwrap_err().contains(MODELS_FILE));
     }

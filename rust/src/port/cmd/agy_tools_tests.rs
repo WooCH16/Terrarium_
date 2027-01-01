@@ -64,6 +64,13 @@ fn keys_and_the_real_home_are_hidden_from_agy_and_carried() {
     assert!(!child.contains_key("GEMINI_API_KEY") && !child.contains_key("TYPESAFE_API_KEY"));
     let carried: Value = serde_json::from_str(&child[CARRIED]).unwrap();
     assert_eq!((&carried["set"]["GEMINI_API_KEY"], &carried["set"]["USERPROFILE"], &carried["unset"]), (&json!("k1"), &json!("C:/me"), &json!(["HOME"])));
+    // 임시 폴더를 만들어 둔 가짜 홈: agy는 그것만 알고, 명령은 진짜를 되돌려 받는다
+    let t = Temp::new("agy 임시");
+    std::fs::create_dir_all(temp_of(&t.0)).unwrap();
+    let child = hide(&env, &t.0);
+    let carried: Value = serde_json::from_str(&child[CARRIED]).unwrap();
+    assert_eq!((&child["TEMP"], &child["TMP"]), (&temp_of(&t.0), &temp_of(&t.0)));
+    assert_eq!((&carried["set"]["TEMP"], &carried["unset"]), (&json!("t"), &json!(["HOME", "TMP"])));
 }
 
 #[test]
