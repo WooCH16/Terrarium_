@@ -124,7 +124,7 @@ fn text_of(v: Option<&Value>) -> String {
 }
 /// 창의 이름표에 쓰는 회사. 모델이 적혀 있지 않으면 Claude다
 fn company_of(model: Option<&Value>) -> &'static str {
-    model.and_then(Value::as_str).and_then(crate::port::models::pi_upper_company).unwrap_or("claude")
+    model.and_then(Value::as_str).and_then(crate::port::models::upper_company).unwrap_or("claude")
 }
 fn number_of(name: &str) -> f64 {
     name.get(1..).and_then(|n| n.parse().ok()).unwrap_or(0.0)

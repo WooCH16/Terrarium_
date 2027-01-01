@@ -16,7 +16,7 @@ use terrarium_harness::jsx::get;
 use terrarium_harness::jsx::{js_str, js_trim, truthy, utf16_prefix};
 use terrarium_harness::port::exec::{node_bin, Env};
 use terrarium_harness::port::model_exec::launcher;
-use terrarium_harness::port::models;
+use terrarium_harness::port::models::{self, Tool};
 use terrarium_harness::port::remote;
 use terrarium_harness::port::sys;
 
@@ -30,17 +30,23 @@ pub struct TermSpec {
     pub settings_file: String,
     /// 이 실행 폴더에서 고른 코디네이터 모델
     pub model: Option<String>,
+    /// 지난 대화를 잇지 않는다. agy의 대화 번호는 하네스가 기억하므로 그대로 넘긴다
+    pub fresh: bool,
 }
 
 impl TermSpec {
-    /// Claude가 아닌 모델이면 하네스의 pi-coordinator가 Pi를 띄운다(ADR 0024)
-    fn via_pi(&self) -> bool {
-        self.model.as_deref().is_some_and(|m| !models::is_claude_id(m))
+    /// Claude가 아닌 모델이면 하네스의 명령이 그 도구를 띄운다(ADR 0024, 0025)
+    fn tool(&self) -> Tool {
+        models::coordinator_tool(self.model.as_deref())
     }
 }
 /// 이어 열 대화를 기억하는 이름. 도구가 다르면 대화 파일도 달라 따로 기억한다
-fn session_key(run: &str, via_pi: bool) -> String {
-    if via_pi { format!("{run}#pi") } else { run.to_string() }
+fn session_key(run: &str, tool: Tool) -> String {
+    match tool {
+        Tool::Claude => run.to_string(),
+        Tool::Pi => format!("{run}#pi"),
+        Tool::Agy => format!("{run}#agy"),
+    }
 }
 
 type Reply = Box<dyn FnOnce(&mut App, Value) + Send>;
@@ -392,11 +398,14 @@ impl App {
         let generation = self.term_generation;
         let session = resume.clone().unwrap_or_else(win::uuid);
         let mut args = spec.pre_args.clone();
-        if spec.via_pi() {
+        match spec.tool() {
             // 있으면 이어 열고 없으면 만든다
-            args.extend(["pi-coordinator", "--status", &self.status_file(), "--session-id", &session].map(str::to_string));
-        } else {
-            args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref()));
+            Tool::Pi => args.extend(["pi-coordinator", "--status", &self.status_file(), "--session-id", &session].map(str::to_string)),
+            Tool::Agy => {
+                args.extend(["agy-coordinator", "--status", &self.status_file()].map(str::to_string));
+                args.extend(spec.fresh.then(|| "--fresh".to_string()));
+            }
+            Tool::Claude => args.extend(term::coordinator_args(resume.as_deref(), &session, &spec.settings_file, spec.model.as_deref())),
         }
         let data = self.proxy.clone();
         let exit = self.proxy.clone();
@@ -413,7 +422,7 @@ impl App {
                 let _ = exit.send_event(UserEvent::Do(Box::new(move |app, _| app.term_exit(generation, code))));
             },
         )?;
-        let (run, key) = (spec.run.clone(), session_key(&spec.run, spec.via_pi()));
+        let (run, key) = (spec.run.clone(), session_key(&spec.run, spec.tool()));
         self.term = Some(Term { pty, generation, head: String::new(), resuming: resume.is_some(), spec });
         let mut sessions = self.prefs().get("sessions").and_then(Value::as_object).cloned().unwrap_or_default();
         sessions.insert(key, json!(session));
@@ -465,8 +474,8 @@ impl App {
                 Ok(m) => m,
                 Err(e) => return reply(app, json!({ "ok": false, "error": e })),
             };
-            let via_pi = model.as_deref().is_some_and(|m| !models::is_claude_id(m));
-            let found = if via_pi { Some((app.harness_exe(), Vec::new())) } else { app.claude_bin() };
+            let tool = models::coordinator_tool(model.as_deref());
+            let found = if tool == Tool::Claude { app.claude_bin() } else { Some((app.harness_exe(), Vec::new())) };
             let Some((bin, pre_args)) = found else { return reply(app, json!({ "ok": false, "error": "Claude Code(claude)를 찾지 못했습니다. 설치하고 로그인하세요." })) };
             if app.term.is_some() {
                 return reply(app, json!({ "ok": true, "running": true }));
@@ -474,14 +483,15 @@ impl App {
             let mut env = term::coordinator_env(app.env.clone().into_iter());
             let mut extra = app.keys_env();
             extra.push((remote::SETTINGS_VAR.into(), app.remote_file()));
-            if pre_args.is_empty() && !via_pi {
+            if pre_args.is_empty() && tool == Tool::Claude {
                 extra.push(("HARNESS_CLAUDE_BIN".into(), bin.clone()));
             }
             for (k, v) in extra {
                 env.retain(|(name, _)| !name.eq_ignore_ascii_case(&k));
                 env.push((k, v));
             }
-            let resume = if truthy(arg.get("fresh")) { None } else { prefs.get("sessions").and_then(|s| s.get(session_key(&run, via_pi))).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
+            let fresh = truthy(arg.get("fresh"));
+            let resume = if fresh || tool == Tool::Agy { None } else { prefs.get("sessions").and_then(|s| s.get(session_key(&run, tool))).and_then(Value::as_str).filter(|id| term::is_uuid(id)).map(str::to_string) };
             // 앱이 더하는 설정: statusline 명령 하나. 실행 폴더의 훅·권한 설정은 그대로다
             let settings_file = format!("{}/coordinator-settings.json", app.paths.data);
             let exe = std::env::current_exe().map(|e| fwd(&e.to_string_lossy())).unwrap_or_default();
@@ -491,7 +501,7 @@ impl App {
                 return reply(app, json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             }
             let number = |k: &str, d: u16| arg.get(k).and_then(Value::as_u64).filter(|n| *n > 0 && *n <= 500).map_or(d, |n| n as u16);
-            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file, model };
+            let spec = TermSpec { run, bin, pre_args, env, size: (number("cols", 90), number("rows", 20)), settings_file, model, fresh };
             let result = app.start_term(spec, resume).unwrap_or_else(|e| json!({ "ok": false, "error": format!("코디네이터를 띄우지 못했습니다: {e}") }));
             reply(app, result);
         }));
@@ -866,7 +876,7 @@ impl App {
                     let now = models::role_model(&folder, "coordinator").unwrap_or_default();
                     if app.term.as_ref().is_some_and(|t| t.spec.run == folder && t.spec.model != now) {
                         // 도구가 바뀌면 앞 도구가 남긴 모델과 한도를 보이지 않는다
-                        if app.term.as_ref().is_some_and(|t| t.spec.via_pi()) != now.as_deref().is_some_and(|m| !models::is_claude_id(m)) {
+                        if app.term.as_ref().is_some_and(|t| t.spec.tool() != models::coordinator_tool(now.as_deref())) {
                             let _ = std::fs::remove_file(app.status_file());
                         }
                         app.stop_term();
@@ -946,11 +956,12 @@ impl App {
             },
             "app:info" => {
                 let run = self.current_run();
-                // Claude가 아닌 모델을 고른 폴더는 Pi로 돈다(ADR 0024)
+                // Claude가 아닌 모델을 고른 폴더는 Pi나 agy로 돈다(ADR 0024, 0025)
                 let other = run.as_deref().and_then(|r| models::role_model(r, "coordinator").ok().flatten()).filter(|m| !models::is_claude_id(m));
                 if let (Some(run), Some(model)) = (&run, other) {
                     let name = model.split('/').next_back().unwrap_or_default();
-                    return reply(self, json!({ "user": basename(run), "sub": format!("Pi · {name}"), "product": "Pi", "version": "", "model": model, "claude": false }));
+                    let product = if models::coordinator_tool(Some(&model)) == Tool::Agy { "Antigravity CLI" } else { "Pi" };
+                    return reply(self, json!({ "user": basename(run), "sub": format!("{product} · {name}"), "product": product, "version": "", "model": model, "claude": false }));
                 }
                 let line = self.status_line();
                 let finish = move |app: &mut App, version: String| {

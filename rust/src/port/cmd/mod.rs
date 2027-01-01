@@ -1,5 +1,7 @@
 //! 명령줄 진입점들(operator/*.mjs의 main).
 pub mod agy;
+pub mod agy_coordinator;
+pub mod agy_tools;
 pub mod agy_verify;
 pub mod ask_advisor;
 pub mod issues;
