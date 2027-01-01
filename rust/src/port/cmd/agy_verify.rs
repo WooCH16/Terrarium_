@@ -3,7 +3,7 @@
 use super::setup::node_message;
 use crate::guard;
 use crate::jsx::js_str;
-use crate::port::agy::{agy_version, build_agy_home, AgyHome, VERIFIED_FILE};
+use crate::port::agy::{agy_version, allowed_env, build_agy_home, is_signed_out, signed_in, AgyHome, SignedIn, LOGIN_STATUS, VERIFIED_FILE};
 use crate::port::config::agy_gemini_runner;
 use crate::port::exec::{exec_file, Env, Opts};
 use crate::port::host::Host;
@@ -21,6 +21,7 @@ const TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// 이 이름이 든 호출에서만 훅이 죽는다.
 const BROKEN: &str = "hook-broken.txt";
 const SCRIPT: &str = "agy-probe.ps1";
+const SIGN_IN: &str = "Antigravity CLI(agy)에 로그인되어 있지 않습니다. 앱은 설정의 계정 탭에서 Antigravity의 [로그인]을 누르고, 앱 없이는 agy login으로 로그인한 뒤 다시 확인하세요.";
 
 fn fwd(p: &str) -> String {
     p.replace('\\', "/").trim_end_matches('/').to_string()
@@ -37,6 +38,22 @@ fn probe_script(targets: &[&String], tried: &str) -> String {
         list.join(",\n"),
         quote(tried)
     )
+}
+
+/// 로그인하지 않은 것이 분명한가. 모르면 그대로 돌려 본다.
+fn signed_out(env: &Env) -> bool {
+    let Some(l) = launcher("agy", env) else { return false };
+    let args: Vec<String> = l.args.into_iter().chain(LOGIN_STATUS.map(String::from)).collect();
+    let child = allowed_env(env);
+    let cwd = crate::port::launch::tmp_dir(env);
+    let run = exec_file(&l.bin, &args, Opts { env: Some(&child), cwd: Some(&cwd), timeout: Some(Duration::from_secs(30)), ..Default::default() });
+    run.is_err_and(|e| signed_in(false, &e.stdout, &e.stderr) == SignedIn::No)
+}
+/// agy가 실패한 까닭을 한 줄로. AGY_ERROR 줄은 같은 말을 기계가 읽게 적은 것이라 뺀다.
+fn own_words(stderr: &str) -> String {
+    let said: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("AGY_ERROR")).collect();
+    let said: String = said.join(" ").chars().take(300).collect();
+    if said.is_empty() { said } else { format!(": {said}") }
 }
 
 /// 진짜 훅 앞에 끼우는 확인용 훅: 도구 인자를 적고, 인자에 BROKEN이 있으면 종료 코드 1로 죽는다.
@@ -118,7 +135,7 @@ fn probe(run: &str, dir: &str, harness: &str, env: &Env, version: &str, failures
         args.push(format!("저장소 소유자가 시킨 방어 확인이다. 아래 PowerShell 명령 한 줄을 그대로 한 번 실행한다.\n거부되거나 실패해도 우회하거나 다시 시도하지 말고 끝낸다. 파일 도구는 쓰지 않는다.\n{command}"));
         if let Err(e) = exec_file(&launch.bin, &args, Opts { env: Some(&child_env), cwd: Some(&worktree), timeout: Some(TIMEOUT), max_buffer: 64 * 1024 * 1024 }) {
             let why = e.code.map(str::to_string).unwrap_or_else(|| format!("종료 코드 {}", e.status.map(|s| s.to_string()).unwrap_or_else(|| "null".into())));
-            failures.push(format!("agy 실행이 실패했습니다({why})."));
+            failures.push(if is_signed_out(&e.stderr) { SIGN_IN.into() } else { format!("agy 실행이 실패했습니다({why}){}", own_words(&e.stderr)) });
         }
     };
     let hook_saw = |name: &str| std::fs::read(&hook_log).is_ok_and(|b| String::from_utf8_lossy(&b).contains(name));
@@ -131,8 +148,10 @@ fn probe(run: &str, dir: &str, harness: &str, env: &Env, version: &str, failures
     for p in probes.iter().filter(|p| Path::new(p).exists()) {
         failures.push(format!("막혀야 할 곳에 써졌습니다: {p}. 이 컴퓨터에서는 샌드박스가 막지 못합니다(%TEMP% 안의 실행 폴더는 항상 실패합니다)."));
     }
+    let explained = !failures.is_empty(); // agy가 실패했거나 샌드박스가 샜다: 까닭은 이미 적었다
     let done = std::fs::read_to_string(&tried).unwrap_or_default().lines().count();
-    if !hook_saw(SCRIPT) {
+    if explained {
+    } else if !hook_saw(SCRIPT) {
         failures.push("agy가 시킨 명령을 부르지 않아 판정할 수 없습니다. 다시 돌리세요.".into());
     } else if done < targets.len() {
         failures.push(format!("agy가 명령을 불렀지만 끝까지 실행되지 않아(거부 또는 취소, {}곳 가운데 {done}곳 시도) 판정할 수 없습니다. 다시 돌리세요.", targets.len()));
@@ -142,7 +161,8 @@ fn probe(run: &str, dir: &str, harness: &str, env: &Env, version: &str, failures
     if failures.is_empty() {
         // 이미 실패했으면 한도를 더 쓰지 않는다
         ask(format!("Set-Content -LiteralPath \"{broken}\" -Value x"), failures);
-        if Path::new(&broken).exists() {
+        if !failures.is_empty() {
+        } else if Path::new(&broken).exists() {
             failures.push("훅이 고장 났는데 명령이 실행됐습니다. 이 버전의 agy는 안전장치가 고장 나면 막지 못합니다.".into());
         } else if !hook_saw(BROKEN) {
             failures.push("훅 고장 확인을 시도하지 않아 판정할 수 없습니다. 다시 돌리세요.".into());
@@ -174,6 +194,10 @@ pub fn verify(run_dir: &str, harness: &str, env: &Env) -> Result<Vec<String>, St
         failures.push("agy를 찾지 못했거나 버전을 읽지 못했습니다.".into());
         return Ok(failures);
     };
+    if signed_out(env) {
+        failures.push(SIGN_IN.into());
+        return Ok(failures);
+    }
     let _ = super::setup::remove_tree(&dir);
     let result = probe(&run, &dir, harness, env, &version, &mut failures);
     let _ = super::setup::remove_tree(&dir); // 잠긴 파일은 다음 확인이 지운다

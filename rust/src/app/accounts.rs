@@ -1,6 +1,7 @@
 //! 설정 화면의 계정 탭: 로그인 상태 읽기, 로그인 창에서 돌릴 스크립트, 앱을 켠 뒤 깐 프로그램을 찾는 PATH.
-use super::services::{Call, Out};
+use super::services::{run_agy, Call, Out};
 use crate::jsx::js_trim;
+use crate::port::agy::{signed_in, SignedIn, LOGIN_STATUS};
 use crate::port::exec::Env;
 use crate::port::launch::tmp_dir;
 use crate::port::model_exec::launcher;
@@ -10,7 +11,7 @@ use std::time::Duration;
 /// 앱이 대신 까는 Pi. CI가 시험하는 버전(.github/ci-tools/package.json)과 같게 둔다.
 pub const PI_PACKAGE: &str = "@earendil-works/pi-coding-agent@1.12.0";
 /// 화면의 줄. pi는 계정이 아니라 Antigravity·Meta·OpenCode 워커가 쓰는 프로그램이다.
-pub const IDS: [&str; 4] = ["claude", "gh", "pi-meta", "pi"];
+pub const IDS: [&str; 5] = ["claude", "gh", "agy", "pi-meta", "pi"];
 
 pub struct Ask<'a> {
     pub env: &'a Env,
@@ -64,11 +65,21 @@ impl Ask<'_> {
             _ => no(Some(UNREAD)),
         }
     }
+    /// 앱에 넣어 둔 키를 넘기지 않는 길(run_agy)로만 부른다
+    fn agy(&self) -> Value {
+        let Some(r) = run_agy(self.env, &LOGIN_STATUS, &[], self.exec) else { return missing() };
+        match signed_in(r.ok(), &r.stdout, &r.stderr) {
+            SignedIn::Yes(name) => yes(name),
+            SignedIn::No => no(None),
+            SignedIn::Unknown => no(Some(UNREAD)),
+        }
+    }
     /// ids에 있는 줄만 함께 읽는다
     pub fn state(&self, ids: &[&str]) -> Value {
         let read = |id: &str| match id {
             "claude" => self.claude(),
             "gh" => self.gh(),
+            "agy" => self.agy(),
             "pi-meta" => self.meta(),
             _ => if launcher("pi", self.env).is_some() { yes(None) } else { missing() },
         };
@@ -93,6 +104,7 @@ pub fn login_script(id: &str) -> Option<String> {
     let lines: Vec<String> = match id {
         "claude" => vec![need("claude", "Claude Code를 찾지 못했습니다. https://claude.com/claude-code 에서 설치한 뒤 다시 누르세요."), run("claude auth login")],
         "gh" => vec![need("gh", "GitHub CLI를 찾지 못했습니다. https://cli.github.com 에서 설치한 뒤 다시 누르세요."), run("gh auth login")],
+        "agy" => vec![need("agy", "Antigravity CLI를 찾지 못했습니다. https://antigravity.google/docs/cli 에서 설치한 뒤 다시 누르세요."), run("agy login")],
         "pi-meta" => pi.into_iter().chain([run("pi auth login meta")]).collect(),
         "pi" => pi.into(),
         _ => return None,

@@ -118,6 +118,31 @@ pub fn agy_version(env: &Env, merged: &Env) -> Option<String> {
     VERSION.find(&out).map(|m| m.as_str().to_string())
 }
 
+/// agy가 말한 로그인 상태
+#[derive(Debug, Clone, PartialEq)]
+pub enum SignedIn {
+    Yes(Option<String>),
+    No,
+    /// 읽지 못함: 명령이 없는 옛 agy, 네트워크, 모르는 답. "로그인 안 됨"과 섞지 않는다
+    Unknown,
+}
+pub const LOGIN_STATUS: [&str; 2] = ["login", "--status"];
+static ACCOUNT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^ <>()]+@[^ <>()]+").expect("regex"));
+/// `agy login --status`의 답을 읽는다
+pub fn signed_in(ok: bool, stdout: &str, stderr: &str) -> SignedIn {
+    if ok {
+        SignedIn::Yes(ACCOUNT.find(stdout).map(|m| m.as_str().to_string()))
+    } else if is_signed_out(stderr) {
+        SignedIn::No
+    } else {
+        SignedIn::Unknown
+    }
+}
+/// 로그인하지 않아 난 오류인가. 1.6.6부터 로그인하지 않은 `--print`는 묻지 않고 바로 종료 코드 1로 끝난다(문제 112)
+pub fn is_signed_out(stderr: &str) -> bool {
+    stderr.contains("not signed in") || stderr.contains("authentication required")
+}
+
 static USAGE_ROW: LazyLock<Regex> = LazyLock::new(|| {
     let ws = crate::port::ask::JS_WS;
     Regex::new(&format!(r"(?m)^Gemini Models[{ws}]+([^\r\n\x{{2028}}\x{{2029}}]+?) Limit Remaining[{ws}]+([0-9]+)%(?:[ \t]+([^{ws}]+))?")).expect("regex")

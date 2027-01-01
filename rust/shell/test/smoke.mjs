@@ -387,6 +387,9 @@ async function smoke() {
   const acc = () => sjs("Object.fromEntries([...document.querySelectorAll('[data-account]')].map((r) => [r.dataset.account, { state: r.querySelector('.state').textContent, button: r.querySelector('button').hidden ? '' : r.querySelector('button').textContent }]))");
   const accOut = await until(async () => { const x = await acc(); return x.claude.state === '로그인 안 됨' && x.pi.state === '설치됨' ? x : null; }, 15000);
   check('계정: 로그인하지 않은 것과 설치된 프로그램이 보인다', accOut && accOut.claude.button === '로그인' && accOut.pi.button === '', accOut ?? await acc());
+  const accAgy = await until(async () => { const x = await acc(); return x.agy?.state.startsWith('연결됨') ? x.agy : null; }, 15000);
+  await sjs("document.querySelector('[data-account=agy] button').click()");
+  check('계정: Antigravity 줄에 계정이 보이고, 단추가 그 로그인을 연다', accAgy?.state === '연결됨 · fake@example.com' && accAgy.button === '다시 로그인' && await until(async () => (await state()).opened.includes('login:agy'), 15000), accAgy ?? await acc());
   rmSync(join(userData, 'signed-out'));
   await sjs("document.querySelector('[data-account=claude] button').click()");
   const accIn = await until(async () => { const x = await acc(); return x.claude.state.startsWith('연결됨') ? x : null; }, 15000);

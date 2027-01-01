@@ -10,7 +10,7 @@ fn out(status: i64, stdout: &str, stderr: &str) -> Out {
 /// 프로그램이 모두 있는 환경. 실제로 부르지는 않는다.
 fn env_with(t: &Temp, programs: &[&str]) -> Env {
     let mut env = Env::from([("PATH".to_string(), String::new()), ("TEMP".to_string(), t.0.clone())]);
-    for p in ["claude", "gh", "pi"] {
+    for p in ["claude", "gh", "agy", "pi"] {
         let file = t.path(&format!("{p}.exe"));
         if programs.contains(&p) {
             t.write(&format!("{p}.exe"), "");
@@ -139,6 +139,40 @@ fn programs_installed_later_are_found_without_reordering() {
     let more = ["c:\\windows\\;C:\\Node".to_string(), "C:\\Users\\a\\npm".into(), String::new()];
     assert_eq!(wider_path("C:\\Windows;C:\\git", &more), "C:\\Windows;C:\\git;C:\\Node;C:\\Users\\a\\npm");
     assert_eq!(wider_path("", &["C:\\a".into()]), "C:\\a");
+}
+
+#[test]
+fn antigravity_says_signed_in_signed_out_or_unread() {
+    let t = Temp::new("accounts");
+    t.write("agy.exe", "");
+    let env = Env::from([("PATH".to_string(), String::new()), ("TEMP".to_string(), t.0.clone()), ("HARNESS_AGY_BIN".to_string(), t.path("agy.exe"))]);
+    let ask = |o: Out| {
+        let exec = move |c: Call| { assert_eq!(c.args, ["login", "--status"]); o.clone() };
+        Ask { env: &env, keys: &[], exec: &exec }.state(&["agy"])["agy"].clone()
+    };
+    assert_eq!(ask(out(0, "Signed in as me@example.com (Google OAuth).\n", "")), yes(Some("me@example.com".into())));
+    assert_eq!(ask(out(0, "Signed in.\n", "")), yes(None));
+    assert_eq!(ask(out(1, "", "Error: not signed in; run 'agy.exe login' to sign in")), no(None));
+    assert_eq!(ask(out(2, "", "flag provided but not defined: -status")), no(Some(UNREAD)));
+    assert_eq!(read(&Temp::new("accounts"), &[], &["agy"], |_, _| panic!("없는 프로그램은 부르지 않는다"))["agy"]["installed"], false);
+}
+
+#[test]
+fn antigravity_is_read_without_the_keys_kept_in_the_app() {
+    let run = Temp::new("accounts-secrets");
+    let env = crate::app::testing::env_with_secrets(&run);
+    let keys = [("META_API_KEY".to_string(), "secret".to_string())];
+    let v = Ask { env: &env, keys: &keys, exec: &crate::app::services::run }.state(&["agy"]);
+    assert_eq!(v["agy"], yes(Some("me@example.com".into())));
+    assert_eq!(crate::app::testing::agy_calls_without_secrets(&run), ["login"]);
+}
+
+#[test]
+fn antigravity_opens_its_login() {
+    let (code, said, calls) = run_script(&bench(&["agy"], ""), "agy");
+    assert_eq!((code, calls), (0, vec!["agy login".to_string()]), "{said}");
+    let (code, said, _) = run_script(&bench(&[], ""), "agy");
+    assert!(code == 1 && said.contains("antigravity.google"), "{said}");
 }
 
 /// 진짜 npm으로 임시 폴더에 깐다(네트워크를 쓴다). 이 컴퓨터의 Pi는 건드리지 않는다.
