@@ -1,4 +1,4 @@
-//! agy로 도는 코디네이터와 그 어드바이저가 쓰는 것(ADR 0025): 가드에 묻는 훅, 승인한 명령을 돌리는 실행기, MCP 도구(찾기·어드바이저), 상태줄.
+//! agy로 도는 윗 역할(코디네이터, 오퍼레이터와 그 어드바이저)이 쓰는 것(ADR 0025, 0026): 가드에 묻는 훅, 승인한 명령을 돌리는 실행기, MCP 도구(찾기·어드바이저), 상태줄.
 //! 모두 agy가 띄운다. agy에는 키와 진짜 홈을 이름으로 보이지 않고 한 변수에 담아 넘기며(`hide`), 여기서 되돌린다(`restore`).
 use crate::jsx::get;
 use crate::policy::{is_secret_file_name, tokenize};
@@ -14,6 +14,11 @@ use std::path::Path;
 
 const CARRIED: &str = "HARNESS_CARRIED_ENV";
 const HOMES: [&str; 2] = ["USERPROFILE", "HOME"];
+const TEMPS: [&str; 2] = ["TEMP", "TMP"];
+/// 가짜 홈 안의 임시 폴더. agy는 임시 폴더 안의 파일을 권한 없이 읽는다(T9 5차): 진짜 임시 폴더를 알리지 않는다
+pub fn temp_of(home: &str) -> String {
+    format!("{home}/temp")
+}
 /// 승인한 명령을 돌리는 명령의 이름
 pub const RUN: &str = "agy-run";
 pub const GUARD: &str = "agy-coordinator-guard";
@@ -23,16 +28,20 @@ pub const STATUS: &str = "agy-coordinator-status";
 pub const BROKEN: &str = "agy-broken-hook";
 const SERVER: &str = "mcp_terrarium_";
 
-/// agy에 줄 환경: 허용 목록과 가짜 홈. 나머지(API 키, 진짜 홈)는 이름을 감춰 agy가 키로 로그인하지 않게 한다.
+/// agy에 줄 환경: 허용 목록과 가짜 홈, 그 안의 임시 폴더(만들어 두었을 때). 나머지(API 키, 진짜 홈)는 이름을 감춰 agy가 키로 로그인하지 않게 한다.
 pub fn hide(env: &Env, home: &str) -> Env {
-    let is_home = |k: &str| HOMES.iter().any(|h| k.eq_ignore_ascii_case(h));
+    let temp = temp_of(home);
+    let mut ours: Vec<(&str, &str)> = HOMES.iter().map(|h| (*h, home)).collect();
+    if Path::new(&temp).is_dir() {
+        ours.extend(TEMPS.iter().map(|t| (*t, temp.as_str())));
+    }
     let mut child = allowed_env(env);
-    child.retain(|k, _| !is_home(k) && k != CARRIED);
+    child.retain(|k, _| !ours.iter().any(|(o, _)| k.eq_ignore_ascii_case(o)) && k != CARRIED);
     let set: Map<String, Value> = env.iter().filter(|(k, _)| !child.contains_key(*k) && *k != CARRIED).map(|(k, v)| (k.clone(), json!(v))).collect();
-    let unset: Vec<&str> = HOMES.into_iter().filter(|h| !env.keys().any(|k| k.eq_ignore_ascii_case(h))).collect();
+    let unset: Vec<&str> = ours.iter().map(|(o, _)| *o).filter(|h| !env.keys().any(|k| k.eq_ignore_ascii_case(h))).collect();
     child.insert(CARRIED.into(), json!({ "set": set, "unset": unset }).to_string());
-    for h in HOMES {
-        child.insert(h.into(), home.into());
+    for (name, value) in &ours {
+        child.insert(name.to_string(), value.to_string());
     }
     // 대화가 도는 동안 확인한 버전이 바뀌지 않게 한다
     child.insert("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "1".into());
@@ -76,7 +85,7 @@ fn rewritten(command: &str, exe: &str, run: &str) -> Result<String, String> {
 }
 
 /// agy의 도구 호출을 Claude Code 훅과 같은 모양으로. Err는 가드에 묻지 않고 막을 이유, Ok(None)은 물을 것이 없는 도구.
-fn asked(name: &str, args: &Value, advisor: bool) -> Result<Option<(&'static str, Value)>, String> {
+fn asked(name: &str, args: &Value, alone: bool) -> Result<Option<(&'static str, Value)>, String> {
     let text = |k: &str| get(args, k).and_then(Value::as_str).filter(|s| !s.is_empty());
     let on = |k: &str| get(args, k).is_some_and(|v| v == &json!(true) || v.as_str().is_some_and(|s| s.eq_ignore_ascii_case("true")));
     // agy의 작업 폴더는 실행 폴더가 아니다: 상대 경로는 가드가 본 곳과 여는 곳이 달라진다
@@ -101,7 +110,7 @@ fn asked(name: &str, args: &Value, advisor: bool) -> Result<Option<(&'static str
             let action = args.as_object().into_iter().flatten().find(|(k, _)| k.eq_ignore_ascii_case("action")).and_then(|(_, v)| v.as_str());
             return if matches!(action, Some("list" | "status" | "kill")) { Ok(None) } else { Err("manage_task는 list, status, kill만 쓴다.".into()) };
         }
-        _ => match (name.strip_prefix(SERVER), advisor) {
+        _ => match (name.strip_prefix(SERVER), alone) {
             (Some("grep"), _) => {
                 let mut input = json!({ "pattern": text("pattern").unwrap_or(""), "path": path("path")? });
                 if let Some(g) = text("glob") {
@@ -117,6 +126,10 @@ fn asked(name: &str, args: &Value, advisor: bool) -> Result<Option<(&'static str
     }))
 }
 
+/// 어드바이저 도구가 없는 세션: 어드바이저 자신과, 어드바이저를 명령(ask-advisor)으로 부르는 오퍼레이터
+fn alone(argv: &[String]) -> bool {
+    arg(argv, "--agent").or(arg(argv, "--role")).is_some()
+}
 /// Ok: 승인(바꿔 쓸 인자가 있으면 그것), Err: 막을 이유
 fn judge(payload: &Value, argv: &[String], exe: &str) -> Result<Option<Value>, String> {
     let call = get(payload, "toolCall").ok_or("도구 호출을 알 수 없다.")?;
@@ -124,7 +137,7 @@ fn judge(payload: &Value, argv: &[String], exe: &str) -> Result<Option<Value>, S
     let empty = json!({});
     let args = get(call, "args").filter(|a| a.is_object()).unwrap_or(&empty);
     let agent = arg(argv, "--agent");
-    let Some((tool, tool_input)) = asked(name, args, agent.is_some())? else { return Ok(None) };
+    let Some((tool, tool_input)) = asked(name, args, alone(argv))? else { return Ok(None) };
     let config = arg(argv, "--config").ok_or("가드 설정이 없다.")?;
     let run = config.strip_suffix("/harness.json").ok_or("가드 설정의 자리가 올바르지 않다.")?;
     let mut input = json!({ "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": run });
@@ -134,7 +147,11 @@ fn judge(payload: &Value, argv: &[String], exe: &str) -> Result<Option<Value>, S
     if let Some(m) = arg(argv, "--model") {
         input["terrarium_model"] = json!(m);
     }
-    let r = guard::run(&["--config".into(), config.into(), "--confined".into()], &input.to_string(), false);
+    let mut who = vec!["--config".to_string(), config.into(), "--confined".into()];
+    for flag in ["--role", "--handoff", "--issue", "--base-handoff"] {
+        who.extend(arg(argv, flag).into_iter().flat_map(|v| [flag.to_string(), v.to_string()]));
+    }
+    let r = guard::run(&who, &input.to_string(), false);
     if r.code != 0 {
         return Err(r.stderr.trim().to_string());
     }
@@ -290,9 +307,9 @@ fn ls(root: &str) -> Result<String, String> {
 }
 
 // ---- MCP ----
-/// 도구 이름들. 어드바이저는 어드바이저를 부르지 못한다.
-pub fn tools(advisor: bool) -> Vec<&'static str> {
-    if advisor { vec!["grep", "find", "ls"] } else { vec!["grep", "find", "ls", "advisor"] }
+/// 도구 이름들. alone이면 어드바이저를 부르지 못한다.
+pub fn tools(alone: bool) -> Vec<&'static str> {
+    if alone { vec!["grep", "find", "ls"] } else { vec!["grep", "find", "ls", "advisor"] }
 }
 fn described(name: &str) -> Value {
     let (text, fields): (&str, &[(&str, &str, bool)]) = match name {
@@ -305,19 +322,19 @@ fn described(name: &str) -> Value {
     let required: Vec<&str> = fields.iter().filter(|f| f.2).map(|f| f.0).collect();
     json!({ "name": name, "description": text, "inputSchema": { "type": "object", "properties": properties, "required": required } })
 }
-fn answer(message: &Value, advisor: bool, advise: &dyn Fn(&str) -> Result<String, String>) -> Option<Value> {
+fn answer(message: &Value, alone: bool, advise: &dyn Fn(&str) -> Result<String, String>) -> Option<Value> {
     let id = message.get("id")?;
     let params = message.get("params");
     let ok = |result: Value| json!({ "jsonrpc": "2.0", "id": id, "result": result });
     Some(match message.get("method").and_then(Value::as_str).unwrap_or("") {
         "initialize" => ok(json!({ "protocolVersion": params.and_then(|p| get(p, "protocolVersion")).cloned().unwrap_or(json!("2025-03-26")), "capabilities": { "tools": {} }, "serverInfo": { "name": "terrarium", "version": "1" } })),
         "ping" => ok(json!({})),
-        "tools/list" => ok(json!({ "tools": tools(advisor).into_iter().map(described).collect::<Vec<_>>() })),
+        "tools/list" => ok(json!({ "tools": tools(alone).into_iter().map(described).collect::<Vec<_>>() })),
         "tools/call" => {
             let name = params.and_then(|p| get(p, "name")).and_then(Value::as_str).unwrap_or("");
             let text = |k: &str| params.and_then(|p| get(p, "arguments")).and_then(|a| get(a, k)).and_then(Value::as_str).unwrap_or("");
             let r = match name {
-                n if !tools(advisor).contains(&n) => Err(format!("없는 도구다: {n}")),
+                n if !tools(alone).contains(&n) => Err(format!("없는 도구다: {n}")),
                 "grep" => grep(text("pattern"), text("path"), Some(text("glob")).filter(|g| !g.is_empty())),
                 "find" => find(text("pattern"), text("path")),
                 "ls" => ls(text("path")),
@@ -334,8 +351,7 @@ pub fn mcp_main(argv: &[String]) -> i32 {
     let env = super::process_env();
     let argv = argv.to_vec();
     super::agy::serve(move |message| {
-        let advisor = arg(&argv, "--agent").is_some();
-        answer(message, advisor, &|prompt| super::agy_coordinator::advise(arg(&argv, "--run").unwrap_or(""), arg(&argv, "--model").unwrap_or(""), prompt, &env))
+        answer(message, alone(&argv), &|prompt| super::agy_coordinator::advise(arg(&argv, "--run").unwrap_or(""), arg(&argv, "--model").unwrap_or(""), prompt, &env))
     });
     0
 }

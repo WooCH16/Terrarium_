@@ -1,6 +1,6 @@
 # ADR 0023. 오퍼레이터도 Claude 말고 다른 회사의 모델로 돌릴 수 있다(Pi와 같은 가드로)
 
-> **"아직 Claude로만 되는 것"의 코디네이터는 대체됨 → [ADR 0024](0024-coordinator-on-other-models.md).** 나머지는 유효하다.
+> **"아직 Claude로만 되는 것"의 코디네이터는 대체됨 → [ADR 0024](0024-coordinator-on-other-models.md), Gemini 오퍼레이터는 대체됨 → [ADR 0026](0026-operator-on-agy.md).** 나머지는 유효하다.
 
 - 상태: **채택됨**
 - 날짜: 2026-12-26

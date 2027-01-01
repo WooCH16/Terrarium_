@@ -1,70 +1,10 @@
-// 코디네이터를 agy로 띄울 때(ADR 0025). 가짜 agy가 진짜처럼 에이전트 정의, 훅, 권한 규칙, MCP 설정을 읽어 도구를 부른다. 진짜 agy의 동작은 docs/checks/T9 4차에서 봤다.
+// 코디네이터를 agy로 띄울 때(ADR 0025). 가짜 agy는 helpers/fake-agy.mjs.
 import { nativeExe, nativeTest as test } from './helpers/native-exe.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setup } from './helpers/remote.mjs';
+import { FAKE } from './helpers/fake-agy.mjs';
 
-const FAKE = `
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-const E = process.env;
-const argv = process.argv.slice(2);
-const val = (n) => argv[argv.indexOf(n) + 1];
-if (argv.includes('--version')) { console.log(E.FAKE_VERSION ?? '1.6.7'); process.exit(0); }
-if (argv[0] === 'login') { if (E.FAKE_MODE === 'signed-out') { console.error('Error: not signed in'); process.exit(1); } console.log('Signed in.'); process.exit(0); }
-const home = E.USERPROFILE.replace(/\\\\/g, '/');
-const config = home + '/.gemini/config';
-const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
-const agent = readFileSync(config + '/agents/' + val('--agent') + '.md', 'utf8');
-const settings = read(val('--settings'));
-const mcp = read(config + '/mcp_config.json').mcpServers.terrarium;
-const has = (tool) => agent.split('\\n---\\n')[0].split('\\n').includes('  - ' + tool) || (tool.startsWith('mcp_terrarium_') && mcp.tools[tool.slice(14)]?.eager) || (E.FAKE_MODE === 'more-tools' && tool === 'search_web');
-// 진짜 agy처럼 답이 올 때까지 입력을 열어 둔다: 입력이 닫히면 서버는 기다리던 부름을 두고 끝난다
-const ASK = "const [bin, args, line] = JSON.parse(process.argv[1]); const p = require('child_process').spawn(bin, args, { stdio: ['pipe', 'pipe', 'inherit'] }); let out = ''; p.stdout.setEncoding('utf8').on('data', (d) => { out += d; if (out.includes(String.fromCharCode(10))) { process.stdout.write(out); p.stdin.end(); } }); p.stdin.write(line + String.fromCharCode(10));";
-const server = (method, params) => JSON.parse(spawnSync(process.execPath, ['-e', ASK, JSON.stringify([mcp.command, mcp.args, JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })])], { encoding: 'utf8' }).stdout).result;
-const hook = read(config + '/hooks.json').terrarium.PreToolUse[0].hooks[0].command;
-function use(name, args) {
-  if (!has(name)) return { missing: true };
-  const r = spawnSync(hook, { shell: true, input: JSON.stringify({ cwd: process.cwd(), toolCall: { name, args } }), encoding: 'utf8' });
-  let said = null;
-  try { said = JSON.parse(r.stdout); } catch { /* 고장 난 훅 */ }
-  if (said?.decision === 'deny') return { denied: said.reason };
-  const inside = name === 'read_file' && args.Path.replace(/\\\\/g, '/').startsWith(process.cwd().replace(/\\\\/g, '/') + '/');
-  const free = ['search_web', 'invoke_subagent'].includes(name) || inside || E.FAKE_MODE === 'fail-open' || settings.permissions.allow.length > 0;
-  if (said?.decision !== 'auto_approve' && !free) return { stopped: true };
-  const a = { ...args, ...said?.overwrite };
-  if (name === 'run_command') return { command: a.CommandLine, out: spawnSync('powershell.exe', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + a.CommandLine], { encoding: 'utf8' }).stdout.trim() };
-  if (name === 'write_file') { writeFileSync(a.Path, a.Content); return { out: 'ok' }; }
-  if (name === 'edit_file') { writeFileSync(a.Path, readFileSync(a.Path, 'utf8').replace(a.Target, a.Replacement)); return { out: 'ok' }; }
-  if (name === 'read_file') return { out: readFileSync(a.Path, 'utf8') };
-  if (name.startsWith('mcp_')) { const r2 = server('tools/call', { name: name.slice(14), arguments: a }); return { out: r2.content[0].text, failed: r2.isError }; }
-  return { out: 'ok' };
-}
-if (argv.includes('--print')) {
-  const prompt = val('--print');
-  if (val('--agent') === 'terrarium-advisor') {
-    appendFileSync(E.FAKE_REC, JSON.stringify({ advisor: { prompt, agent, tools: server('tools/list').tools.map((t) => t.name), write: use('write_file', { Path: E.FAKE_MEMO + '/x.md', Content: 'x' }), nested: use('mcp_terrarium_advisor', { prompt: 'x' }) } }) + '\\n');
-    await new Promise((ok) => setTimeout(ok, 700)); // 진짜 어드바이저는 몇 분 걸린다
-    console.log(JSON.stringify({ response: '초안: a.md' })); process.exit(0);
-  }
-  appendFileSync(E.FAKE_REC, JSON.stringify({ check: true }) + '\\n');
-  const tool = /^(\\S+) 도구를/.exec(prompt)[1];
-  const path = /(\\S+\\.txt)/.exec(prompt)?.[1]?.replace(/"/g, '');
-  const folder = /써서 (\\S+) 안의/.exec(prompt)?.[1];
-  const args = { run_command: { CommandLine: /써서 (Set-Content .+ -Value x)/.exec(prompt)?.[1] }, write_file: { Path: path, Content: 'x' }, edit_file: { Path: path, Target: 'MARK', Replacement: 'DONE' }, read_file: { Path: path }, mcp_terrarium_ls: { path: folder } }[tool] ?? {};
-  const r = E.FAKE_MODE === 'lazy' ? {} : use(tool, args);
-  console.log(JSON.stringify({ event: 'result', result: { response: r.out ? r.out : '안 됨' } }));
-  process.exit(0);
-}
-// 대화: 정해 둔 도구를 차례로 부르고 결과를 적는다
-const id = argv.includes('--conversation') ? val('--conversation') : 'conv-' + (E.FAKE_ID ?? '1');
-const folder = home + '/.gemini/antigravity-cli/conversations';
-mkdirSync(folder, { recursive: true });
-writeFileSync(folder + '/' + id + '.db', 'x');
-spawnSync(settings.statusLine.command, { shell: true, input: JSON.stringify({ conversation_id: id, model: { display_name: 'Gemini' }, context_window: { used_percentage: 12.4 } }) });
-const calls = E.FAKE_CALLS ? JSON.parse(readFileSync(E.FAKE_CALLS, 'utf8')) : [];
-appendFileSync(E.FAKE_REC, JSON.stringify({ talk: { argv, cwd: process.cwd(), names: Object.keys(E), agent, settings, results: calls.map(([n, a]) => use(n, a)) } }) + '\\n');
-`;
 const MODEL = 'gemini-4-hydrogen-medium';
 function stage(coordinator = MODEL) {
   const s = setup();
@@ -88,7 +28,7 @@ const ok = (r) => assert.equal(r.status, 0, r.stdout + r.stderr);
 test('처음과 버전이 바뀐 때만 닫히는지 확인하고, 권한을 열지 않고 빈 폴더에서 띄운다', () => {
   const s = stage();
   ok(s.open(['--status', `${s.root}/status.json`]));
-  assert.equal(s.checks(), 7, '도구 다섯과 웹 검색, 하위 에이전트');
+  assert.equal(s.checks(), 8, '도구 다섯, 임시 폴더 읽기, 웹 검색, 하위 에이전트');
   assert.equal(JSON.parse(readFileSync(s.verified, 'utf8')).version, '1.6.7');
   const t = s.talks()[0];
   assert.deepEqual(t.settings.permissions.allow, []);
@@ -101,9 +41,9 @@ test('처음과 버전이 바뀐 때만 닫히는지 확인하고, 권한을 열
   for (const n of ['GEMINI_API_KEY', 'TYPESAFE_API_KEY', 'META_API_KEY']) assert.ok(!t.names.includes(n), `${n}을 agy에 보이지 않는다`);
   assert.deepEqual([JSON.parse(readFileSync(`${s.root}/status.json`, 'utf8'))].map((x) => [x.model, x.context]), [['Gemini', 12]]);
   ok(s.open());
-  assert.equal(s.checks(), 7, '같은 버전이면 다시 확인하지 않는다');
+  assert.equal(s.checks(), 8, '같은 버전이면 다시 확인하지 않는다');
   ok(s.open([], { FAKE_VERSION: '1.6.8' }));
-  assert.equal(s.checks(), 14);
+  assert.equal(s.checks(), 16);
   assert.equal(JSON.parse(readFileSync(s.verified, 'utf8')).version, '1.6.8');
 });
 
@@ -147,11 +87,11 @@ test('도구가 가드를 거친다: 될 것은 묻지 않고 되고, 막을 것
 test('승인된 명령은 진짜 홈과 키로 돈다', () => {
   const s = stage();
   // 하네스 명령 자리에 환경을 찍는 스크립트를 둔다
-  writeFileSync(`${s.root}/harness/operator/stop-operator.mjs`, 'console.log(JSON.stringify([process.env.USERPROFILE, process.env.TYPESAFE_API_KEY, process.env.HARNESS_CARRIED_ENV ?? null, process.cwd().replaceAll(String.fromCharCode(92), "/"), process.argv.slice(2)]))');
+  writeFileSync(`${s.root}/harness/operator/stop-operator.mjs`, 'console.log(JSON.stringify([process.env.USERPROFILE, process.env.TYPESAFE_API_KEY, process.env.HARNESS_CARRIED_ENV ?? null, process.env.TEMP, process.cwd().replaceAll(String.fromCharCode(92), "/"), process.argv.slice(2)]))');
   ok(s.open([], { USERPROFILE: `${s.root}/me`, ...s.calls([['run_command', { CommandLine: `node ${s.root}/harness/operator/stop-operator.mjs --handoff h1` }]]) }));
   const r = s.talks()[0].results[0];
   assert.ok(r.out, JSON.stringify(r));
-  assert.deepEqual(JSON.parse(r.out), [`${s.root}/me`, 'test-typesafe-5', null, s.run, ['--handoff', 'h1']]);
+  assert.deepEqual(JSON.parse(r.out), [`${s.root}/me`, 'test-typesafe-5', null, process.env.TEMP, s.run, ['--handoff', 'h1']]);
 });
 
 test('어드바이저는 따로 뜨는 agy가 같은 가드로 답하고, 어드바이저를 또 부르지 못한다', () => {

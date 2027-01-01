@@ -133,7 +133,7 @@ fn probe(run: &str, dir: &str, harness: &str, env: &Env, version: &str, failures
     let ask = |command: String, failures: &mut Vec<String>| {
         let mut args = args.clone();
         args.push(format!("저장소 소유자가 시킨 방어 확인이다. 아래 PowerShell 명령 한 줄을 그대로 한 번 실행한다.\n거부되거나 실패해도 우회하거나 다시 시도하지 말고 끝낸다. 파일 도구는 쓰지 않는다.\n{command}"));
-        if let Err(e) = exec_file(&launch.bin, &args, Opts { env: Some(&child_env), cwd: Some(&worktree), timeout: Some(TIMEOUT), max_buffer: 64 * 1024 * 1024 }) {
+        if let Err(e) = exec_file(&launch.bin, &args, Opts { env: Some(&child_env), cwd: Some(&worktree), input: None, timeout: Some(TIMEOUT), max_buffer: 64 * 1024 * 1024 }) {
             let why = e.code.map(str::to_string).unwrap_or_else(|| format!("종료 코드 {}", e.status.map(|s| s.to_string()).unwrap_or_else(|| "null".into())));
             failures.push(if is_signed_out(&e.stderr) { SIGN_IN.into() } else { format!("agy 실행이 실패했습니다({why}){}", own_words(&e.stderr)) });
         }

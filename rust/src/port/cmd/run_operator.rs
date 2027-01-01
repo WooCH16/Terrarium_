@@ -220,8 +220,9 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
     }
 
     // 다른 회사의 모델이 오퍼레이터면 이슈 글과 대상 코드가 그 회사로 간다: 공개 표시가 필요한 회사는 워커와 같은 규칙을 따른다(ADR 0007, 0023)
-    if let Some(id) = crate::port::launch::pi_model("work", &run, env)? {
-        let company = crate::port::models::pi_upper_company(&id).unwrap_or_default();
+    let other = crate::port::launch::other_model("work", &run, env)?;
+    if let Some(id) = &other {
+        let company = crate::port::models::upper_company(id).unwrap_or_default();
         if operator_config.pointer(&format!("/runners/{company}/publicOnly")).and_then(Value::as_bool) == Some(true) {
             for &n in &issues {
                 let body = str_or_empty(gh.fetch_issue_data(host, n)?.get("body"));
@@ -247,6 +248,10 @@ fn run(argv: &[String], env: &Env, host: &mut dyn Host, state: &mut State) -> Re
             base = Some(wanted_base.clone());
             base_tips = tips;
         }
+    }
+
+    if let Some(id) = other.filter(|id| crate::port::models::via_agy(id)) {
+        super::agy_operator::ready(&run, &harness_dir, &id, env, &mut |line| host.write_err(line)).map_err(Failure::Other)?;
     }
 
     let handoff = match &wanted {

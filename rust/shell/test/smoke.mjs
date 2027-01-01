@@ -548,7 +548,7 @@ async function smoke() {
   await wait(900);
   const opRows = await until(async () => { const x = await moRows('operator'); return x.length === 4 ? x : null; }, 20000);
   const opRow = (name) => opRows?.find((r) => r.text.includes(name))?.text ?? '';
-  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 아직이다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /아직 이 역할로는/.test(opRow('Antigravity')), opRows);
+  check('오퍼레이터 탭: Claude와 Meta는 고를 수 있고, OpenCode는 연결부터, Antigravity는 agy를 켠 뒤에 고른다', /기본값/.test(opRow('Claude')) && /연결됨 · 사용 안 함/.test(opRow('Meta')) && /비활성화.*계정에서 연결/.test(opRow('OpenCode')) && /(agy 확인 필요|agy 구독으로만).*에이전트에서 보기/.test(opRow('Antigravity')), opRows);
   await sjs("document.querySelector('#tab-operator details[data-company=muse]').open = true");
   await wait(200);
   await moPick('operator', 'meta/muse-spark-1.3');

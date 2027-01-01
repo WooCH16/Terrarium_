@@ -38,11 +38,11 @@ pub fn fits(company: &str, cli: &str, id: &str) -> bool {
 }
 
 /// Pi로 부르는 회사 가운데 윗 역할(코디네이터, 오퍼레이터)에 쓸 수 있는 것. gemini는 뺀다: 소유자는 윗 역할의 Gemini를 agy로 쓰기로 했고(결정 8-58),
-/// agy는 훅이 고장 났을 때 닫히지 않는다(T9).
+/// 그 길은 via_agy다.
 pub const UPPER_VIA_PI: [&str; 2] = ["muse", "opencode"];
-/// 이 역할을 agy로 띄우는 모델인가. 코디네이터만 열었다(ADR 0025)
-pub fn via_agy(role: &str, id: &str) -> bool {
-    role == "coordinator" && fits("gemini", "agy", id)
+/// agy로 띄우는 모델인가(ADR 0025, 0026)
+pub fn via_agy(id: &str) -> bool {
+    fits("gemini", "agy", id)
 }
 /// 코디네이터를 띄우는 도구
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -53,14 +53,14 @@ pub enum Tool {
 }
 pub fn coordinator_tool(id: Option<&str>) -> Tool {
     match id {
-        Some(id) if via_agy("coordinator", id) => Tool::Agy,
+        Some(id) if via_agy(id) => Tool::Agy,
         Some(id) if !is_claude_id(id) => Tool::Pi,
         _ => Tool::Claude,
     }
 }
 /// 윗 역할의 이름표에 쓰는 회사. Claude면 없음
 pub fn upper_company(id: &str) -> Option<&'static str> {
-    pi_upper_company(id).or_else(|| fits("gemini", "agy", id).then_some("gemini"))
+    pi_upper_company(id).or_else(|| via_agy(id).then_some("gemini"))
 }
 /// 윗 역할을 Pi로 띄워야 하는 모델이면 그 회사
 pub fn pi_upper_company(id: &str) -> Option<&'static str> {
@@ -72,9 +72,8 @@ pub fn check(v: &Value) -> R<()> {
     for (key, value) in top {
         match key.as_str() {
             "coordinator" | "operator" => {
-                if !value.as_str().is_some_and(|id| is_claude_id(id) || pi_upper_company(id).is_some() || via_agy(key, id)) {
-                    let also = if key == "coordinator" { ", Antigravity(agy)" } else { "" };
-                    return Err(format!("{key}는 Claude, Meta, OpenCode{also}의 모델 이름이어야 합니다: {value}"));
+                if !value.as_str().is_some_and(|id| is_claude_id(id) || upper_company(id).is_some()) {
+                    return Err(format!("{key}는 Claude, Meta, OpenCode, Antigravity(agy)의 모델 이름이어야 합니다: {value}"));
                 }
             }
             "workers" => check_workers(value)?,
@@ -201,9 +200,9 @@ mod tests {
     }
 
     #[test]
-    fn antigravity_is_open_to_the_coordinator_only_and_runs_on_agy() {
+    fn antigravity_is_open_to_both_upper_roles_and_runs_on_agy() {
         for (text, ok) in [
-            (r#"{"coordinator":"gemini-4-neon-high"}"#, true), (r#"{"operator":"gemini-4-neon-high"}"#, false),
+            (r#"{"coordinator":"gemini-4-neon-high"}"#, true), (r#"{"operator":"gemini-4-neon-high"}"#, true),
             (r#"{"coordinator":"google/gemini-4-neon"}"#, false), (r#"{"coordinator":"gemini-4-neon high"}"#, false),
         ] {
             assert_eq!(check(&serde_json::from_str(text).unwrap()).is_ok(), ok, "{text}");
